@@ -43,7 +43,8 @@ chmod +x deps/executable/youtube-dl
 xcodebuild -project iina.xcodeproj -scheme iina -configuration Release -derivedDataPath "$TMP/out" MARKETING_VERSION=1.0 MACOSX_DEPLOYMENT_TARGET=12.0 CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=NO 'ARCHS=arm64 x86_64' build
 APP="$TMP/out/Build/Products/Release/IINA Pro.app"
 test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Contents/Info.plist")" = local.iinapro.player
-lipo -verify_arch arm64 x86_64 "$APP/Contents/MacOS/IINA Pro"
+lipo "$APP/Contents/MacOS/IINA Pro" -verify_arch arm64 x86_64
+lipo -archs "$APP/Contents/MacOS/IINA Pro"
 codesign --force --deep --sign - "$APP"
 codesign --verify --deep --strict "$APP"
 mkdir "$TMP/image"
