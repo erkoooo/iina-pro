@@ -21,25 +21,21 @@ for size in 16 32 128 256 512; do
   done
 done
 xcrun swiftc -frontend -parse iina/{PlaylistViewController,MenuController,MainMenuActions,MainWindow,MainWindowController,PlayerCore,AutoFileMatcher,MPVController,PlayerWindowController,AppDelegate,Preference}.swift
-BASE="https://iina.io/dylibs/1.4.1/universal"
-mkdir -p deps/lib deps/executable
-if ! curl -fsSL --retry 2 "$BASE/filelist.txt" -o "$TMP/list"; then
-  BASE="https://iina.io/dylibs/universal"
-  curl -fsSL --retry 2 "$BASE/filelist.txt" -o "$TMP/list"
-fi
-grep -oE 'deps/lib/[^ ";]+[.]dylib' iina.xcodeproj/project.pbxproj | cut -d/ -f3 | sort -u > "$TMP/required"
+mkdir -p deps/lib deps/executable "$TMP/mount"
+curl -fsSL --retry 3 https://github.com/iina/iina/releases/download/v1.4.1/IINA.v1.4.1.dmg -o "$TMP/upstream.dmg"
+hdiutil attach -readonly -nobrowse -mountpoint "$TMP/mount" "$TMP/upstream.dmg"
+trap 'hdiutil detach "$TMP/mount" || true; rm -rf "$TMP"' EXIT
+SOURCE="$TMP/mount/IINA.app/Contents"
+codesign --verify --deep --strict "$TMP/mount/IINA.app"
+cp -L "$SOURCE/Frameworks/"*.dylib deps/lib/
+find "$SOURCE" -name youtube-dl -type f -exec cp {} deps/executable/youtube-dl \;
+hdiutil detach "$TMP/mount"
+trap 'rm -rf "$TMP"' EXIT
+grep -oE 'deps/lib/[^ ";]+[.]dylib' iina.xcodeproj/project.pbxproj | sort -u > "$TMP/required"
 while read -r required; do
-  grep -Fxq "$required" "$TMP/list" || { echo "Missing dependency: $required"; exit 1; }
+  test -f "$required" || { echo "Missing dependency: $required"; exit 1; }
 done < "$TMP/required"
-test -s "$TMP/list"
-while IFS= read -r lib || [[ -n "$lib" ]]; do
-  [[ -z "$lib" ]] && continue
-  [[ "$lib" =~ ^[a-zA-Z0-9_+.-]+\.dylib$ ]] || exit 1
-  printf '%s\n' "$lib"
-done < "$TMP/list" > "$TMP/safe"
-export BASE
-xargs -P 6 -n 1 bash -ec 'curl -fsSL --retry 3 "$BASE/$1" -o "deps/lib/$1"' _ < "$TMP/safe"
-curl -fsSL --retry 3 https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_macos -o deps/executable/youtube-dl
+test -f deps/executable/youtube-dl || curl -fsSL --retry 3 https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_macos -o deps/executable/youtube-dl
 chmod +x deps/executable/youtube-dl
 xcodebuild -project iina.xcodeproj -scheme iina -configuration Release -derivedDataPath "$TMP/out" MARKETING_VERSION=1.0 CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=NO 'ARCHS=arm64 x86_64' build
 APP="$TMP/out/Build/Products/Release/IINA Pro.app"
