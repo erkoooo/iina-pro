@@ -1,0 +1,121 @@
+# IINA Pro · Was sich gegenüber IINA 1.4.1 ändert
+
+**Entwicklungsstand 05 · 21. Dezember 2026**  
+Zielgeräte sind ein M4 mit macOS 27 und ein MacBook mit Monterey. Das Paket enthält einen Patch für IINA 1.4.1. Swift und AppKit wurden noch nicht auf einem Mac kompiliert oder getestet. Die folgenden Abschnitte beschreiben das beabsichtigte Verhalten des vorhandenen Codes. Die neuen Ideen zur Abstimmung stehen am Ende.
+
+## Schnellzugriff
+
+| Bedienung | IINA Pro im Standardprofil |
+|---|---|
+| ⌘⇧C | Crop & Cut für das aktive Video öffnen. ⇧ ist die Umschalttaste. |
+| ⌘G | Einfache Galerie des aktuellen Ordners öffnen. |
+| Enter oder Ziffernblock-Enter | Nächstes Video. Bei der Standardsortierung von 5 zu 4. Enter war bisher für Vollbild belegt. |
+| Rückschritt ⌫ | Vorheriges Video. Bei der Standardsortierung von 5 zu 6. |
+| Klick rechts bzw. links neben Play | Nächstes bzw. vorheriges Video. Die Buttons bedienen ab Werk die Wiedergabeliste statt der Geschwindigkeit. |
+| L ohne Umschalttaste | A setzen, B setzen und wiederholen, beim dritten Mal löschen. Der Buchstabe lässt sich im Menü IINA Pro ändern. |
+| ⌘A im Videofenster | Wenn mindestens ein Video läuft, alle pausieren. Sind alle pausiert, alle starten. Die Auswahl in Textfeldern bleibt erhalten. |
+| ⌘Ä | Alle Videos ab null starten. Aktive A/B-Punkte werden ausgesetzt und lassen sich über das Menü wieder aktivieren. Der Start erfolgt nacheinander, ohne Garantie auf Bildsynchronität. |
+| ⌘⌫ | Aktive lokale Videodatei ohne Nachfrage in den Papierkorb legen. Funktioniert auch bei pausierter Wiedergabe. |
+| 1 bis 7 im optionalen Sortiermodus | Der Datei einen Tag mit dem Namen Rot, Orange, Gelb, Grün, Blau, Violett oder Grau hinzufügen. Die tatsächliche Finder-Farbe kann abweichen. |
+| 0 im Sortiermodus | Alle Tags der aktuellen Datei entfernen. |
+
+**Wie im Original** bleiben die Pfeiltasten zum Spulen, Doppelklick für Vollbild und Rechtsklick für Play/Pause. Der ursprüngliche A/B-Befehl ⌘L bleibt zusätzlich verfügbar. Die Lautstärke bleibt pro Fenster unabhängig.
+
+## App und Oberfläche
+
+- Der Player behält das IINA-Design. Eigenständiger Name, eigene App-Kennung, eigene Einstellungen, separates Datenverzeichnis und das ausgewählte dunkelblaue Glas-Icon sind vorgesehen. IINA Pro verwendet das URL-Schema iinapro und bezieht keine automatischen Original-IINA-Updates.
+- Neue Menüs heißen **IINA Pro**, **Sitzungen** und **Dateiverwaltung**. Eine ausblendbare Dateileiste erscheint oben im aktiven Videofenster, sofern genug Platz vorhanden ist.
+- Die Original-App kann installiert bleiben. Die parallele Installation muss noch auf beiden Macs geprüft werden.
+
+## Sitzungen und einzelne Videos
+
+- Beim normalen Start werden die beim Beenden offenen lokalen Videofenster **pausiert** geladen. Zuvor einzeln geschlossene Fenster fallen heraus. Wenn eine Datei direkt geöffnet wird, hat sie Vorrang vor der automatischen Wiederherstellung.
+- Gespeichert werden Fensterrahmen, Bildschirm, Stapelreihenfolge, Minimierung, Vollbild, Fenstersperre und Vordergrundstatus. Bei geändertem Bildschirm wird die Lage angepasst. Vollbild, Spaces und Reihenfolge sind noch praktisch zu prüfen.
+- Die automatische Sitzung wird ungefähr alle 15 Sekunden, beim Schließen eines Fensters und vor dem Beenden gesichert. Eine vorige Version dient als Reserve. Bei einer fehlenden Festplatte können die fehlenden Videos nach dem Anschließen erneut geöffnet werden.
+- Benannte Sitzungen lassen sich sichern, zusätzlich öffnen, mit den offenen Fenstern aktualisieren, umbenennen und löschen. Pro Fenster sind Dateizuordnung, Start bei null, Reihenfolge und Entfernen möglich. Entfernen aus einer Sitzung lässt die Datei unangetastet.
+- Manuelle lokale Wiedergabelisten und auf Wunsch die Reihenfolge benannter Sitzungen werden anhand der Dateipfade rekonstruiert. Normale Ordnerlisten werden neu eingelesen.
+- Unabhängig von Sitzungen merkt sich die App pro Dateipfad Zeit, A/B-Punkte, Lautstärke, Stummschaltung, Tempo, Zoom, Bildverschiebung, Drehung, Spiegelungen, Beschnittvorgabe, Spur-IDs, Untertitelsichtbarkeit, eine externe Untertiteldatei und Verzögerungen. Vollständig abgespielte Videos starten regulär wieder am Anfang. Sitzungswerte haben Vorrang.
+- A/B-Ausschnitte lassen sich pro Datei benennen, wiederholen, umbenennen und löschen. Dabei werden Zeitmarken gespeichert. Mit ⌘⇧C lässt sich der aktive A/B-Bereich exportieren.
+- Die automatische Sitzung sowie Dateidaten und A/B-Ausschnitte haben getrennte Löschbefehle. Benannte Sitzungen und der übliche IINA-Verlauf bleiben separat. Lokale Sitzungsdateien enthalten Pfade. Das Abschalten des Merkens löscht vorhandene Daten nicht automatisch.
+
+## Fenster und Ordner
+
+- Modus B hält bei wechselnden Seitenverhältnissen die Diagonale der zuletzt manuell gewählten Größe möglichst konstant. Mindestmaß und Bildschirmfläche setzen Grenzen. Position und Größe lassen sich sperren.
+- Automatisches Raster, übereinander, nebeneinander, zwei oder drei Spalten. Abstand optional. Gesperrte, minimierte und Vollbildfenster bleiben aus dem Raster heraus.
+- Bei einem einzeln geöffneten lokalen Video werden im automatischen Ordnermodus die Videos des Ordners nach Erstellungsdatum absteigend sortiert. Bei Gleichstand entscheidet der Name. Richtung und Sortierart lassen sich je Ordner merken.
+- Weitere Sortierarten sind Hinzufügedatum, Änderungsdatum, Dateiname, Größe, Dauer, Auflösung, Aufnahmedatum und Zufall. Fehlendes Hinzufüge- oder Aufnahmedatum fällt auf das Erstellungsdatum zurück. Fehlende Dauer oder Auflösung wird hinten einsortiert.
+- Unterordner sind optional. Die automatische Überwachung betrifft den geöffneten Hauptordner. Manuelle Listen sollen erhalten bleiben. Optional gibt es eine Positionsanzeige und zyklisches Weiterblättern.
+- Beim Zeigen auf die beiden Buttons neben Play ist eine kleine statische Vorschau mit Dateiinformationen vorgesehen. Abhängig vom Format kann nur das Dateisymbol erscheinen.
+
+## Dateien verwalten
+
+- Die Dateileiste bietet Finder, Tags, Verschieben, Kopieren und Papierkorb. Im Menü stehen zusätzlich Umbenennen, Pfad kopieren und Dateiinformationen. Stand 05 bearbeitet Tags als Textliste mit einem Namen je Zeile.
+- Kopieren und Verschieben teilen sich zehn zuletzt erfolgreich genutzte Zielordner. Die Liste beginnt leer. Erneute Nutzung setzt einen Ordner nach oben. Beim elften verschiedenen Ziel entfällt der älteste Eintrag. Der Verlauf lässt sich leeren.
+- Dauerhaft angeheftete **Zielordner** sind separat. Sie haben keine Tastenkürzel. Es gibt keine Herz-Favoriten für Videos. Nicht erreichbare Ziele sind deaktiviert. Namenskonflikte sollen ohne Überschreiben abbrechen.
+- Nach Verschieben oder Papierkorb wird standardmäßig weitergeschaltet. Kopieren und Tags lassen das Video weiterlaufen. Diese vier Verhaltensweisen sind einzeln einstellbar. Bei deaktiviertem Weiterschalten nach Papierkorb schließt das Fenster.
+- Für den Papierkorb prüft der Code unter anderem Fokus, Dialoge, Textfelder, Datei-Identität, Wiederholung und laufende Dateiaktionen. Der bisherige Befehl zum endgültigen Löschen der aktuellen Videodatei wird ebenfalls zum Papierkorb umgeleitet.
+- Rückgängig über das Fenster und bis zu 20 wiederherstellbare Einträge im Dateimenü während eines App-Laufs, sofern macOS die nötigen Dateiinformationen liefert. Zielname und Ursprungsordner werden geprüft. Diese Zahl bezieht sich auf die Rückholfunktion, nicht auf die Größe des Mac-Papierkorbs.
+
+## Alle 20 Schalter unter IINA Pro → Einstellungen
+
+| Einstellung | Vorgabe |
+|---|---|
+| Letzte Sitzung pausiert öffnen | Ein |
+| Dateieinstellungen lokal merken | Ein |
+| Bild, Zoom und Drehung merken | Ein |
+| Lautstärke und Tempo merken | Ein |
+| Tonspuren und Untertitel merken | Ein |
+| Zeit und A/B-Punkte merken | Ein |
+| Am Ordnerende von vorn beginnen | Ein |
+| Unterordner beim Öffnen einbeziehen | Aus |
+| Ordneränderungen verfolgen | Ein |
+| Nummer in der Titelleiste | Aus |
+| Vorschau der Nachbarvideos | Ein |
+| Nach Verschieben weiter | Ein |
+| Nach Kopieren weiter | Aus |
+| Nach Papierkorb weiter | Ein |
+| Nach Tag-Auswahl weiter | Aus |
+| Abstand im Fensterraster | Ein |
+| Gemeinsame Tasten ⌘A und ⌘Ä | Ein |
+| Fensterdiagonale beim Wechsel beibehalten | Ein |
+| Dateileiste ausblenden | Aus |
+| Reihenfolge in benannten Sitzungen sichern | Ein |
+
+## Crop & Cut
+
+Der frühere Kapitelknopf in der Seitenleiste öffnet jetzt den Editor. Der bisherige Menüpunkt für die Kapitelansicht ist ausgeblendet. Kapitelmarken im Original bleiben erhalten.
+
+1. Öffne ein lokales Video und drücke ⌘⇧C oder wähle „IINA Pro → Crop & Cut …“. Das Video pausiert.
+2. Ziehe im Bild einen Rahmen auf und verschiebe ihn innen. Mit ⌥ kannst du ihn neu zeichnen. Ohne Rahmen bleibt das ganze Bild erhalten.
+3. Stelle A und B mit den beiden Reglern ein. Vorhandene A/B-Punkte werden übernommen. Sonst ist zunächst das ganze Video gewählt.
+4. Wähle „Auswahl behalten“ oder „Auswahl entfernen“. Bei zehn Minuten Video und einer Auswahl von Minute drei bis fünf bleiben im ersten Fall zwei Minuten. Im zweiten Fall schließen die letzten fünf Minuten direkt an die ersten drei an. Ein leeres Ergebnis lässt sich nicht exportieren.
+5. Prüfe Bild und Ton über „Vorschau“. „Exportieren“ schreibt eine neue Datei auf den Schreibtisch, bevorzugt MP4, sonst MOV. Bei Namenskonflikten wird die Datei nummeriert. Die Quelle bleibt unverändert.
+
+Pro Export ist ein zusammenhängender Zeitbereich auswählbar. Zuschneiden und Schnitt sind kombinierbar. Export kann das Video neu kodieren.
+
+## Einfache Galerie · Modus B
+
+„IINA Pro → Ordnergalerie …“ oder ⌘G zeigt den aktuellen Ordner in der gewählten Reihenfolge mit bis zu drei Spalten. Das Kürzel ist vorläufig. Nach 0,4 Sekunden über einer Kachel startet eine stumme Vorschau in Schleife. Bei einer Minute Laufzeit zeigt sie die Sekunden 0–5, 20–25 und 55–60. Bei kurzen Videos verkürzen sich die Abschnitte. Verlässt die Maus die Kachel, stoppt die Vorschau.
+
+Klick öffnet das Video im bisherigen Player, ⌘-Klick in einem neuen Fenster. Esc schließt die Galerie. Die Vorschau läuft nur in IINA Pro. Finder-Symbole bleiben unverändert.
+
+## Duplikate und Ausschnitte · Stufe 3
+
+Wähle „IINA Pro → Duplikate und Ausschnitte suchen …“ und einen oder mehrere Ordner. Die Suche berücksichtigt direkt enthaltene Videos und überspringt Unterordner und versteckte Dateien. Sie löscht nichts.
+
+- „Dateiinhalt identisch“ bedeutet, dass die Dateiinhalte übereinstimmen.
+- „Mögliche Übereinstimmung“ beruht auf einem Bildvergleich pro Sekunde. Die Liste zeigt beide Pfade, die geschätzte Länge und die Startzeiten. So kann auch ein kürzerer Ausschnitt mit anderer Auflösung oder Kompression auffallen. Eine direkte Gegenüberstellung mit zwei Playern steht noch aus.
+
+Der Vergleich braucht mindestens sechs passende Bildproben und erkennbare Bewegung. Kurze, nahezu statische oder zeitlich veränderte Szenen können fehlen. Ähnliche Bilder können falsche Treffer liefern. Große Ordner können lange dauern. Der Scan lässt sich abbrechen.
+
+## Teststand und Grenzen
+
+Der Patch wurde auf den hier verfügbaren Quelldateien von IINA 1.4.1 geprüft. Die Tests umfassen Steuerung, Sortierung, Sitzungslogik, Zeitbereiche und Bildvergleich. Ein neu kodierter zwölfsekündiger Testausschnitt in halber Auflösung wurde bei Sekunde neun erkannt. Der FFmpeg-Referenzschnitt ergab nach Entfernen von zwölf aus dreißig Sekunden achtzehn Sekunden Bild und Ton.
+
+Der Referenzschnitt prüft die Zeitberechnung. Für den tatsächlichen Export, Galerie und Bildanalyse nutzt die App AVFoundation. Manche von IINA abspielbaren Formate können dort fehlen. Kompilierung, Bedienung und Export auf beiden Macs sind noch ungeprüft.
+
+## Weitere geplante Funktionen
+
+- Videos zwischen zwei Fenstern tauschen und dabei die Fensterpositionen beibehalten.
+- Finder-Tags per anklickbarer Liste mit Haken setzen und entfernen. Aktuell gibt es das Textfeld. Die Verfügbarkeit aller ungenutzten Finder-Tags ist offen.
+- A/B-Bereich direkt per Schere oder ⌘E exportieren. Derzeit führt der Weg über Crop & Cut.

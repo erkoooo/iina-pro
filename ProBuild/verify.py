@@ -1,0 +1,75 @@
+"""Static release checks. Run against a patched source tree."""
+import sys, json, re
+from pathlib import Path
+src = Path(sys.argv[1])
+def swift(name):
+    return (src/'iina'/f'{name}.swift').read_text()
+keys = (src/'iina/config/iina-default-input.conf').read_text().splitlines()
+for key, action in [('ENTER','playlist-next'),('KP_ENTER','playlist-next'),('BS','playlist-prev'),('l','ab-loop'),('LEFT','seek -5'),('RIGHT','seek 5')]:
+    assert [' '.join(line.split()[1:]) for line in keys if line.split()[:1]==[key]]==[action]
+assert 'PRODUCT_BUNDLE_IDENTIFIER = local.iinapro.player\n' in (src/'Configs/iina.xcconfig').read_text()
+assert 'PRODUCT_NAME = IINA Pro\n' in (src/'Configs/iina.xcconfig').read_text()
+assert 'local.iinapro.player.$(TARGET_NAME)' in (src/'Configs/OpenInIINA.xcconfig').read_text()
+app = swift('AppDelegate')
+assert app.index('ProSessions.shared.save(quit: true)') < app.index('menuController.disableAllMenus()')
+assert 'if session { p.pause() }' in app
+assert 'if quit { ending = true' in app
+assert 'ProSessions.shared.save(excluding: player)' in swift('MainWindowController')
+assert 'let pause = proPending != nil ||' in swift('PlayerCore')
+files = swift('MainMenuActions').split('final class ProFiles')[1]
+trash = files.split('func trashVideo')[1].split('private func transfer')[0]
+assert 'removeItem(' not in files
+assert trash.index('Self.source(p)') < trash.index('trashItem(') < trash.index('p.playlistRemove')
+for constraint in ['NSApp.isActive','w.isKeyWindow','w.attachedSheet == nil','p.info.state.loaded','MPVProperty.path','event.isARepeat','list.prefix(10)']:
+    assert constraint in files
+icons=json.loads((src/'iina/Assets.xcassets/AppIcon.appiconset/Contents.json').read_text())
+assert set(i['filename'] for i in icons['images']) == {f'icon_{n}x{n}{s}.png' for n in (16,32,128,256,512) for s in ('','@2x')}
+print('OK: key bindings, identifiers, session hooks, file guards, icon slots')
+# Check action spelling and number of arguments for custom Cocoa menus.
+selectors=set()
+for block in (app.split('final class ProSessions:')[1], files):
+    for match in re.finditer(r'#selector\((\w+)(\(_:\))?\)',block):
+        name=match[1]
+        method=re.search(r'@objc\s+(?:private\s+)?func '+name+r'\(([^)]*)\)',block)
+        assert method and bool(method[1])==bool(match[2]),name
+        selectors.add(name)
+assert len(selectors)>=20
+optionText=app.split('enum ProOption:')[1].split('var title:')[0]
+options=[name.strip() for group in re.findall(r'case ([^\n]+)',optionText) for name in group.split(',')]
+allSwift='\n'.join(p.read_text() for p in (src/'iina').glob('*.swift'))
+for option in options:
+    assert 'case .'+option+':' in app and ('ProOption.'+option+'.enabled' in allSwift or option=='disableBar'),option
+for name in ['pro_height','pro_cell','pro_neighbor','pro_compare','pro_can_trash','pro_group_command','pro_recent_slot']:
+    assert name+'(' in allSwift
+assert 'ProBridge.h' in (src/'Configs/iina.xcconfig').read_text()
+assert 'ProLogic.h' in (src/'iina/ProBridge.h').read_text()
+assert 'proLoop(0,0)' in app and 'proSuspended' in app
+assert 'PlayerCore.active.proRefresh()' in files
+assert 'Self.identity(url)' in files
+assert 'setWindowFloatingOnTop' in swift('PlayerCore')
+assert 'confirm(' in app.split('@objc private func deleteNamed')[1].split('func moved')[0]
+assert 'removeItem(at:' not in swift('MainMenuActions').split('@objc func menuDeleteCurrentFile')[1].split('// MARK: - Control')[0]
+print('OK:',len(selectors),'unique selector names and',len(options),'option references')
+core = swift('PlayerCore')
+mpv = swift('MPVController')
+for token in ['pro_resume_time(', 'pro_completion_current(', 'pro_undo_allowed(']:
+    assert token in allSwift, token
+assert 'MPV_END_FILE_REASON_EOF' in mpv and 'finished:finished' in mpv
+assert 'proLastVideo' in core and 'ProSessions.shared.departed(old' in core
+assert 'fileResourceIdentifierKey' in files
+undo=files.split('private func restoreTrash(')[1].split('private func addUndoMenu')[0]
+assert undo.index('pro_undo_allowed(') < undo.index('moveItem(at:') < undo.index('undoStack.remove')
+assert 'removeItem(' not in undo
+assert 'let originalItems = items' in app
+assert 'if !writeStore() { named[name] = originalItems }' in app
+assert app.index('store = try decode(location)') < app.index('store = try decode(backup)')
+assert app.count('writeStore(purgePrevious:true)') == 2
+assert 'Data(contentsOf:file)' in app and 'options:.atomic' in app
+print('OK: session recovery hooks, file transitions, guarded undo and editing links')
+assert not any("Shift+Meta+c chapter-panel" in k for k in keys)
+assert 'chapterPanel.isHidden = true' in swift('MenuController')
+assert 'chaptersBtn.title = "Crop & Cut"' in swift('PlaylistViewController')
+assert 'switchToTab(.chapters)' not in swift('PlaylistViewController')
+for part in ['pro_overlap(', 'pro_teaser(', 'pro_span(', 'Auswahl entfernen', 'Auswahl behalten', 'AVAssetExportSession', 'AVPlayerLooper', 'ProGalleryWindow', 'openProEditor()']:
+    assert part in app, part
+print('OK: editor, chapter replacement, gallery, duplicate search hooks')
