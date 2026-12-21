@@ -1528,7 +1528,7 @@ index cfe2936..b24bb17 100644
      case MPV_EVENT_COMMAND_REPLY:
        let reply = event.pointee.reply_userdata
 diff --git orig/iina/MainMenuActions.swift stage05/iina/MainMenuActions.swift
-index 2f2383a..9835a2e 100644
+index 2f2383a..8806cfe 100644
 --- orig/iina/MainMenuActions.swift
 +++ stage05/iina/MainMenuActions.swift
 @@ -52,26 +52,11 @@ class MainMenuActionHandler: NSResponder, NSMenuItemValidation {
@@ -1560,7 +1560,7 @@ index 2f2383a..9835a2e 100644
    }
  
  }
-@@ -517,3 +502,426 @@ extension MainMenuActionHandler {
+@@ -517,3 +502,424 @@ extension MainMenuActionHandler {
      }
    }
  }
@@ -1780,9 +1780,8 @@ index 2f2383a..9835a2e 100644
 +      alert.addButton(withTitle: "Sichern")
 +      alert.addButton(withTitle: "Abbrechen")
 +      guard alert.runModal() == .alertFirstButtonReturn, Self.source(p) == url else { return }
-+      var values = URLResourceValues()
-+      values.tagNames = field.string.components(separatedBy: .newlines).filter { !$0.isEmpty }
-+      try url.setResourceValues(values)
++      let updatedTags: [String] = field.string.components(separatedBy: .newlines).filter { !$0.isEmpty }
++      try (url as NSURL).setResourceValue(updatedTags, forKey: .tagNamesKey)
 +    } catch { NSApp.presentError(error) }
 +  }
 +
@@ -1966,14 +1965,13 @@ index 2f2383a..9835a2e 100644
 +
 +  func quickTag(_ index:Int) {
 +    let p = PlayerCore.active
-+    guard var url = Self.source(p), !busy.contains(url.path), (0...7).contains(index) else { return }
++    guard let url = Self.source(p), !busy.contains(url.path), (0...7).contains(index) else { return }
 +    let labels = ["","Rot","Orange","Gelb","Grün","Blau","Violett","Grau"]
 +    do {
-+      var values = URLResourceValues()
 +      let old = try url.resourceValues(forKeys:[.tagNamesKey]).tagNames ?? []
 +      let tag = labels[index]
-+      values.tagNames = index == 0 ? [] : old.filter { $0 != tag } + [tag]
-+      try url.setResourceValues(values)
++      let updatedTags: [String] = index == 0 ? [] : old.filter { $0 != tag } + [tag]
++      try (url as NSURL).setResourceValue(updatedTags, forKey: .tagNamesKey)
 +      if ProOption.quickTags.enabled { p.navigateInPlaylist(nextMedia:true) }
 +    } catch { NSApp.presentError(error) }
 +  }

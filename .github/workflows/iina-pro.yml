@@ -21,6 +21,8 @@ jobs:
       - name: Build universal app and verify disk image
         run: |
           set -eo pipefail
+          SDK=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
+          export DEVELOPER_DIR="$SDK/Contents/Developer"
           xcodebuild -version
           bash ProBuild/build.sh 2>&1 | tee "$RUNNER_TEMP/build.log" | grep -E 'error:|fatal:|^OK|BUILD |^Xcode|^Missing|dmg|failed|^curl:|^error' || { tail -80 "$RUNNER_TEMP/build.log"; exit 1; }
       - uses: actions/upload-artifact@v6
