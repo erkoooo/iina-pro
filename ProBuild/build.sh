@@ -27,7 +27,10 @@ hdiutil attach -readonly -nobrowse -mountpoint "$TMP/mount" "$TMP/upstream.dmg"
 trap 'hdiutil detach "$TMP/mount" || true; rm -rf "$TMP"' EXIT
 SOURCE="$TMP/mount/IINA.app/Contents"
 codesign --verify --deep --strict "$TMP/mount/IINA.app"
-cp -L "$SOURCE/Frameworks/"*.dylib deps/lib/
+for lib in "$SOURCE/Frameworks/"*.dylib; do
+  case "${lib##*/}" in libswift*) continue ;; esac
+  cp -L "$lib" deps/lib/
+done
 find "$SOURCE" -name youtube-dl -type f -exec cp {} deps/executable/youtube-dl \;
 hdiutil detach "$TMP/mount"
 trap 'rm -rf "$TMP"' EXIT
@@ -37,7 +40,7 @@ while read -r required; do
 done < "$TMP/required"
 test -f deps/executable/youtube-dl || curl -fsSL --retry 3 https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_macos -o deps/executable/youtube-dl
 chmod +x deps/executable/youtube-dl
-xcodebuild -project iina.xcodeproj -scheme iina -configuration Release -derivedDataPath "$TMP/out" MARKETING_VERSION=1.0 CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=NO 'ARCHS=arm64 x86_64' build
+xcodebuild -project iina.xcodeproj -scheme iina -configuration Release -derivedDataPath "$TMP/out" MARKETING_VERSION=1.0 MACOSX_DEPLOYMENT_TARGET=12.0 CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=NO 'ARCHS=arm64 x86_64' build
 APP="$TMP/out/Build/Products/Release/IINA Pro.app"
 test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Contents/Info.plist")" = local.iinapro.player
 lipo -verify_arch arm64 x86_64 "$APP/Contents/MacOS/IINA Pro"
