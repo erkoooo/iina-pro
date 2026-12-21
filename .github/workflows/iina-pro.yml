@@ -1,0 +1,30 @@
+name: IINA Pro 1.0 DMG
+on:
+  push:
+    branches: [iina-pro-1.0]
+    paths: ['ProBuild/**', '.github/workflows/iina-pro.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: iina-pro-dmg-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  dmg:
+    if: github.repository == 'erkoooo/iina-pro'
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Build universal app and verify disk image
+        run: |
+          set -eo pipefail
+          xcodebuild -version
+          bash ProBuild/build.sh 2>&1 | tee "$RUNNER_TEMP/build.log" | grep -E 'error:|fatal:|^OK|BUILD |^Xcode|^Missing|dmg|failed|^curl:|^error' || { tail -80 "$RUNNER_TEMP/build.log"; exit 1; }
+      - uses: actions/upload-artifact@v6
+        with:
+          name: IINA-Pro-1.0
+          path: ProBuild/IINA-Pro-1.0.dmg
+          if-no-files-found: error
