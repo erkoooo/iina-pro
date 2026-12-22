@@ -426,11 +426,12 @@ enum ProDiff {
 // MARK: - Exports
 
 enum ProMovieError: LocalizedError {
-  case unsupported(String), cancelled
+  case unsupported(String), cancelled, tooShort
   var errorDescription: String? {
     switch self {
     case .unsupported(let name): return "„\(name)“ lässt sich mit macOS nicht exportieren. MP4 und MOV funktionieren."
     case .cancelled: return "Abgebrochen"
+    case .tooShort: return "A und B liegen zu nah beieinander. Setze B etwas später."
     }
   }
 }
@@ -446,7 +447,7 @@ enum ProMovie {
       throw ProMovieError.unsupported(url.lastPathComponent)
     }
     let start = max(0, min(a, b)), end = min(total, max(a, b))
-    guard end - start > 0.02 else { throw CocoaError(.fileReadCorruptFile) }
+    guard end - start >= 0.1 else { throw ProMovieError.tooShort }
     let out = AVMutableComposition()
     try out.insertTimeRange(CMTimeRange(start: time(start), end: time(end)), of: asset, at: .zero)
     out.tracks(withMediaType: .video).first?.preferredTransform = track.preferredTransform

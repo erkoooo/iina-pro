@@ -913,7 +913,7 @@ extension ProProgress {
     let p = PlayerCore.active
     guard ProFiles.source(p) != nil, let url = p.info.currentURL else { NSSound.beep(); return }
     let a = p.abLoopA, b = p.abLoopB
-    guard b > 0, abs(b - a) > 0.02 else {
+    guard a > 0, b > 0 else {
       p.sendOSD(.custom("Setze zuerst A und B mit der Taste L"))
       return
     }
@@ -921,6 +921,8 @@ extension ProProgress {
       let part = try ProMovie.segment(url, from: a, to: b)
       let job = try ProJob(part, edit: nil, stem: url.deletingPathExtension().lastPathComponent + " – AB", folder: desktop())
       run("A/B-Bereich exportieren", job)
+    } catch ProMovieError.tooShort {
+      p.sendOSD(.custom(ProMovieError.tooShort.localizedDescription))
     } catch { ProMedia.notify(error.localizedDescription) }
   }
 }

@@ -80,6 +80,10 @@ func wait(_ job: ProJob) -> Result<URL, Error> {
     let cut = try wait(ProJob(ProMovie.segment(one, from: 1, to: 2.5), edit: nil, stem: "Schnitt", folder: work)).get()
     let cutAsset = AVURLAsset(url: cut)
     check(abs(cutAsset.duration.seconds - 1.5) < 0.12 && cutAsset.tracks(withMediaType: .audio).count == 1, "A/B-Export 1,5 s mit Ton")
+    do {
+      _ = try ProMovie.segment(one, from: 2.95, to: 2.97)
+      check(false, "zu kurzer Bereich")
+    } catch ProMovieError.tooShort { check(true, "zu kurzer Bereich wird erklärt") }
     let (movie, edit) = try ProMovie.join([one, two, three])
     let joined = try wait(ProJob(movie, edit: edit, stem: "Schnitt", folder: work)).get()
     let asset = AVURLAsset(url: joined), size = asset.tracks(withMediaType: .video)[0].naturalSize

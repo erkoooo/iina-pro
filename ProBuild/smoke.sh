@@ -46,6 +46,6 @@ ev 'click (first checkbox of window "Galerie · IINATest")' ; sleep 1
 ev 'click button "Verbinden" of window "Galerie · IINATest"'; sleep 8; shot 7-joined; ls "$HOME/Desktop"
 osascript -e 'tell application "IINA Pro" to quit'; sleep 3; pgrep -x "IINA Pro" && echo "still running"
 osascript -e "tell application \"Finder\"" -e "activate" -e "open (POSIX file \"$W\" as alias)" -e "set current view of front window to list view" -e "set bounds of front window to {40, 60, 840, 560}" -e "end tell"; sleep 4
-/tmp/tool click 330 172; sleep 1; /tmp/tool right 330 172; sleep 4; shot 8-finder
+/tmp/tool click 330 192; sleep 1; /tmp/tool right 330 192; sleep 4; shot 8-finder
 cp "$HOME/Library/Logs/DiagnosticReports/"*IINA* "$OUT/" 2>/dev/null && echo "CRASH REPORT"
 exit 0
