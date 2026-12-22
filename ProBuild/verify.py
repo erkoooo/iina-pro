@@ -10,7 +10,7 @@ for key, action in [('ENTER','playlist-next'),('KP_ENTER','playlist-next'),('BS'
 assert 'PRODUCT_BUNDLE_IDENTIFIER = local.iinapro.player\n' in (src/'Configs/iina.xcconfig').read_text()
 assert 'PRODUCT_NAME = IINA Pro\n' in (src/'Configs/iina.xcconfig').read_text()
 assert 'local.iinapro.player.$(TARGET_NAME)' in (src/'Configs/OpenInIINA.xcconfig').read_text()
-app = swift('AppDelegate') + swift('ProGallery')
+app = swift('AppDelegate') + swift('ProGallery') + swift('ProCore')
 assert app.index('ProSessions.shared.save(quit: true)') < app.index('menuController.disableAllMenus()')
 assert 'if session { p.pause() }' in app
 assert 'if quit { ending = true' in app
