@@ -10,7 +10,7 @@ for key, action in [('ENTER','playlist-next'),('KP_ENTER','playlist-next'),('BS'
 assert 'PRODUCT_BUNDLE_IDENTIFIER = local.iinapro.player\n' in (src/'Configs/iina.xcconfig').read_text()
 assert 'PRODUCT_NAME = IINA Pro\n' in (src/'Configs/iina.xcconfig').read_text()
 assert 'local.iinapro.player.$(TARGET_NAME)' in (src/'Configs/OpenInIINA.xcconfig').read_text()
-app = swift('AppDelegate')
+app = swift('AppDelegate') + swift('ProGallery')
 assert app.index('ProSessions.shared.save(quit: true)') < app.index('menuController.disableAllMenus()')
 assert 'if session { p.pause() }' in app
 assert 'if quit { ending = true' in app
@@ -73,3 +73,12 @@ assert 'switchToTab(.chapters)' not in swift('PlaylistViewController')
 for part in ['pro_overlap(', 'pro_teaser(', 'pro_span(', 'Auswahl entfernen', 'Auswahl behalten', 'AVAssetExportSession', 'AVPlayerLooper', 'ProGalleryWindow', 'openProEditor()']:
     assert part in app, part
 print('OK: editor, chapter replacement, gallery, duplicate search hooks')
+
+new = swift('ProPromptUI') + swift('ProCore')
+for part in ['Seedance 2.5', 'AES.GCM', 'Vom letzten übernehmen', 'ProCompare', 'exportLoop']:
+    assert part in new, part
+project = (src/'iina.xcodeproj/project.pbxproj').read_text()
+for name in ['ProCore', 'ProPromptUI', 'ProGallery']:
+    assert project.count(name + '.swift in Sources */') == 2, name
+assert 'addPrompt' in (src/'iina/Info.plist').read_text() and 'func addPrompt(' in app
+print('OK: prompts, comparison, joining and Finder hooks')

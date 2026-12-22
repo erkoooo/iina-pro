@@ -1,0 +1,448 @@
+//
+//  ProGallery.swift
+//  IINA Pro
+//
+//  Folder gallery with search, prompt marks and joining of clips.
+//
+
+import AVFoundation
+import AVKit
+import Cocoa
+
+private final class ProGalleryWindow: ProToolWindow {
+  override func cancelOperation(_ sender: Any?) { performClose(sender) }
+}
+
+private final class ProGalleryGrid: NSView {}
+
+final class ProGallery: NSObject, NSWindowDelegate, NSSearchFieldDelegate {
+  private static var active: ProGallery?
+  private let window = ProGalleryWindow(contentRect: NSRect(x: 0, y: 0, width: 1120, height: 740),
+                                        styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
+  private let scroll = NSScrollView()
+  private let grid = ProGalleryGrid()
+  private let search = NSSearchField()
+  private let toggle = NSButton(title: "Clips verbinden", target: nil, action: nil)
+  private let strip = ProStrip(hint: "Clips oben der Reihe nach anklicken", acceptsFiles: false)
+  private let info = NSTextField(labelWithString: "")
+  private let previewButton = NSButton(title: "Vorschau", target: nil, action: nil)
+  private let joinButton = NSButton(title: "Verbinden", target: nil, action: nil)
+  private let footer = NSStackView()
+  private weak var player: PlayerCore?
+  private var tiles = [ProTile]()
+  private var shown = [ProTile]()
+  private var picked = [ProTile]()
+  private let queue = OperationQueue()
+  private var observers = [NSObjectProtocol]()
+  private var viewer: NSWindow?
+
+  static func open(_ folder: URL, player: PlayerCore) {
+    active?.window.close()
+    let g = ProGallery()
+    active = g
+    g.player = player
+    g.queue.maxConcurrentOperationCount = 2
+    g.build(folder)
+    g.queue.addOperation { [weak g] in
+      do {
+        let urls = try ProFolder.ordered(ProMedia.urls(folder), in: folder, check: {})
+        DispatchQueue.main.async {
+          guard let owner = g, Self.active === owner else { return }
+          owner.fill(urls)
+        }
+      } catch { DispatchQueue.main.async { NSApp.presentError(error) } }
+    }
+  }
+
+  private var joining: Bool { toggle.state == .on }
+
+  private func build(_ folder: URL) {
+    window.isReleasedWhenClosed = false
+    window.delegate = self
+    window.title = "Galerie · " + folder.lastPathComponent
+    window.minSize = NSSize(width: 520, height: 420)
+    search.placeholderString = "Dateiname oder Prompt suchen"
+    search.delegate = self
+    search.sendsSearchStringImmediately = true
+    toggle.setButtonType(.pushOnPushOff)
+    toggle.bezelStyle = .rounded
+    toggle.target = self
+    toggle.action = #selector(switchMode)
+    let header = NSStackView(views: [search, toggle])
+    header.spacing = 12
+    header.edgeInsets = NSEdgeInsets(top: 8, left: 12, bottom: 8, right: 12)
+    for (button, action) in [(previewButton, #selector(preview)), (joinButton, #selector(join))] {
+      button.bezelStyle = .rounded
+      button.target = self
+      button.action = action
+      button.setContentCompressionResistancePriority(.required, for: .horizontal)
+    }
+    info.textColor = .secondaryLabelColor
+    let buttons = NSStackView(views: [info, previewButton, joinButton])
+    buttons.orientation = .vertical
+    buttons.alignment = .trailing
+    footer.setViews([strip, buttons], in: .leading)
+    footer.spacing = 12
+    footer.edgeInsets = NSEdgeInsets(top: 8, left: 12, bottom: 10, right: 12)
+    footer.isHidden = true
+    strip.setContentHuggingPriority(.init(1), for: .horizontal)
+    strip.reordered = { [weak self] from, to in
+      guard let self = self, self.picked.indices.contains(from), self.picked.indices.contains(to) else { return }
+      let tile = self.picked.remove(at: from)
+      self.picked.insert(tile, at: to)
+      self.showPicked()
+    }
+    strip.removed = { [weak self] index in
+      guard let self = self, self.picked.indices.contains(index) else { return }
+      self.picked.remove(at: index)
+      self.showPicked()
+    }
+    scroll.hasVerticalScroller = true
+    scroll.documentView = grid
+    let stack = NSStackView(views: [header, scroll, footer])
+    stack.orientation = .vertical
+    stack.spacing = 0
+    stack.detachesHiddenViews = true
+    stack.translatesAutoresizingMaskIntoConstraints = false
+    let host = NSView(frame: NSRect(x: 0, y: 0, width: 1120, height: 740))
+    host.addSubview(stack)
+    var rules = [
+      stack.leadingAnchor.constraint(equalTo: host.leadingAnchor), stack.trailingAnchor.constraint(equalTo: host.trailingAnchor),
+      stack.topAnchor.constraint(equalTo: host.topAnchor), stack.bottomAnchor.constraint(equalTo: host.bottomAnchor)
+    ]
+    rules += [header, scroll, footer].map { $0.widthAnchor.constraint(equalTo: stack.widthAnchor) }
+    NSLayoutConstraint.activate(rules)
+    scroll.setContentHuggingPriority(.init(1), for: .vertical)
+    window.contentView = host
+    scroll.contentView.postsBoundsChangedNotifications = true
+    scroll.contentView.postsFrameChangedNotifications = true
+    let center = NotificationCenter.default
+    observers = [
+      center.addObserver(forName: NSView.boundsDidChangeNotification, object: scroll.contentView, queue: .main) { [weak self] _ in self?.visible() },
+      center.addObserver(forName: NSView.frameDidChangeNotification, object: scroll.contentView, queue: .main) { [weak self] _ in self?.layout() },
+      center.addObserver(forName: .proPromptChanged, object: nil, queue: .main) { [weak self] _ in self?.filter() }
+    ]
+    if let area = NSScreen.main?.visibleFrame { window.setFrame(window.frame.constrain(in: area), display: false) }
+    window.center()
+    window.makeKeyAndOrderFront(nil)
+    window.makeFirstResponder(nil)
+  }
+
+  private func fill(_ urls: [URL]) {
+    for url in urls {
+      let tile = ProTile(url)
+      tile.choose = { [weak self, weak tile] newWindow in
+        guard let self = self, let tile = tile else { return }
+        if self.joining { self.pick(tile); return }
+        let core: PlayerCore
+        if !newWindow, let current = self.player, current.info.state.loaded { core = current } else { core = PlayerCore.newPlayerCore }
+        self.window.close()
+        core.openURL(url)
+      }
+      tiles.append(tile)
+      grid.addSubview(tile)
+    }
+    filter()
+    scrollToTop()
+  }
+
+  // MARK: Search
+
+  func controlTextDidChange(_ notification: Notification) {
+    filter()
+    scrollToTop()
+  }
+
+  private func filter() {
+    let query = search.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+    let store = ProPrompts.shared.store
+    shown = tiles.filter { tile in
+      let prompt = store?.find(tile.url)
+      tile.hasPrompt = prompt.map { !$0.isEmpty } ?? false
+      return query.isEmpty || tile.url.lastPathComponent.localizedStandardContains(query) || prompt?.matches(query) == true
+    }
+    let set = Set(shown.map { ObjectIdentifier($0) })
+    for tile in tiles {
+      tile.isHidden = !set.contains(ObjectIdentifier(tile))
+      if tile.isHidden { tile.releaseImage() }
+    }
+    layout()
+  }
+
+  private func visible() {
+    let area = scroll.documentVisibleRect.insetBy(dx: 0, dy: -240)
+    for tile in shown {
+      if tile.frame.intersects(area) { tile.request(queue) } else { tile.releaseImage() }
+    }
+  }
+
+  func windowDidResignKey(_ notification: Notification) { tiles.forEach { $0.stop() } }
+
+  func windowWillClose(_ notification: Notification) {
+    observers.forEach { NotificationCenter.default.removeObserver($0) }
+    queue.cancelAllOperations()
+    tiles.forEach { $0.releaseImage() }
+    viewer?.close()
+    if Self.active === self { Self.active = nil }
+  }
+
+  private func scrollToTop() { grid.scroll(NSPoint(x: 0, y: max(0, grid.frame.height - scroll.contentSize.height))) }
+
+  private func layout() {
+    let width = scroll.contentSize.width
+    guard width > 40 else { return }
+    let fromTop = grid.frame.height - scroll.documentVisibleRect.maxY
+    let columns = max(1, min(3, Int(width / 345)))
+    let step = width / CGFloat(columns), h = (step - 20) * 9 / 16 + 50
+    let rows = (shown.count + columns - 1) / columns
+    let height = max(scroll.contentSize.height, CGFloat(rows) * h + 15)
+    let size = NSSize(width: width, height: height)
+    let changed = grid.frame.size != size
+    if changed { grid.setFrameSize(size) }
+    for (i, tile) in shown.enumerated() {
+      tile.frame = NSRect(x: CGFloat(i % columns) * step + 10, y: height - CGFloat(i / columns + 1) * h, width: step - 20, height: h - 12)
+    }
+    if changed { grid.scroll(NSPoint(x: 0, y: max(0, height - fromTop - scroll.contentSize.height))) }
+    visible()
+  }
+
+  // MARK: Joining clips
+
+  @objc private func switchMode() {
+    if !joining { picked.removeAll() }
+    footer.isHidden = !joining
+    showPicked()
+  }
+
+  private func pick(_ tile: ProTile) {
+    if let index = picked.firstIndex(where: { $0 === tile }) { picked.remove(at: index) } else { picked.append(tile) }
+    showPicked()
+  }
+
+  private func showPicked() {
+    for tile in tiles { tile.number = joining ? (picked.firstIndex { $0 === tile }.map { $0 + 1 } ?? 0) : nil }
+    strip.items = picked.enumerated().map { index, tile in
+      ProStrip.Item(title: "\(index + 1) · " + tile.url.lastPathComponent, image: tile.currentImage, tip: tile.url.path)
+    }
+    info.stringValue = picked.count < 2 ? "Mindestens zwei Clips" : "\(picked.count) Clips"
+    previewButton.isEnabled = picked.count > 1
+    joinButton.isEnabled = picked.count > 1
+  }
+
+  private func build(_ work: @escaping (AVMutableComposition, AVMutableVideoComposition) -> Void) {
+    let urls = picked.map { $0.url }
+    guard urls.count > 1 else { return }
+    previewButton.isEnabled = false
+    joinButton.isEnabled = false
+    DispatchQueue.global(qos: .userInitiated).async {
+      let result = Result { try ProMovie.join(urls) }
+      DispatchQueue.main.async {
+        guard Self.active === self else { return }
+        self.showPicked()
+        switch result {
+        case .success(let value): work(value.0, value.1)
+        case .failure(let error): ProMedia.notify(error.localizedDescription)
+        }
+      }
+    }
+  }
+
+  @objc private func preview() {
+    build { [weak self] movie, edit in
+      guard let self = self else { return }
+      self.viewer?.close()
+      let size = edit.renderSize
+      let scale = min(1, 900 / size.width, 640 / size.height)
+      let item = AVPlayerItem(asset: movie)
+      item.videoComposition = edit
+      let view = AVPlayerView()
+      view.player = AVPlayer(playerItem: item)
+      let window = ProViewer(contentRect: NSRect(x: 0, y: 0, width: max(360, size.width * scale), height: max(240, size.height * scale)),
+                             styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
+      window.isReleasedWhenClosed = false
+      window.title = "Vorschau"
+      window.contentView = view
+      window.center()
+      window.makeKeyAndOrderFront(nil)
+      self.viewer = window
+      view.player?.play()
+    }
+  }
+
+  @objc private func join() {
+    guard let first = picked.first?.url else { return }
+    build { movie, edit in
+      do {
+        let job = try ProJob(movie, edit: edit, stem: first.deletingPathExtension().lastPathComponent + " – verbunden", folder: ProProgress.desktop())
+        ProProgress.run("Clips verbinden", job)
+      } catch { ProMedia.notify(error.localizedDescription) }
+    }
+  }
+}
+
+private final class ProViewer: ProToolWindow {
+  override func close() {
+    (contentView as? AVPlayerView)?.player?.pause()
+    super.close()
+  }
+}
+
+final class ProTile: NSView {
+  /// Survives scrolling and reopening the gallery. NSCache frees memory by itself.
+  private static let cache: NSCache<NSString, NSImage> = {
+    let cache = NSCache<NSString, NSImage>()
+    cache.totalCostLimit = 300 * 1024 * 1024
+    return cache
+  }()
+  var choose: ((Bool) -> Void)?
+  let url: URL
+  var hasPrompt = false { didSet { mark.isHidden = !hasPrompt } }
+  /// nil: normal view, 0: can be picked, 1…: position.
+  var number: Int? {
+    didSet {
+      badge.isHidden = number == nil
+      badge.stringValue = number.map { $0 > 0 ? String($0) : "" } ?? ""
+      badge.layer?.backgroundColor = ((number ?? 0) > 0 ? NSColor.controlAccentColor : NSColor.black.withAlphaComponent(0.45)).cgColor
+    }
+  }
+  var currentImage: NSImage? { poster.image ?? Self.cache.object(forKey: key) }
+  private let key: NSString
+  private let poster = NSImageView()
+  private let caption = NSTextField(labelWithString: "")
+  private let mark = NSImageView()
+  private let badge = NSTextField(labelWithString: "")
+  private var token: NSTrackingArea?
+  private var requestID = 0
+  private var waiting = false
+  private var hoverID = 0
+  private var videoLayer: AVPlayerLayer?
+  private var looper: AVPlayerLooper?
+  private static weak var hovered: ProTile?
+
+  init(_ file: URL) {
+    url = file
+    let date = (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate?.timeIntervalSince1970 ?? 0
+    key = "\(file.path)|\(date)" as NSString
+    super.init(frame: .zero)
+    wantsLayer = true
+    caption.stringValue = file.lastPathComponent
+    caption.lineBreakMode = .byTruncatingMiddle
+    poster.imageScaling = .scaleProportionallyUpOrDown
+    mark.image = NSImage(systemSymbolName: "text.bubble.fill", accessibilityDescription: "Prompt vorhanden")
+    mark.contentTintColor = .controlAccentColor
+    mark.toolTip = "Prompt vorhanden"
+    mark.isHidden = true
+    badge.wantsLayer = true
+    badge.layer?.cornerRadius = 14
+    badge.layer?.borderWidth = 2
+    badge.layer?.borderColor = NSColor.white.cgColor
+    badge.layer?.zPosition = 10
+    badge.alignment = .center
+    badge.textColor = .white
+    badge.font = .boldSystemFont(ofSize: 18)
+    badge.isHidden = true
+    [poster, caption, mark, badge].forEach { addSubview($0) }
+    toolTip = file.path
+  }
+
+  required init?(coder: NSCoder) { return nil }
+
+  override func layout() {
+    super.layout()
+    mark.frame = NSRect(x: 0, y: 3, width: 18, height: 18)
+    caption.frame = NSRect(x: 22, y: 0, width: max(0, bounds.width - 22), height: 23)
+    poster.frame = NSRect(x: 0, y: 27, width: bounds.width, height: max(0, bounds.height - 27))
+    badge.frame = NSRect(x: 8, y: max(0, bounds.height - 36), width: 28, height: 28)
+    videoLayer?.frame = poster.frame
+  }
+
+  override func hitTest(_ point: NSPoint) -> NSView? { super.hitTest(point) == nil ? nil : self }
+  override func mouseUp(with event: NSEvent) { choose?(event.modifierFlags.contains(.command)) }
+
+  override func menu(for event: NSEvent) -> NSMenu? {
+    let menu = NSMenu()
+    menu.addItem(withTitle: hasPrompt ? "Prompt öffnen" : "Prompt hinzufügen", action: #selector(openPrompt), keyEquivalent: "").target = self
+    menu.addItem(withTitle: "Im Finder zeigen", action: #selector(reveal), keyEquivalent: "").target = self
+    return menu
+  }
+
+  @objc private func openPrompt() { ProPrompts.shared.open(url) }
+  @objc private func reveal() { NSWorkspace.shared.activateFileViewerSelecting([url]) }
+
+  override func updateTrackingAreas() {
+    super.updateTrackingAreas()
+    if let old = token { removeTrackingArea(old) }
+    let area = NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: self, userInfo: nil)
+    token = area
+    addTrackingArea(area)
+  }
+
+  func request(_ queue: OperationQueue) {
+    guard !waiting, poster.image == nil else { return }
+    if let image = Self.cache.object(forKey: key) { poster.image = image; return }
+    waiting = true
+    let serial = requestID, file = url, key = self.key
+    queue.addOperation { [weak self] in
+      // Scrolled away before its turn came.
+      guard DispatchQueue.main.sync(execute: { self?.requestID == serial }) else { return }
+      let gen = AVAssetImageGenerator(asset: AVURLAsset(url: file))
+      gen.appliesPreferredTrackTransform = true
+      gen.maximumSize = CGSize(width: 800, height: 450)
+      let image = try? gen.copyCGImage(at: .zero, actualTime: nil)
+      DispatchQueue.main.async {
+        let picture = image.map { NSImage(cgImage: $0, size: .zero) }
+        if let picture = picture, let cg = image { Self.cache.setObject(picture, forKey: key, cost: cg.bytesPerRow * cg.height) }
+        guard let self = self, self.requestID == serial else { return }
+        self.waiting = false
+        self.poster.image = picture ?? NSWorkspace.shared.icon(forFile: file.path)
+      }
+    }
+  }
+
+  func releaseImage() {
+    requestID += 1
+    poster.image = nil
+    waiting = false
+    stop()
+  }
+
+  func stop() {
+    hoverID += 1
+    videoLayer?.player?.pause()
+    videoLayer?.removeFromSuperlayer()
+    videoLayer = nil
+    looper = nil
+  }
+
+  override func mouseExited(with event: NSEvent) { stop() }
+
+  override func mouseEntered(with event: NSEvent) {
+    Self.hovered?.stop()
+    Self.hovered = self
+    hoverID += 1
+    let serial = hoverID, file = url
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
+      guard let tile = self, tile.hoverID == serial else { return }
+      DispatchQueue.global(qos: .userInitiated).async {
+        let asset = AVURLAsset(url: file)
+        let seconds = asset.duration.seconds
+        guard seconds.isFinite, seconds > 0,
+              let clip = try? ProMedia.intervals(asset, [Int32(0), 1, 2].map { pro_teaser(seconds, $0) }) else { return }
+        if let track = clip.tracks(withMediaType: .video).first as? AVMutableCompositionTrack,
+           let original = asset.tracks(withMediaType: .video).first { track.preferredTransform = original.preferredTransform }
+        DispatchQueue.main.async {
+          guard tile.hoverID == serial, tile.window?.isKeyWindow == true else { return }
+          let player = AVQueuePlayer()
+          player.isMuted = true
+          tile.looper = AVPlayerLooper(player: player, templateItem: AVPlayerItem(asset: clip))
+          let preview = AVPlayerLayer(player: player)
+          preview.frame = tile.poster.frame
+          preview.backgroundColor = NSColor.black.cgColor
+          tile.layer?.addSublayer(preview)
+          tile.videoLayer = preview
+          player.play()
+        }
+      }
+    }
+  }
+}

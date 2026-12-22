@@ -1,7 +1,7 @@
-name: IINA Pro 1.0 DMG
+name: IINA Pro DMG
 on:
   push:
-    branches: [iina-pro-1.0]
+    branches: [iina-pro-1.1]
     paths: ['ProBuild/**', '.github/workflows/iina-pro.yml']
   workflow_dispatch:
 permissions:
@@ -27,6 +27,17 @@ jobs:
           bash ProBuild/build.sh 2>&1 | tee "$RUNNER_TEMP/build.log" | grep -E 'error:|fatal:|^OK|BUILD |^Xcode|^Missing|dmg|failed|^curl:|^error' || { tail -80 "$RUNNER_TEMP/build.log"; exit 1; }
       - uses: actions/upload-artifact@v6
         with:
-          name: IINA-Pro-1.0
-          path: ProBuild/IINA-Pro-1.0.dmg
+          name: IINA-Pro-1.1
+          path: ProBuild/IINA-Pro-1.1.dmg
           if-no-files-found: error
+      - name: Try the app
+        if: success()
+        continue-on-error: true
+        run: bash ProBuild/smoke.sh "$RUNNER_TEMP/shots"
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: test-output
+          path: |
+            ${{ runner.temp }}/build.log
+            ${{ runner.temp }}/shots
