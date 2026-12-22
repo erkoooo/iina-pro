@@ -48,19 +48,7 @@ APP="$TMP/out/Build/Products/Release/IINA Pro.app"
 test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Contents/Info.plist")" = local.iinapro.player
 lipo "$APP/Contents/MacOS/IINA Pro" -verify_arch arm64 x86_64
 lipo -archs "$APP/Contents/MacOS/IINA Pro"
-# Finder extension, built next to the Xcode project and embedded before signing.
-EXT="$APP/Contents/PlugIns/IINA Pro Finder.appex"
-mkdir -p "$EXT/Contents/MacOS"
-cp "$ROOT/Finder/Info.plist" "$EXT/Contents/Info.plist"
-for arch in arm64 x86_64; do
-  xcrun swiftc -swift-version 5 -O -parse-as-library -application-extension -module-name IINAProFinder -target "$arch-apple-macos12.0" \
-    -framework Cocoa -framework FinderSync -Xlinker -e -Xlinker _NSExtensionMain "$ROOT/Finder/ProFinder.swift" -o "$TMP/finder-$arch"
-done
-lipo -create "$TMP/finder-arm64" "$TMP/finder-x86_64" -output "$EXT/Contents/MacOS/IINA Pro Finder"
 codesign --force --deep --sign - "$APP"
-codesign --force --sign - --entitlements "$ROOT/Finder/Finder.entitlements" "$EXT"
-codesign --force --sign - "$APP"
-codesign -d --entitlements - "$EXT" 2>&1 | grep -q app-sandbox
 codesign --verify --deep --strict "$APP"
 mkdir "$TMP/image"
 ditto "$APP" "$TMP/image/IINA Pro.app"

@@ -80,17 +80,16 @@ index 0172cd5..fd3a297 100644
  				8466BE181D5CDD0300039D03 /* QuickSettingViewController.swift in Sources */,
  				84A0BA9E1D2FAD4000BC8DA1 /* MainWindowController.swift in Sources */,
 diff --git a/iina/AppDelegate.swift b/iina/AppDelegate.swift
-index b391c1f..bc762df 100644
+index b391c1f..cc40497 100644
 --- a/iina/AppDelegate.swift
 +++ b/iina/AppDelegate.swift
-@@ -1,3 +1,6 @@
+@@ -1,3 +1,5 @@
 +import AVKit
 +import AVFoundation
-+import FinderSync
  //
  //  AppDelegate.swift
  //  iina
-@@ -167,7 +170,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
+@@ -167,7 +169,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
    @IBOutlet var updaterController: SPUStandardUpdaterController!
  
    func feedURLString(for updater: SPUUpdater) -> String? {
@@ -99,7 +98,7 @@ index b391c1f..bc762df 100644
    }
  
    // MARK: - App Delegate
-@@ -341,6 +344,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
+@@ -341,6 +343,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
      NSApp.isAutomaticCustomizeTouchBarMenuItemEnabled = false
      NSWindow.allowsAutomaticWindowTabbing = false
  
@@ -108,6 +107,14 @@ index b391c1f..bc762df 100644
      JavascriptPlugin.loadGlobalInstances()
  
      let mpv = PlayerCore.active.mpv!
+@@ -401,6 +405,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
+     NSRunningApplication.current.activate(options: [.activateIgnoringOtherApps, .activateAllWindows])
+ 
+     NSApplication.shared.servicesProvider = self
++    NSUpdateDynamicServices()
+ 
+     AppDelegate.shared.menuController?.updatePluginMenu()
+   }
 @@ -408,7 +413,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
    /** Show welcome window if `application(_:openFile:)` wasn't called, i.e. launched normally. */
    @objc
@@ -130,7 +137,7 @@ index b391c1f..bc762df 100644
      }
    }
  
-+  /// Finder → Dienste. Works even if the Finder extension is switched off.
++  /// Right click on a file in Finder.
 +  @objc
 +  func addPrompt(_ pboard: NSPasteboard, userData: String, error: NSErrorPointer) {
 +    let urls = pboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
@@ -165,7 +172,7 @@ index b391c1f..bc762df 100644
      if host == "open" || host == "weblink" {
        // open a file or link
        guard let queries = parsed.queryItems else { return }
-@@ -1328,3 +1351,1125 @@ class RemoteCommandController {
+@@ -1328,3 +1351,1123 @@ class RemoteCommandController {
        remoteCommand.togglePlayPauseCommand]
    }
  }
@@ -713,7 +720,6 @@ index b391c1f..bc762df 100644
 +    _ = entry(root,"Duplikate und Ausschnitte suchen …",#selector(findClips))
 +    let options = branch(root, "Einstellungen")
 +    _ = entry(options,"Taste für A/B-Wiederholung …",#selector(changeLoopKey))
-+    _ = entry(options,"Finder-Rechtsklick einschalten …",#selector(finderExtension))
 +    options.addItem(.separator())
 +    for option in ProOption.allCases {
 +      let row = entry(options, option.title, #selector(toggle(_:)), option.rawValue)
@@ -917,7 +923,6 @@ index b391c1f..bc762df 100644
 +    guard let store = ProPrompts.shared.store else { return }
 +    ProCompare.open(store,left:nil,right:nil)
 +  }
-+  @objc private func finderExtension() { FIFinderSyncController.showExtensionManagementInterface() }
 +  @objc private func openGallery() {
 +    let p = PlayerCore.active
 +    guard let url = p.info.currentURL, url.isFileURL else { NSSound.beep(); return }

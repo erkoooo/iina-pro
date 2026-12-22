@@ -8,8 +8,7 @@ hdiutil attach -nobrowse -mountpoint /tmp/pro IINA-Pro-1.1.dmg >/dev/null
 ditto "/tmp/pro/IINA Pro.app" "/Applications/IINA Pro.app"; hdiutil detach /tmp/pro >/dev/null
 APP="/Applications/IINA Pro.app"
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$APP"
-pluginkit -a "$APP/Contents/PlugIns/IINA Pro Finder.appex"; pluginkit -e use -i local.iinapro.player.finder; sleep 2
-pluginkit -m -i local.iinapro.player.finder
+sleep 2
 shot() { screencapture -x "$OUT/$1.png"; pgrep -x "IINA Pro" >/dev/null && echo "shot $1 alive" || echo "shot $1 APP NOT RUNNING"
   sips -s format jpeg -s formatOptions 55 -Z 1280 "$OUT/$1.png" --out "$OUT/$1.jpg" >/dev/null
   echo "@@IMG $1"; base64 -b 4000 -i "$OUT/$1.jpg"; echo "@@END"; }
@@ -24,8 +23,12 @@ osascript -e 'tell application "System Events" to tell process "IINA Pro" to get
 printf 'Die Person aus image1 geht durch den Raum, Bewegung wie in video1.\nWeiches Licht am Morgen.' | pbcopy
 ev 'keystroke "v" using command down'; sleep 1
 ev 'click (first button of window "Prompt · muster.mp4" whose name is "Hinzufügen …")'; pick "$W/bild.png"
+ev 'click (first button of window "Prompt · muster.mp4" whose name is "Hinzufügen …")'; pick "$W/bild2.png"
 ev 'click (last button of window "Prompt · muster.mp4" whose name is "Hinzufügen …")'; pick "$W/one.mp4"
 shot 1-prompt; ls -la "$HOME/Library/Application Support/local.iinapro.player/Prompts/blobs"
+/tmp/tool drag 712 207 900 207; sleep 2; shot 1b-reordered
+/tmp/tool drag 712 207 200 800; sleep 4; ls "$HOME/Desktop"; for f in "$HOME/Desktop/image1.png"; do cmp "$f" "$W/bild2.png" && echo "REORDER+DRAG OK"; done
+/tmp/tool click 712 207; sleep 2; shot 1c-peek; ev 'keystroke "w" using command down'; sleep 1
 ev 'keystroke "w" using command down'; sleep 1
 /tmp/tool service "$W/one.mp4"; sleep 2
 printf 'Die Person aus image1 geht durch den Garten, Bewegung wie in video1.\nHartes Licht am Morgen.' | pbcopy

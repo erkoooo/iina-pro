@@ -1,7 +1,24 @@
-# IINA Pro · Was sich gegenüber IINA 1.4.1 ändert
+# IINA Pro 1.1
 
-**Entwicklungsstand 05 · 21. Dezember 2026**  
-Zielgeräte sind ein M4 mit macOS 27 und ein MacBook mit Monterey. Das Paket enthält einen Patch für IINA 1.4.1. Swift und AppKit wurden noch nicht auf einem Mac kompiliert oder getestet. Die folgenden Abschnitte beschreiben das beabsichtigte Verhalten des vorhandenen Codes. Die neuen Ideen zur Abstimmung stehen am Ende.
+Basis: IINA 1.4.1 mit dem Patch `IINA-Pro-06.patch` und den neuen Dateien in `Sources`. Gebaut wird automatisch bei jedem Upload in den Zweig `iina-pro-1.1`.
+
+## Neu in 1.1
+
+| Bedienung | Funktion |
+|---|---|
+| Rechtsklick im Finder → „Prompt hinzufügen mit IINA Pro“ | Prompt-Kasten für Video- und Audiodateien |
+| ⌘⇧N | Prompt-Kasten zur laufenden Datei |
+| ⌘E | A/B-Bereich als neue Datei auf den Schreibtisch |
+| ⌘G → „Clips verbinden“ | Clips anklicken, sortieren, ansehen, verbinden |
+| IINA Pro → „Prompts vergleichen …“ | Zwei Prompts mit farbigen Unterschieden |
+
+- Video: image1–15, video1–15, Prompt, Auflösung, Länge, Format, Modell. Audio: audio1–15, Text, Modell, Prompt.
+- Dateien und Texte liegen verschlüsselt (AES-GCM) in `~/Library/Application Support/local.iinapro.player/Prompts`. Der Schlüssel `key` liegt daneben. Für eine Sicherung den ganzen Ordner kopieren.
+- Der Prompt hängt über ein erweitertes Attribut an der Datei und folgt ihr beim Umbenennen und Verschieben.
+- Korrigiert: Dateibefehle bei aktiver Wiedergabeliste, Speichern im Hintergrund, Vorschaubilder der Galerie bleiben geladen, Export mit Prozent und Abbrechen.
+- Verbinden und A/B-Export gehen mit Formaten, die macOS lesen kann (MP4, MOV), nicht mit MKV oder WebM.
+
+# Funktionen aus 1.0
 
 ## Schnellzugriff
 

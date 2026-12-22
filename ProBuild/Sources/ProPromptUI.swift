@@ -474,7 +474,7 @@ final class ProPromptWindow: NSObject, NSWindowDelegate, NSTextViewDelegate, NSC
 
   private func addModel(_ add: (NSView, CGFloat) -> Void) {
     add(heading("Modell"), 7)
-    model.placeholderString = "z. B. Seedance 2.5"
+    model.placeholderString = prompt.isAudio ? "Name des Modells" : "z. B. Seedance 2.5"
     model.addItems(withObjectValues: store.models)
     model.completes = true
     model.delegate = self
