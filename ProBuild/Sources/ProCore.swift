@@ -236,7 +236,7 @@ final class ProHTML {
 
   private func seek(_ p: UnsafePointer<UInt8>, _ from: Int, _ end: Int, _ byte: UInt8) -> Int {
     guard from < end, let hit = memchr(p + from, Int32(byte), end - from) else { return end }
-    return hit.assumingMemoryBound(to: UInt8.self) - p
+    return UnsafePointer(hit.assumingMemoryBound(to: UInt8.self)) - p
   }
 
   private func find(_ p: UnsafePointer<UInt8>, _ from: Int, _ end: Int, _ text: String, fold: Bool = false) -> Int? {

@@ -17,8 +17,9 @@ python3 "$ROOT/verify.py" .
 xcrun clang -std=c11 -Wall -Werror -Iiina "$ROOT/test_logic.c" -o "$TMP/check-pro"
 "$TMP/check-pro"
 python3 "$ROOT/testpages.py" "$ROOT/testmedia" "$TMP/pages"
-xcrun swiftc -O -swift-version 5 -parse-as-library -target "$(uname -m)-apple-macos12.0" "$ROOT/Sources/ProCore.swift" "$ROOT/test_core.swift" -o "$TMP/check-core"
-"$TMP/check-core" "$ROOT/testmedia" "$TMP/pages"
+CORE=ok
+{ xcrun swiftc -O -swift-version 5 -parse-as-library -target "$(uname -m)-apple-macos12.0" "$ROOT/Sources/ProCore.swift" "$ROOT/test_core.swift" -o "$TMP/check-core" &&
+  "$TMP/check-core" "$ROOT/testmedia" "$TMP/pages"; } || CORE=failed
 for size in 16 32 128 256 512; do
   for scale in 1 2; do
     suffix=""
@@ -48,6 +49,7 @@ test -f deps/executable/youtube-dl || curl -fsSL --retry 3 https://github.com/yt
 chmod +x deps/executable/youtube-dl
 xcodebuild -project iina.xcodeproj -scheme iina -configuration Release -derivedDataPath "$TMP/out" MARKETING_VERSION=1.2 MACOSX_DEPLOYMENT_TARGET=12.0 CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=NO 'ARCHS=arm64 x86_64' build
 APP="$TMP/out/Build/Products/Release/IINA Pro.app"
+test "$CORE" = ok || { echo "error: Kerntests nicht bestanden"; exit 1; }
 test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Contents/Info.plist")" = local.iinapro.player
 lipo "$APP/Contents/MacOS/IINA Pro" -verify_arch arm64 x86_64
 lipo -archs "$APP/Contents/MacOS/IINA Pro"
