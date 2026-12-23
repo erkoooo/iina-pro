@@ -1,0 +1,23 @@
+# Temporary: finds out what Apple's engine can play. Goes away again.
+name: Apple Probe
+on:
+  push:
+    branches: [iina-pro-probe]
+permissions:
+  contents: read
+concurrency:
+  group: apple-probe
+  cancel-in-progress: true
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26-intel, macos-15-intel, macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: bash p/run.sh
