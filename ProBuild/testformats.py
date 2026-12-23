@@ -33,7 +33,7 @@ run("truehd.mp4", X, ["-c:a", "truehd", "-ar", "48000", "-ac", "2"] + S); run("h
 run("asp.mp4", ["-c:v", "mpeg4", "-q:v", "4", "-bf", "2", "-flags", "+qpel+mv4"]); run("ac3.m2ts", X, ["-c:a", "ac3", "-b:a", "96k"], ["-mpegts_m2ts_mode", "1"]); run("dvd.vob", ["-c:v", "mpeg2video", "-q:v", "5"], ["-c:a", "ac3", "-b:a", "96k"], ["-f", "vob"])
 for name, codec in (("ton.mp3", ["libmp3lame", "-b:a", "48k"]), ("ton.m4a", ["aac", "-b:a", "48k"]), ("ton.flac", ["flac", "-ar", "8000"])):
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-t", "4", "-i", "sine=frequency=440:sample_rate=48000", "-c:a"] + codec + ["-map_metadata", "-1", "-fflags", "+bitexact", name], check=True)
-subprocess.run("ffmpeg -y -loglevel error -display_rotation 90 -i h264.mp4 -c copy gedreht.mp4 && cp h264.mp4 falsche-endung.avi && cp h264.mkv ist-mkv.mp4", shell=True, check=True)
+subprocess.run("ffmpeg -y -loglevel error -display_rotation 90 -i h264.mp4 -c copy gedreht.mp4 && cp h264.mp4 falsche-endung.avi && cp h264.mkv ist-mkv.mp4 && ffmpeg -y -loglevel error -i lang.mp4 -c copy lang.mkv", shell=True, check=True)
 with open("text.srt", "w") as f: f.write("1\n00:00:00,000 --> 00:00:04,000\nUNTERTITEL UNTERTITEL\n")
 subprocess.run("ffmpeg -y -loglevel error -i h264.mp4 -i text.srt -map 0 -map 1 -c copy -c:s mov_text -disposition:s:0 default -fflags +bitexact untertitel.mp4 && rm text.srt", shell=True, check=True)
 with open("chapters.txt", "w") as f: f.write(";FFMETADATA1\n" + "".join(f"[CHAPTER]\nTIMEBASE=1/1000\nSTART={i*1000}\nEND={(i+1)*1000}\ntitle=Kapitel {i+1}\n" for i in range(4)))
