@@ -27,8 +27,9 @@ final class ProEngine: NSObject {
   /// The file that mpv is opening. Only on the queue of the mpv events.
   private var check: ProCheck?
 
-  private var av: AVPlayer?
+  private var av: AVQueuePlayer?
   private var item: AVPlayerItem?
+  private var watch: NSKeyValueObservation?
   private var watches = [NSKeyValueObservation]()
   private var notes = [NSObjectProtocol]()
   private var limit: Timer?
@@ -48,6 +49,14 @@ final class ProEngine: NSObject {
   private var stalls = [Double]()
   /// A loop jumps without a message.
   private var quiet = false
+  /// What follows at the end of the file or at B.
+  private struct Lap: Equatable {
+    enum Kind { case points, file, list }
+    var kind: Kind, start: Double, end: Double
+  }
+  /// Copies of the film that already wait at the start of the loop. If the film had to jump back itself, every round would begin with a pause.
+  private var twins = [(item: AVPlayerItem, watch: NSKeyValueObservation)]()
+  private var lapOfTwins: Lap?, alone = false, waiting = false, calm = 0.0
   /// mpv has only taken over for a function that Apple lacks.
   private var borrowed = false, returning = false
   /// Another file was chosen, so this one must not make a sound any more.
@@ -170,7 +179,8 @@ final class ProEngine: NSObject {
   private func reset() {
     serial &+= 1
     limit?.invalidate()
-    watches = []
+    dropTwins()
+    (watch, watches, alone, waiting) = (nil, [], false, false)
     notes.forEach { NotificationCenter.default.removeObserver($0) }
     notes = []
     (loaded, primed, shown, ended, moving, inside) = (false, false, false, false, false, true)
@@ -217,35 +227,52 @@ final class ProEngine: NSObject {
 
   private func build() {
     guard let reel = reel else { return }
-    let item = AVPlayerItem(asset: reel.asset), av = AVPlayer(), id = serial
+    let item = AVPlayerItem(asset: reel.asset), av = AVQueuePlayer(), id = serial
     // The first sound track as in mpv, not the one in the language of the system.
     av.appliesMediaSelectionCriteriaAutomatically = false
-    av.replaceCurrentItem(with: item)
+    av.insert(item, after: nil)
     av.allowsExternalPlayback = false
     // IINA itself keeps the display awake, if it should.
     av.preventsDisplaySleepDuringVideoPlayback = false
     av.actionAtItemEnd = .pause
     self.item = item
     self.av = av
+    dress(item)
     let step: () -> Void = { [weak self] in
       DispatchQueue.main.async { if let self = self, self.serial == id { self.proceed() } }
     }
-    watches = [item.observe(\.status) { _, _ in step() }, av.observe(\.timeControlStatus) { [weak self] _, _ in
+    watch = observe(item)
+    watches = [av.observe(\.timeControlStatus) { [weak self] _, _ in
       DispatchQueue.main.async { if let self = self, self.serial == id { self.checkRate() } }
+    }, av.observe(\.currentItem) { [weak self] _, _ in
+      DispatchQueue.main.async { if let self = self, self.serial == id { self.turn() } }
     }]
     if reel.hasPicture { watches.append(screen.prepare(av).observe(\.isReadyForDisplay) { _, _ in step() }) }
     let center = NotificationCenter.default
     notes = [
-      center.addObserver(forName: Notification.Name("AVPlayerItemDidPlayToEndTimeNotification"), object: item, queue: .main) { [weak self] _ in
-        if let self = self, self.serial == id { self.finish() }
+      center.addObserver(forName: Notification.Name("AVPlayerItemDidPlayToEndTimeNotification"), object: nil, queue: .main) { [weak self] note in
+        if let self = self, self.serial == id, self.item === (note.object as AnyObject?) { self.finish(byItself: true) }
       },
-      center.addObserver(forName: Notification.Name("AVPlayerItemFailedToPlayToEndTimeNotification"), object: item, queue: .main) { [weak self] _ in
-        if let self = self, self.serial == id { self.handOver("Lesefehler") }
+      center.addObserver(forName: Notification.Name("AVPlayerItemFailedToPlayToEndTimeNotification"), object: nil, queue: .main) { [weak self] note in
+        if let self = self, self.serial == id, self.item === (note.object as AnyObject?) { self.handOver("Lesefehler") }
       }
     ]
     setSound()
     setDevice()
     wait(8, "Apple antwortet nicht") { [weak self] in self?.shown == false }
+  }
+
+  private func observe(_ one: AVPlayerItem) -> NSKeyValueObservation {
+    let id = serial
+    return one.observe(\.status) { [weak self] one, _ in
+      DispatchQueue.main.async { if let self = self, self.serial == id { self.statusChanged(one) } }
+    }
+  }
+
+  private func statusChanged(_ one: AVPlayerItem) {
+    if one === item { proceed(); return }
+    guard twins.contains(where: { $0.item === one }) else { return }
+    if one.status == .readyToPlay { chooseSound(one) } else if one.status == .failed { alone = true; dropTwins() }
   }
 
   private func wait(_ seconds: Double, _ why: String, _ bad: @escaping () -> Bool) {
@@ -270,10 +297,15 @@ final class ProEngine: NSObject {
   private func proceed() {
     guard active, loaded, let item = item, let reel = reel else { return }
     if item.status == .failed || av?.status == .failed { handOver("Fehler \((item.error as NSError?)?.code ?? 0)"); return }
-    guard !shown, item.status == .readyToPlay else { return }
+    guard item.status == .readyToPlay else { return }
+    if shown {
+      // A copy that was not ready yet when somebody wanted to jump.
+      if goal != nil, !moving { pump() }
+      return
+    }
     if !primed {
       primed = true
-      chooseSound()
+      chooseSound(item)
       if let first = goal, first > 0.0005 { pump(); return }
       goal = nil
     }
@@ -310,10 +342,13 @@ final class ProEngine: NSObject {
   }
 
   private func run() {
+    turn()
     guard active, shown, let av = av else { return }
     guard hold == false, !ended, !closing else { av.pause(); return }
     guard !moving else { return }
     if inside, let points = loop, time >= points.1 - 0.001 { goal = points.0; pump(); return }
+    if goal == nil, let end = reel?.length, time >= end - 0.002 { finish(); return }
+    prepareTwins()
     let speed = Float(mpv.getDouble(MPVOption.PlaybackControl.speed))
     if av.rate != speed { av.playImmediately(atRate: speed > 0 ? speed : 1) }
   }
@@ -349,7 +384,12 @@ final class ProEngine: NSObject {
   func jump(to second: Double) {
     guard active, let reel = reel, second.isFinite else { return }
     // Like mpv: behind the end the next file follows.
-    if second >= reel.length, shown, hold == false { goal = nil; finish(); return }
+    if second >= reel.length, shown, hold == false {
+      goal = nil
+      if let points = loop, second > points.1 { inside = false }
+      finish()
+      return
+    }
     let from = time
     ended = false
     quiet = false
@@ -362,15 +402,18 @@ final class ProEngine: NSObject {
 
   /// Only one jump at a time. When it arrives and the goal has moved on, the next one follows.
   private func pump() {
-    guard !moving, let to = goal, let item = item else { return }
+    turn()
+    guard !moving, let to = goal, let item = item, item.status == .readyToPlay else { return }
     moving = true
     let id = serial
+    av?.actionAtItemEnd = .pause
     item.forwardPlaybackEndTime = .invalid
     item.seek(to: stamp(to), toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
       DispatchQueue.main.async {
         guard let self = self, self.serial == id else { return }
         self.moving = false
-        if let next = self.goal, next != to { self.pump(); return }
+        // The goal has moved on, or the next copy of a loop has taken over just now.
+        if let next = self.goal, next != to || self.item !== item { self.pump(); return }
         self.goal = nil
         self.arrive()
       }
@@ -386,9 +429,11 @@ final class ProEngine: NSObject {
   }
 
   private func step(_ count: Int) {
+    turn()
     guard active, shown, let item = item else { return }
     setPaused(true)
     av?.pause()
+    av?.actionAtItemEnd = .pause
     goal = nil
     if count < 0 { ended = false }
     item.forwardPlaybackEndTime = .invalid
@@ -422,8 +467,96 @@ final class ProEngine: NSObject {
 
   private func loopChanged() {
     guard active, shown, !moving else { return }
+    turn()
     // B was set a moment ago at the place where the film is now.
-    if let points = loop, hold == false, time > points.1 - 0.02, time - points.1 < 0.3 { again(points.0) } else { fence() }
+    if let points = loop, hold == false, time > points.1 - 0.02, time - points.1 < 0.3 { again(points.0) } else { fence(); run() }
+  }
+
+  /// Where it goes on after the end, if it goes round.
+  private var lap: Lap? {
+    guard let reel = reel else { return nil }
+    if inside, let points = loop { return Lap(kind: .points, start: points.0, end: min(points.1, reel.length)) }
+    if let left = mpv.real("loop-file"), left != "no", left != "0" { return Lap(kind: .file, start: 0, end: reel.length) }
+    guard (mpv.real("loop-playlist") ?? "no") != "no", mpv.getInt(MPVProperty.playlistCount) == 1, mpv.real("keep-open") != "always" else { return nil }
+    return Lap(kind: .list, start: 0, end: reel.length)
+  }
+
+  /// The settings may also hold a number of rounds.
+  private func count(_ lap: Lap) {
+    let name = lap.kind == .points ? "ab-loop-count" : "loop-file"
+    guard lap.kind != .list, let left = mpv.real(name).flatMap(Int.init), left > 0 else { return }
+    mpv.realSet(name, left > 1 || lap.kind == .points ? "\(left - 1)" : "no")
+  }
+
+  private func prepareTwins() {
+    guard let av = av, let reel = reel, !alone else { return }
+    let lap = self.lap, now = ProcessInfo.processInfo.systemUptime
+    if lap != lapOfTwins {
+      dropTwins()
+      (lapOfTwins, calm) = (lap, now + 0.15)
+    }
+    guard let wanted = lap else { return }
+    // A or B may still be moving under the mouse.
+    guard now >= calm else {
+      if !waiting {
+        waiting = true
+        let id = serial
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.17) { [weak self] in
+          if let self = self, self.serial == id { self.waiting = false; self.run() }
+        }
+      }
+      return
+    }
+    // Short rounds need more copies, because each one takes a moment to get ready.
+    let length = (wanted.end - wanted.start) / max(0.01, mpv.getDouble(MPVOption.PlaybackControl.speed))
+    let number = min(4, max(1, Int((1.2 / max(0.05, length)).rounded(.up))))
+    while twins.count < number {
+      let one = copy(wanted, reel)
+      guard av.canInsert(one, after: nil) else { break }
+      twins.append((one, observe(one)))
+      av.insert(one, after: nil)
+    }
+    av.actionAtItemEnd = twins.isEmpty ? .pause : .advance
+  }
+
+  private func copy(_ lap: Lap, _ reel: ProReel) -> AVPlayerItem {
+    let one = AVPlayerItem(asset: reel.asset)
+    dress(one)
+    if lap.end < reel.length { one.forwardPlaybackEndTime = stamp(lap.end) }
+    if lap.start > 0.0005 { one.seek(to: stamp(lap.start), toleranceBefore: .zero, toleranceAfter: .zero, completionHandler: nil) }
+    return one
+  }
+
+  private func dropTwins() {
+    av?.actionAtItemEnd = .pause
+    let old = twins
+    twins = []
+    lapOfTwins = nil
+    for one in old { av?.remove(one.item) }
+  }
+
+  /// The copy that waited is playing now.
+  private func turn() {
+    guard active, let av = av, av.currentItem !== item, let lap = lapOfTwins else { return }
+    if let i = twins.firstIndex(where: { $0.item === av.currentItem }) {
+      (item, watch) = (twins[i].item, twins[i].watch)
+      twins.removeFirst(i + 1)
+      for _ in 0...i { count(lap) }
+    } else if av.currentItem == nil, let reel = reel {
+      // The app was busy for so long that no copy was left.
+      let one = copy(lap, reel)
+      twins = []
+      (item, watch) = (one, observe(one))
+      av.insert(one, after: nil)
+      count(lap)
+    } else { return }
+    inside = true
+    player.log("Next round at \(av.currentTime().seconds)", level: .verbose)
+    guard goal == nil else { return }
+    if time < lap.start - 0.1 { again(lap.start); return }
+    run()
+    noteChapter()
+    player.syncUI(.time)
   }
 
   private func again(_ second: Double) {
@@ -433,13 +566,27 @@ final class ProEngine: NSObject {
   }
 
   /// The end of the file or point B.
-  private func finish() {
-    guard active, shown, !ended, !finishing, !moving else { return }
-    if inside, let points = loop { again(points.0); return }
-    if repeats() { again(0); return }
+  private func finish(byItself: Bool = false) {
+    let last = item
+    turn()
+    guard active, shown, !ended, !finishing, !moving, item === last else { return }
+    if let lap = lap {
+      if byItself, !twins.isEmpty, av?.actionAtItemEnd == .advance {
+        // The next copy starts by itself. This is only for the case that it doesn't.
+        let id = serial
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
+          guard let self = self, self.serial == id, self.active, self.hold == false, !self.moving else { return }
+          self.turn()
+          if self.item === last, self.av?.rate == 0 { self.dropTwins(); self.count(lap); self.again(lap.start) }
+        }
+        return
+      }
+      count(lap)
+      again(lap.start)
+      return
+    }
     let keep = mpv.real("keep-open") ?? "no", round = (mpv.real("loop-playlist") ?? "no") != "no"
-    let count = mpv.getInt(MPVProperty.playlistCount), more = mpv.getInt(MPVProperty.playlistPos) + 1 < count
-    if round, count == 1, keep != "always" { again(0); return }
+    let more = mpv.getInt(MPVProperty.playlistPos) + 1 < mpv.getInt(MPVProperty.playlistCount)
     if keep == "always" || keep == "yes" && !more && !round {
       ended = true
       av?.pause()
@@ -449,12 +596,6 @@ final class ProEngine: NSObject {
     }
     finishing = true
     mpv.realCommand("playlist-next force")
-  }
-
-  private func repeats() -> Bool {
-    guard let left = mpv.real("loop-file"), left != "no", left != "0" else { return false }
-    if let number = Int(left) { mpv.realSet("loop-file", number > 1 ? "\(number - 1)" : "no") }
-    return true
   }
 
   // MARK: - Chapters
@@ -498,7 +639,14 @@ final class ProEngine: NSObject {
     // Switching off the only track is not enough to make it silent.
     av.isMuted = mpv.getFlag(MPVOption.Audio.mute) || sound == 0
     louder.mutableBytes.storeBytes(of: max(1, power), as: Float.self)
-    if power > 1, let item = item, item.audioMix == nil { item.audioMix = ObjcUtils.louder(item.asset, factor: louder) }
+    if power > 1 { copies.forEach(dress) }
+  }
+
+  private var copies: [AVPlayerItem] { [item].compactMap { $0 } + twins.map { $0.item } }
+
+  private func dress(_ one: AVPlayerItem) {
+    if mpv.real("audio-pitch-correction") == "no" { one.audioTimePitchAlgorithm = .varispeed }
+    if one.audioMix == nil, mpv.getDouble(MPVOption.Audio.volume) > 100 || item?.audioMix != nil { one.audioMix = ObjcUtils.louder(one.asset, factor: louder) }
   }
 
   private func setDevice() {
@@ -507,8 +655,8 @@ final class ProEngine: NSObject {
     av?.audioOutputDeviceUniqueID = known ? String(name[name.index(after: slash)...]) : nil
   }
 
-  private func chooseSound() {
-    guard let item = item, let reel = reel else { return }
+  private func chooseSound(_ item: AVPlayerItem) {
+    guard let reel = reel else { return }
     let wanted = reel.sounds[sound]
     if let group = reel.asset.mediaSelectionGroup(forMediaCharacteristic: .audible), group.options.count > 1 {
       let option = group.options.first { one in
@@ -527,7 +675,8 @@ final class ProEngine: NSObject {
     guard id == 0 || reel?.sounds[id] != nil, id != sound else { return }
     sound = id
     chosen = (layout, id)
-    chooseSound()
+    turn()
+    copies.filter { $0.status == .readyToPlay }.forEach(chooseSound)
     DispatchQueue.main.async { [player] in player.aidChanged() }
   }
 
@@ -543,7 +692,9 @@ final class ProEngine: NSObject {
   private func handOver(_ why: String) {
     guard active else { return }
     guard loaded else { late = why; return }
-    let at = time, wasEnded = ended, pause = hold ?? false
+    let wasEnded = ended, pause = hold ?? false
+    // While it stands still, the picture must stay the same. mpv would take the next one.
+    let at = pause ? (time / frame + 0.01).rounded(.down) * frame : time
     player.log("mpv takes over at \(at): \(why)")
     av?.pause()
     active = false
@@ -563,9 +714,11 @@ final class ProEngine: NSObject {
 
   /// mpv shows its first picture, so Apple's last one can go.
   func mpvIsReady() {
-    guard !active else { return }
+    guard !active, player.mainWindow.loaded, !screen.isHidden else { return }
     let id = serial
-    DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) { [weak self] in
+    // Drawn once more, so that the picture of mpv is really there.
+    player.mainWindow.videoView.videoLayer.update(force: true)
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in
       if let self = self, self.serial == id, !self.active { self.screen.clear() }
     }
   }
@@ -622,7 +775,7 @@ final class ProEngine: NSObject {
   // MARK: - Settings of mpv
 
   static let watched: Set<String> = [
-    "volume", "mute", "speed", "ab-loop-a", "ab-loop-b", "ab-loop-count", "vf", "af", "video-rotate", "video-aspect-override", "video-zoom",
+    "volume", "mute", "speed", "ab-loop-a", "ab-loop-b", "ab-loop-count", "loop-file", "loop-playlist", "keep-open", "playlist-count", "vf", "af", "video-rotate", "video-aspect-override", "video-zoom",
     "video-pan-x", "video-pan-y", "panscan", "video-margin-ratio-bottom", "audio-device", "audio-delay", "deinterlace", "brightness",
     "contrast", "saturation", "gamma", "hue"]
 
@@ -636,6 +789,7 @@ final class ProEngine: NSObject {
     case "volume", "mute": setSound()
     case "speed": run(); noteChapter()
     case "ab-loop-a", "ab-loop-b", "ab-loop-count": loopChanged()
+    case "loop-file", "loop-playlist", "keep-open", "playlist-count": run()
     case "audio-device": setDevice()
     case "vf", "video-rotate", "video-aspect-override":
       guard shown else { return }
@@ -1070,7 +1224,7 @@ final class ProScreen: NSView {
 
   private func forget(_ old: AVPlayerLayer?) {
     old?.removeFromSuperlayer()
-    old?.player?.replaceCurrentItem(with: nil)
+    (old?.player as? AVQueuePlayer)?.removeAllItems()
     old?.player = nil
   }
 
