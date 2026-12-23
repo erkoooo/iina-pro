@@ -104,3 +104,14 @@ playable = swift('DraggingDetect').split('func getPlayableFiles(')[1].split('fun
 assert playable.index('inside.sorted') < playable.index('seen.insert') and 'Array(Set(' not in playable
 assert app.count('ProPickOrder(panel)') == 1 and swift('Utility').count('ProPickOrder(panel)') == 1
 print('OK: prompts, pictures, bar and everything that was taken out')
+
+# Two engines: choices that only mean one film never stay in mpv, and Apple's picture is never changed.
+engine = swift('ProEngine')
+for name in ['vid', 'aid', 'track-auto-selection', 'hwdec']:
+    assert 'realSet("' + name + '"' not in engine and 'realSet("file-local-options/' + name + '"' in engine, name
+for word in ['CIFilter', 'ideoComposition', 'pixelBufferAttributes', 'compositingFilter', 'ItemVideoOutput']:
+    assert word not in engine, word
+assert mpv.count('player.engine.value(name)') == 4 and mpv.count('player.engine.set(name') == 4
+assert mpv.count('player.engine.command(') == 1 and mpv.count('player.engine.line(') == 1
+assert engine.count('actionAtItemEnd = twins.isEmpty ? .pause : .advance') == 1
+print('OK: Apple and mpv')

@@ -35,12 +35,24 @@ jobs:
           if [[ "$TITLE" == *"[kurz]"* ]]; then export QUICK=1; fi
           bash ProBuild/build.sh 2>&1 | tee "$RUNNER_TEMP/build.log" | grep --line-buffered -E 'error:|fatal:|^OK|^Engine|BUILD |^Xcode|^Missing|dmg|failed|^curl:|^error|[Ii]con' || { tail -80 "$RUNNER_TEMP/build.log"; exit 1; }
       - uses: actions/upload-artifact@v6
+        id: up
+        continue-on-error: true
         with:
           name: IINA-Pro-1.2${{ github.event_name != 'workflow_dispatch' && matrix.os == 'macos-26' && '-arm' || '' }}
           path: ProBuild/IINA-Pro-1.2.dmg
           if-no-files-found: error
+      # The network of the build machines sometimes fails at this point.
+      - uses: actions/upload-artifact@v6
+        if: steps.up.outcome == 'failure'
+        continue-on-error: ${{ github.event_name != 'workflow_dispatch' }}
+        with:
+          name: IINA-Pro-1.2${{ github.event_name != 'workflow_dispatch' && matrix.os == 'macos-26' && '-arm' || '' }}
+          path: ProBuild/IINA-Pro-1.2.dmg
+          if-no-files-found: error
+          overwrite: true
       - uses: actions/upload-artifact@v6
         if: always()
+        continue-on-error: true
         with:
           name: build-log-${{ matrix.os }}
           path: ${{ runner.temp }}/build.log

@@ -668,6 +668,11 @@ final class ProEngine: NSObject {
     for track in item.tracks where track.assetTrack?.mediaType == .audio && track.isEnabled != (track.assetTrack?.trackID == wanted) {
       track.isEnabled.toggle()
     }
+    // IINA Pro shows no subtitles, not even those that a film switches on by itself.
+    if let group = reel.asset.mediaSelectionGroup(forMediaCharacteristic: .legible) { item.select(nil, in: group) }
+    for track in item.tracks {
+      if let kind = track.assetTrack?.mediaType, [AVMediaType.subtitle, .closedCaption, .text].contains(kind) { track.isEnabled = false }
+    }
     setSound()
   }
 

@@ -32,7 +32,7 @@ func engines(_ folder: URL) throws {
     }
   }
   let seen = try JSONDecoder().decode([String: Seen].self, from: Data(contentsOf: folder.appendingPathComponent("mpv.json")))
-  var apple: Set<String> = ["h264.mp4", "lang.mp4", "stumm.mp4", "hvc1.mp4", "zwei-ton.mp4", "h264.ts", "ac3.m2ts", "dvd.vob", "prores.mov", "gedreht.mp4", "kapitel.mp4",
+  var apple: Set<String> = ["h264.mp4", "lang.mp4", "stumm.mp4", "hvc1.mp4", "zwei-ton.mp4", "h264.ts", "ac3.m2ts", "dvd.vob", "prores.mov", "gedreht.mp4", "kapitel.mp4", "untertitel.mp4",
                             "farben.mp4", "hdr-pq.mp4", "hdr-hlg.mp4", "mjpeg.avi", "ton.mp3", "ton.m4a", "ton.flac"]
   let other: Set<String> = ["hev1.mp4", "hev1-stumm.mp4", "dts.mp4", "aac-und-dts.mp4", "truehd.mp4", "high10.mp4", "hevc.ts", "xvid.avi", "divx.avi", "mp2-ton.ts", "mpeg2.mpg",
                             "h264.mkv", "ist-mkv.mp4", "vp9.webm", "wmv.wmv"]

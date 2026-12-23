@@ -23,6 +23,7 @@ open -a "$APP"; sleep 5
 while read -r NAME WANT <&3; do
   opened "$(clip $NAME)"; sleep 0.7; A=$(seen); sleep 0.6; B=$(seen); S=$(said); echo "$NAME: $S ${WW}x$HH $A / $B"
   case "$S" in $WANT*) good "$NAME: $WANT";; *) bad "$NAME: $S statt $WANT";; esac
+  [ "$NAME" = untertitel.mp4 ] && part engine-untertitel "$X,$Y,$WW,$HH" 200
   if [ "$NAME" != gedreht.mp4 ]; then [[ "$A" == BILD* && "$B" == BILD* ]] && [ "${A##*F}" != "${B##*F}" ] && good "$NAME: Bild läuft" || bad "$NAME: Bild $A / $B"; else part engine-gedreht "$X,$Y,$WW,$HH" 200; fi
   closed; BAD=$(since | grep -c "\[e\]\|deadlock"); [ "$BAD" = 0 ] || since | grep "\[e\]" | head -5 | cut -c1-250
 done 3<<'L'
@@ -55,6 +56,7 @@ gedreht.mp4 Apple
 falsche-endung.avi
 ist-mkv.mp4 mpv
 kapitel.mp4 Apple
+untertitel.mp4 Apple
 L
 fresh; story formate
 
