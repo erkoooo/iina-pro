@@ -12,7 +12,11 @@ concurrency:
 jobs:
   probe:
     if: github.repository == 'erkoooo/iina-pro'
-    runs-on: macos-26-intel
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26-intel, macos-15-intel, macos-15, macos-26]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 35
     steps:
       - uses: actions/checkout@v5

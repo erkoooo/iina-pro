@@ -21,9 +21,24 @@ key() { ev "key code $1$(with "$2")" ; sleep "${3:-0.6}"; }
 type_() { ev "keystroke \"$1\"$(with "$2")"; sleep "${3:-0.6}"; }
 quit_() { lim 15 osascript -e 'tell application "IINA Pro" to quit' 2>&1; sleep 3; }
 where_() { sample "IINA Pro" 1 -file /tmp/sample.txt >/dev/null 2>&1; sed -n '/DispatchQueue_1:/,/Thread_/p' /tmp/sample.txt | sed -E 's/^[ +!:|]*//; s/  \(in ([^)]*)\).*/  [\1]/' | cut -c1-140 | tail -42 | sed 's/^/  | /'; }
+# What the newest crash report says.
+crash_() {
+  sleep 3; for f in "$HOME/Library/Logs/DiagnosticReports/"*IINA*.ips; do
+    [ -f "$f" ] && [ ! -f "$f.seen" ] && touch "$f.seen" && python3 - "$f" <<'P'
+import json,sys
+t=open(sys.argv[1]).read(); d=json.loads(t[t.index('\n')+1:]); im=d.get('usedImages',[])
+print('FEHLER: ABSTURZ',d.get('exception'),d.get('termination',{}).get('indicator'),json.dumps(d.get('asi'))[:400])
+def show(fr,n): 
+    for x in fr[:n]: print('  >',(im[x['imageIndex']].get('name') if x.get('imageIndex',-1)<len(im) else '?'),x.get('symbol'),x.get('symbolLocation'))
+if d.get('lastExceptionBacktrace'): show(d['lastExceptionBacktrace'],22); print('  --')
+for th in d['threads']:
+    if th.get('triggered'): show(th['frames'],22)
+P
+  done
+}
 # Says where the app is stuck and starts it again.
 check() {
-  pgrep -x "IINA Pro" >/dev/null || return
+  pgrep -x "IINA Pro" >/dev/null || { crash_; return; }
   lim 6 osascript -e 'tell application "System Events" to tell process "IINA Pro" to get count of menu bars' >/tmp/menus 2>&1
   [ "$(cat /tmp/menus)" = 1 ] && return
   sleep 5; lim 10 osascript -e 'tell application "System Events" to tell process "IINA Pro" to get count of menu bars' >/tmp/menus 2>&1; [ "$(cat /tmp/menus)" = 1 ] && return
@@ -45,11 +60,15 @@ if [ -f "$OUT/00-safari.png" ]; then echo "icons ok"; else
 #import <Foundation/Foundation.h>
 #import <objc/runtime.h>
 #import <dlfcn.h>
-static id none(id s, SEL c) { return nil; }
+static id (*old)(id, SEL, id);
+static id quick(NSXPCConnection *s, SEL c, void (^fail)(NSError *)) {
+  if (![s.serviceName containsString:@"iconservices"]) return old(s, c, fail);
+  if (fail) fail([NSError errorWithDomain:NSCocoaErrorDomain code:4099 userInfo:nil]);
+  return nil;
+}
 __attribute__((constructor)) static void start(void) {
-  dlopen("/System/Library/PrivateFrameworks/IconServices.framework/IconServices", RTLD_NOW);
-  Method m = class_getClassMethod(objc_getClass("ISIconManager"), sel_registerName("sharedInstance"));
-  if (m) method_setImplementation(m, (IMP)none);
+  Method m = class_getInstanceMethod([NSXPCConnection class], @selector(synchronousRemoteObjectProxyWithErrorHandler:));
+  if (m) old = (void *)method_setImplementation(m, (IMP)quick);
   [[NSString stringWithFormat:@"%d", m != NULL] writeToFile:@"/tmp/shim-loaded" atomically:YES encoding:NSUTF8StringEncoding error:nil];
 }
 M
@@ -126,7 +145,7 @@ screencapture -x "$OUT/54-dock.png"; sips -c 130 1100 --cropOffset 940 410 "$OUT
 echo "== Finder"
 osascript -e 'tell application "Finder"' -e activate -e "open (POSIX file \"$W\" as alias)" -e 'set current view of front window to list view' -e 'set bounds of front window to {40, 60, 840, 560}' -e 'end tell'; sleep 4
 t click 330 215; sleep 1; t right 330 215; sleep 4; shot 60-finder 900
-t icon "$APP" "$OUT/61-icon.png"; pic 61-icon 256
+lim 30 /tmp/tool icon "$APP" "$OUT/61-icon.png" 2>/dev/null; [ -f "$OUT/61-icon.png" ] && pic 61-icon 256 80
 ls -la "$HOME/Library/Application Support/$ID" "$HOME/Library/Application Support/$ID/Seiten"
-cp "$HOME/Library/Logs/DiagnosticReports/"*IINA* "$OUT/" 2>/dev/null && { echo "CRASH REPORT"; head -c 6000 "$OUT"/*IINA*.ips; }
+crash_
 exit 0
