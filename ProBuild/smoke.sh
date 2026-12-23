@@ -61,7 +61,7 @@ low() { t move $((X+WW/2)) $((Y+HH-24)); sleep 1; }
 # There, and only there, the copy under test gets a small library that leaves icons out.
 lim 15 /tmp/tool icon /Applications/Safari.app "$OUT/00-safari.png" 2>/dev/null
 if [ -f "$OUT/00-safari.png" ]; then echo "icons ok"; else
-  F="$APP/Contents/Frameworks"; L=$(ls "$F" | grep -m1 fribidi); echo "icons hang, using $L"
+  echo "icons hang"
   log show --last 4m --predicate 'process == "launchd" AND eventMessage CONTAINS "iconservicesagent"' --style compact 2>/dev/null | cut -c1-230 | tail -12
   cat > /tmp/shim.m <<'M'
 #import <Foundation/Foundation.h>
@@ -79,10 +79,14 @@ __attribute__((constructor)) static void start(void) {
   [[NSString stringWithFormat:@"%d", m != NULL] writeToFile:@"/tmp/shim-loaded" atomically:YES encoding:NSUTF8StringEncoding error:nil];
 }
 M
-  ID_=$(otool -D "$F/$L" | tail -1); V=$(otool -L "$F/$L" | sed -n 2p); C=$(sed -E 's/.*compatibility version ([0-9.]+).*/\1/' <<< "$V"); N=$(sed -E 's/.*current version ([0-9.]+).*/\1/' <<< "$V")
-  mv "$F/$L" "$F/real-$L"; install_name_tool -id "@rpath/real-$L" "$F/real-$L" 2>/dev/null; codesign --force --sign - "$F/real-$L"
-  xcrun clang -arch "$(uname -m)" -dynamiclib -fobjc-arc /tmp/shim.m -framework Foundation -o "$F/$L" -install_name "$ID_" -compatibility_version "$C" -current_version "$N" -Wl,-reexport_library,"$F/real-$L" -Wl,-rpath,@loader_path 2>&1 | grep -i error
-  codesign --force --deep --sign - "$APP" 2>&1 | tail -1; codesign --verify --deep "$APP" && echo "copy signed"
+  calm() {
+    local F="$1/Contents/Frameworks" L ID_ V C N; L=$(ls "$F" | grep -m1 fribidi)
+    ID_=$(otool -D "$F/$L" | tail -1); V=$(otool -L "$F/$L" | sed -n 2p); C=$(sed -E 's/.*compatibility version ([0-9.]+).*/\1/' <<< "$V"); N=$(sed -E 's/.*current version ([0-9.]+).*/\1/' <<< "$V")
+    mv "$F/$L" "$F/real-$L"; install_name_tool -id "@rpath/real-$L" "$F/real-$L" 2>/dev/null; codesign --force --sign - "$F/real-$L"
+    xcrun clang -arch "$(uname -m)" -dynamiclib -fobjc-arc /tmp/shim.m -framework Foundation -o "$F/$L" -install_name "$ID_" -compatibility_version "$C" -current_version "$N" -Wl,-reexport_library,"$F/real-$L" -Wl,-rpath,@loader_path 2>&1 | grep -i error
+    codesign --force --deep --sign - "$1" 2>&1 | tail -1; codesign --verify --deep "$1" && echo "copy signed"
+  }
+  calm "$APP"
 fi
 echo "== System"; sw_vers -productVersion; uname -m; t sounds; system_profiler SPDisplaysDataType 2>/dev/null | grep Resolution
 START=$(date '+%Y-%m-%d %H:%M:%S')
