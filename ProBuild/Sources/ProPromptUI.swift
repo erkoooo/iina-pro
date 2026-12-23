@@ -814,6 +814,12 @@ final class ProListView: NSScrollView, NSTableViewDataSource, NSTableViewDelegat
       if !entries.isEmpty { table.selectRowIndexes([max(0, min(old, entries.count - 1))], byExtendingSelection: false) }
     }
   }
+  /// The only column always fills the whole width.
+  override func tile() {
+    super.tile()
+    let width = contentView.bounds.width
+    if let column = table.tableColumns.first, width > 20, abs(column.width - width) > 0.5 { column.width = width }
+  }
   var pick: ((Int) -> Void)?
   var look: ((Int) -> Void)?
   var selected: Int { table.selectedRow }
@@ -1104,7 +1110,9 @@ final class ProPageViewer: NSObject, NSWindowDelegate, WKNavigationDelegate {
   private let web: WKWebView
   private let url: URL
   private static let rules = """
-  [{"trigger":{"url-filter":"^(https?|wss?|ftp):"},"action":{"type":"block"}}]
+  [{"trigger":{"url-filter":"^https?:"},"action":{"type":"block"}},
+   {"trigger":{"url-filter":"^wss?:"},"action":{"type":"block"}},
+   {"trigger":{"url-filter":"^ftps?:"},"action":{"type":"block"}}]
   """
 
   static func toggle(_ url: URL, _ title: String) {
@@ -1134,9 +1142,14 @@ final class ProPageViewer: NSObject, NSWindowDelegate, WKNavigationDelegate {
     window.delegate = self
     window.center()
     web.navigationDelegate = self
-    WKContentRuleListStore.default().compileContentRuleList(forIdentifier: "IINAProOffline", encodedContentRuleList: Self.rules) { [weak self] list, _ in
+    WKContentRuleListStore.default().compileContentRuleList(forIdentifier: "IINAProOffline", encodedContentRuleList: Self.rules) { [weak self] list, error in
+      guard let self = self else { return }
       // Without the block nothing is shown, a saved page must not contact anyone.
-      guard let self = self, let list = list else { return }
+      guard let list = list else {
+        self.window.close()
+        ProMedia.notify("Die Seite kann gerade nicht gezeigt werden. " + (error?.localizedDescription ?? ""))
+        return
+      }
       self.web.configuration.userContentController.add(list)
       self.web.loadFileURL(url, allowingReadAccessTo: url)
       self.window.makeFirstResponder(self.web)

@@ -2,7 +2,7 @@ name: IINA Pro Bedientest
 on:
   push:
     branches: [iina-pro-1.2]
-    paths: ['ProBuild/probe.sh', 'ProBuild/smoke.sh', 'ProBuild/smoke_tool.swift', 'ProBuild/run.txt']
+    paths: ['ProBuild/run.txt']
 permissions:
   contents: read
   actions: read
@@ -12,7 +12,11 @@ concurrency:
 jobs:
   probe:
     if: github.repository == 'erkoooo/iina-pro'
-    runs-on: macos-26-intel
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26-intel, macos-15-intel]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
@@ -22,10 +26,10 @@ jobs:
         run: echo "id=$(cat ProBuild/run.txt)" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@v6
         with:
-          name: IINA-Pro-1.2-macos-26-intel
+          name: IINA-Pro-1.2
           path: ProBuild
           run-id: ${{ steps.run.outputs.id }}
           github-token: ${{ github.token }}
       - name: Try the app
         timeout-minutes: 22
-        run: bash ProBuild/probe.sh "$RUNNER_TEMP/shots"
+        run: bash ProBuild/smoke.sh "$RUNNER_TEMP/shots"

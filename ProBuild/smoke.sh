@@ -34,11 +34,16 @@ place() { ev "set size of window 1 to {$3, $4}"; ev "set position of window 1 to
 home() { t move 30 500; sleep 1; }
 box() { read -r X Y WW HH <<< "$(t win "$1")"; echo "Fenster $1: $X $Y $WW $HH"; }
 low() { t move $((X+WW/2)) $((Y+HH-24)); sleep 1; }
+# The icon service of the test machines sometimes hangs from the start, then every program with an icon waits for it.
+for i in 1 2 3; do
+  lim 12 /tmp/tool icon /Applications/Safari.app "$OUT/00-safari.png" 2>/dev/null; [ -f "$OUT/00-safari.png" ] && { echo "icons ok ($i)"; break; }
+  echo "icons hang ($i)"; sudo killall -9 iconservicesagent iconservicesd 2>/dev/null; sleep 2; killall Dock Finder 2>/dev/null; sleep 5
+done
 echo "== System"; sw_vers -productVersion; t sounds; system_profiler SPDisplaysDataType | grep Resolution
 
 echo "== Prompts"
 open "iinapro://prompt?path=$W/one.mp4"; sleep 9; shot 01-zuweisen; ev 'get name of every window'
-key 49 "" 3; shot 02-vorschau 900; key 49 "" 1
+key 49 "" 6; shot 02-vorschau 900; key 49 "" 1
 key 36 "" 1.2; shot 03-zugewiesen 900; sleep 3; echo "Downloads:"; ls "$D"; echo "Papierkorb:"; ls "$HOME/.Trash"
 [ -f "$D/1 Video.html" ] && echo "FEHLER: HTML noch da" || echo "GUT: HTML im Papierkorb"
 open "iinapro://prompt?path=$W/one.mp4"; sleep 3; shot 04-prompt
