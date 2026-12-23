@@ -986,7 +986,9 @@ enum ProMatch {
   /// 0 nothing, 1 looks alike, 2 identical content.
   static func score(_ page: ProPage, _ item: ProItem) -> Int {
     var best = 0
-    for other in page.items where other.kind == item.kind && other.role != .used {
+    // The examples further down on a page only count when it has no result of its own.
+    let own: ProItem.Role = page.items.contains { $0.role == .result } ? .result : .other
+    for other in page.items where other.kind == item.kind && other.role == own {
       if other.hash == item.hash { return 2 }
       guard let a = other.look, let b = item.look, (a ^ b).nonzeroBitCount <= 6, a != 0, b != 0 else { continue }
       if item.kind == .image || abs(other.seconds - item.seconds) < 0.25 { best = 1 }
