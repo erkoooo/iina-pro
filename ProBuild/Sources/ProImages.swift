@@ -649,6 +649,8 @@ final class ProCanvas: NSView {
       DispatchQueue.main.async {
         guard self.shown === old else { return }
         guard let from = from, let to = to, self.bounds.size == size else { self.show(next); done(); return }
+        // A slow machine may still be busy with the last change.
+        self.endTransition()
         let stage = CALayer()
         stage.frame = self.bounds
         stage.backgroundColor = CGColor(gray: 0, alpha: 1)
@@ -656,7 +658,7 @@ final class ProCanvas: NSView {
         self.stage = stage
         self.quiet { self.base.addSublayer(stage) }
         effect.run(stage, from, to, extra, time) { [weak self] in
-          guard let self = self, self.stage === stage else { return }
+          guard let self = self, self.stage === stage else { stage.removeFromSuperlayer(); return }
           self.stage = nil
           self.show(next)
           self.quiet { stage.removeFromSuperlayer() }
@@ -1182,7 +1184,7 @@ final class ProImageWindow: NSObject, NSWindowDelegate {
   private func advance() {
     guard playing, list.count > 1 else { return }
     // Hidden windows need no calculation.
-    guard window.isVisible, !window.isMiniaturized else { schedule(); return }
+    guard window.isVisible, !window.isMiniaturized, settled else { schedule(); return }
     let one = ProShow.next(after: effect)
     effect = one
     let length = min(1.2, stay * 0.6)
@@ -1326,6 +1328,8 @@ final class ProImageWindow: NSObject, NSWindowDelegate {
     if let size = canvas.shown?.size { fit(size) }
     layoutTexts()
   }
+  func windowDidFailToEnterFullScreen(_ window: NSWindow) { settled = true }
+  func windowDidFailToExitFullScreen(_ window: NSWindow) { settled = true }
   func windowWillMiniaturize(_ notification: Notification) { bar.hideNow() }
 
   func windowWillClose(_ notification: Notification) {

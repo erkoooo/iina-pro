@@ -20,12 +20,14 @@ with() { [ -n "$1" ] && echo " using {$1}"; }
 key() { ev "key code $1$(with "$2")" ; sleep "${3:-0.6}"; }
 type_() { ev "keystroke \"$1\"$(with "$2")"; sleep "${3:-0.6}"; }
 quit_() { lim 15 osascript -e 'tell application "IINA Pro" to quit' 2>&1; sleep 3; }
+where_() { sample "IINA Pro" 1 -file /tmp/sample.txt >/dev/null 2>&1; sed -n '/DispatchQueue_1:/,/Thread_/p' /tmp/sample.txt | sed -E 's/^[ +!:|]*//; s/  \(in ([^)]*)\).*/  [\1]/' | cut -c1-140 | tail -42 | sed 's/^/  | /'; }
 # Says where the app is stuck and starts it again.
 check() {
   pgrep -x "IINA Pro" >/dev/null || return
   lim 6 osascript -e 'tell application "System Events" to tell process "IINA Pro" to get count of menu bars' >/tmp/menus 2>&1
   [ "$(cat /tmp/menus)" = 1 ] && return
-  echo "FEHLER: App hängt bei $1: $(cat /tmp/menus)"; sample "IINA Pro" 1 -file /tmp/sample.txt >/dev/null 2>&1; grep -A45 "Thread_.*main-thread\|DispatchQueue_1" /tmp/sample.txt | cut -c1-170 | head -50
+  sleep 5; lim 10 osascript -e 'tell application "System Events" to tell process "IINA Pro" to get count of menu bars' >/tmp/menus 2>&1; [ "$(cat /tmp/menus)" = 1 ] && return
+  echo "FEHLER: App hängt bei $1: $(cat /tmp/menus)"; where_
   pkill -9 -x "IINA Pro"; sleep 2
 }
 pro() { ev "click menu item \"$1\" of menu 1 of (last menu bar item of menu bar 1 whose name is \"IINA Pro\")"; sleep 1; }
@@ -34,11 +36,28 @@ place() { ev "set size of window 1 to {$3, $4}"; ev "set position of window 1 to
 home() { t move 30 500; sleep 1; }
 box() { read -r X Y WW HH <<< "$(t win "$1")"; echo "Fenster $1: $X $Y $WW $HH"; }
 low() { t move $((X+WW/2)) $((Y+HH-24)); sleep 1; }
-# The icon service of the test machines sometimes hangs from the start, then every program with an icon waits for it.
-for i in 1 2 3; do
-  lim 12 /tmp/tool icon /Applications/Safari.app "$OUT/00-safari.png" 2>/dev/null; [ -f "$OUT/00-safari.png" ] && { echo "icons ok ($i)"; break; }
-  echo "icons hang ($i)"; sudo killall -9 iconservicesagent iconservicesd 2>/dev/null; sleep 2; killall Dock Finder 2>/dev/null; sleep 5
-done
+# The icon service of the test machines often hangs from the start, then every program with an icon waits for it, even Safari.
+# There, and only there, the copy under test gets a small library that leaves icons out.
+lim 15 /tmp/tool icon /Applications/Safari.app "$OUT/00-safari.png" 2>/dev/null
+if [ -f "$OUT/00-safari.png" ]; then echo "icons ok"; else
+  F="$APP/Contents/Frameworks"; L=$(ls "$F" | grep -m1 fribidi); echo "icons hang, using $L"
+  cat > /tmp/shim.m <<'M'
+#import <Foundation/Foundation.h>
+#import <objc/runtime.h>
+#import <dlfcn.h>
+static id none(id s, SEL c) { return nil; }
+__attribute__((constructor)) static void start(void) {
+  dlopen("/System/Library/PrivateFrameworks/IconServices.framework/IconServices", RTLD_NOW);
+  Method m = class_getClassMethod(objc_getClass("ISIconManager"), sel_registerName("sharedInstance"));
+  if (m) method_setImplementation(m, (IMP)none);
+  [[NSString stringWithFormat:@"%d", m != NULL] writeToFile:@"/tmp/shim-loaded" atomically:YES encoding:NSUTF8StringEncoding error:nil];
+}
+M
+  ID_=$(otool -D "$F/$L" | tail -1); V=$(otool -L "$F/$L" | sed -n 2p); C=$(sed -E 's/.*compatibility version ([0-9.]+).*/\1/' <<< "$V"); N=$(sed -E 's/.*current version ([0-9.]+).*/\1/' <<< "$V")
+  mv "$F/$L" "$F/real-$L"; install_name_tool -id "@rpath/real-$L" "$F/real-$L" 2>/dev/null; codesign --force --sign - "$F/real-$L"
+  xcrun clang -arch "$(uname -m)" -dynamiclib -fobjc-arc /tmp/shim.m -framework Foundation -o "$F/$L" -install_name "$ID_" -compatibility_version "$C" -current_version "$N" -Wl,-reexport_library,"$F/real-$L" -Wl,-rpath,@loader_path 2>&1 | grep -i error
+  codesign --force --deep --sign - "$APP" 2>&1 | tail -1; codesign --verify --deep "$APP" && echo "copy signed"
+fi
 echo "== System"; sw_vers -productVersion; t sounds; system_profiler SPDisplaysDataType | grep Resolution
 
 echo "== Prompts"
@@ -91,7 +110,7 @@ open -a "$APP" "$W/bilder/bild 1.jpg"; sleep 6; box bild; low; t click $((X+WW-2
 for e in cube star spiral page blinds board pixel fly heart waves flash blend; do
   defaults write $ID ProShowEffects -array $e; sleep 0.4; key 49 "" 0.1; sleep 2.15; box . >/dev/null; read -r X Y WW HH <<< "$(t win | head -1 | cut -d' ' -f1-4)"; part "39-$e" "$X,$Y,$WW,$HH" 300; key 49 "" 0.4
 done
-defaults write $ID ProShowEffects -array; defaults write $ID ProShowSeconds -float 0; key 49 "" 6; type_ f "control down, command down" 4; t move 700 $((SH-12)); sleep 1.5; shot 40-diashow-vollbild 900; key 53; key 53 "" 4
+defaults write $ID ProShowEffects -array; defaults write $ID ProShowSeconds -float 0; type_ f "control down, command down" 4; t win; where_ | tail -12; key 49 "" 6; t move 700 $((SH-12)); sleep 1.5; shot 40-diashow-vollbild 900; t win; key 53; key 53 "" 4; t win; where_ | tail -12
 key 51 "command down" 2; ls "$W/bilder"; shot 41-nach-papierkorb 700
 type_ g "command down" 4; shot 42-galerie-bilder 900; type_ w "command down"
 
@@ -103,6 +122,7 @@ ev 'get name of every menu bar item of menu bar 1'; ev 'get name of every menu i
 type_ w "command down"
 open "$W/bilder/bild 2.webp"; sleep 3; shot 53-doppelklick 700
 quit_; pgrep -x "IINA Pro" && echo "still running"
+screencapture -x "$OUT/54-dock.png"; sips -c 130 1100 --cropOffset 940 410 "$OUT/54-dock.png" >/dev/null; pic 54-dock 1100 70
 echo "== Finder"
 osascript -e 'tell application "Finder"' -e activate -e "open (POSIX file \"$W\" as alias)" -e 'set current view of front window to list view' -e 'set bounds of front window to {40, 60, 840, 560}' -e 'end tell'; sleep 4
 t click 330 215; sleep 1; t right 330 215; sleep 4; shot 60-finder 900

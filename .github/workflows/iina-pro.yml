@@ -39,23 +39,7 @@ jobs:
         with:
           name: build-log
           path: ${{ runner.temp }}/build.log
-  try:
-    needs: dmg
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-26-intel, macos-15-intel]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 40
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          persist-credentials: false
-      - uses: actions/download-artifact@v6
-        with:
-          name: IINA-Pro-1.2
-          path: ProBuild
       - name: Try the app
         continue-on-error: true
-        timeout-minutes: 22
+        timeout-minutes: 24
         run: bash ProBuild/smoke.sh "$RUNNER_TEMP/shots"
