@@ -58,6 +58,8 @@ final class ProEngine: NSObject {
   private var twins = [(item: AVPlayerItem, watch: NSKeyValueObservation)]()
   private var lapOfTwins: Lap?, alone = false, calm = 0.0
   private var wake: Timer?
+  /// mpv is jumping to the place where Apple was.
+  private(set) var handingOver = false
   /// mpv has only taken over for a function that Apple lacks.
   private var borrowed = false, returning = false
   /// Another file was chosen, so this one must not make a sound any more.
@@ -133,6 +135,7 @@ final class ProEngine: NSObject {
   }
 
   private func settle(_ verdict: ProVerdict, _ found: [ProStream]) {
+    handingOver = false
     guard player.info.state.active else { return }
     var why = ""
     reel = nil
@@ -720,6 +723,7 @@ final class ProEngine: NSObject {
     if player.mainWindow.loaded { player.mainWindow.videoView.displayActive() }
     if mpv.real("hwdec") == "auto", !(mpv.real("vf") ?? "").isEmpty { mpv.realSet("file-local-options/hwdec", "auto-copy") }
     mpv.realSet("file-local-options/save-position-on-quit", saves == true ? "yes" : "no")
+    handingOver = true
     choose(picture > 0 ? "\(picture)" : "auto", sound > 0 ? "\(sound)" : "no")
     mpv.realCommand("seek \(at) absolute+exact")
     if !pause, !wasEnded { mpv.realSet("pause", "no") }
@@ -727,6 +731,7 @@ final class ProEngine: NSObject {
 
   /// mpv shows its first picture, so Apple's last one can go.
   func mpvIsReady() {
+    handingOver = false
     guard !active, player.mainWindow.loaded, !screen.isHidden else { return }
     let id = serial
     // Drawn once more, so that the picture of mpv is really there.

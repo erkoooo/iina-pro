@@ -1921,7 +1921,7 @@ index bf89295..6227638 100644
        mapping.append(KeyMapping(rawKey: key, rawAction: action, isIINACommand: isIINACommand, comment: comment))
      }
 diff --git a/iina/MPVController.swift b/iina/MPVController.swift
-index cfe2936..d323ebf 100644
+index cfe2936..e7488cf 100644
 --- a/iina/MPVController.swift
 +++ b/iina/MPVController.swift
 @@ -432,6 +432,10 @@ class MPVController: NSObject {
@@ -2151,7 +2151,7 @@ index cfe2936..d323ebf 100644
  
      case MPV_EVENT_COMMAND_REPLY:
        let reply = event.pointee.reply_userdata
-@@ -1197,6 +1232,39 @@ class MPVController: NSObject {
+@@ -1197,6 +1232,40 @@ class MPVController: NSObject {
      }
    }
  
@@ -2169,7 +2169,8 @@ index cfe2936..d323ebf 100644
 +    let osdText = (player.info.videoPosition?.stringRepresentation ?? Constants.String.videoTimePlaceholder) + " / " +
 +    (player.info.videoDuration?.stringRepresentation ?? Constants.String.videoTimePlaceholder)
 +    let percentage = (player.info.videoPosition / player.info.videoDuration) ?? 1
-+    player.sendOSD(.seek(osdText, percentage))
++    // Nobody shall notice when mpv takes over from Apple's engine.
++    if !player.engine.handingOver { player.sendOSD(.seek(osdText, percentage)) }
 +  }
 +
 +  func seekEnded() {
@@ -2191,7 +2192,7 @@ index cfe2936..d323ebf 100644
    // MARK: - Property listeners
  
    private func handlePropertyChange(_ name: String, _ property: mpv_event_property) {
-@@ -1232,11 +1300,12 @@ class MPVController: NSObject {
+@@ -1232,11 +1301,12 @@ class MPVController: NSObject {
        DispatchQueue.main.async { self.player.secondarySidChanged() }
  
      case MPVOption.PlaybackControl.pause:
@@ -2206,7 +2207,7 @@ index cfe2936..d323ebf 100644
  
      case MPVProperty.chapter:
        DispatchQueue.main.async { self.player.chapterChanged() }
-@@ -1484,6 +1553,8 @@ class MPVController: NSObject {
+@@ -1484,6 +1554,8 @@ class MPVController: NSObject {
        break
      }
  
