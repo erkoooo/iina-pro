@@ -602,7 +602,7 @@ final class ProEngine: NSObject {
       again(lap.start)
       return
     }
-    if byItself, let reel = reel, time < reel.length - 0.3, abs(time - halt) > 0.05 {
+    if byItself, let reel = reel, time < reel.length - 0.05, abs(time - halt) > 0.02 {
       // It stopped at B, but the loop was switched off just before.
       halt = time
       again(time)
