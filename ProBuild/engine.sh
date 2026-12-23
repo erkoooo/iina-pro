@@ -29,7 +29,7 @@ full() {
   opened "$(new h264.mkv vollmpv.mkv)"; type_ f "control down, command down" 2.5; t move 60 $((SH-14)); sleep 1.4; shot engine-voll-mpv 1100; type_ f "control down, command down" 2.5; closed; fresh; defaults delete $ID useLegacyFullScreen
 }
 # Questions of the system about default apps would take the keyboard away.
-killall CoreServicesUIAgent 2>/dev/null
+(while sleep 3; do killall CoreServicesUIAgent; done) >/dev/null 2>&1 &
 case "$TITLE" in *"[voll]"*) full; return 0;; esac
 
 echo "== Engine: Formate"
