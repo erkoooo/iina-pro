@@ -1,21 +1,26 @@
 # Apple's engine and mpv: which one plays what, and do both obey in the same way? Part of smoke.sh.
-F="$W/formate"; rm -rf "$F"; cp -R formate "$F"
+# Every clip has a folder of its own, so that nothing follows it.
+F="$W/formate"; rm -rf "$F"; for i in formate/*.*; do B=$(basename "$i"); [ "$B" = mpv.json ] || { mkdir -p "$F/$B"; cp "$i" "$F/$B/$B"; }; done
+clip() { echo "$F/$1/$1"; }
 defaults write $ID enableAdvancedSettings -bool true; defaults write $ID enableLogging -bool true
 logs() { cat "$HOME/Library/Logs/$ID"/*/iina.log 2>/dev/null; }
 mark() { MARK=$(logs | wc -l); }
-said() { logs | tail -n +$((MARK+1)) | grep -o "Apple plays this file\|Apple goes on\|mpv plays this file.*\|mpv takes over.*" | sed 's/ plays this file//' | tr '\n' ';'; }
+since() { logs | tail -n +$((MARK+1)); }
+said() { since | grep -o "Apple plays this file\|Apple goes on\|mpv plays this file.*\|mpv takes over.*" | sed 's/ plays this file//' | tr '\n' ';'; }
+# The whole log of the app, to be read later.
+story() { echo "@@LOG $1"; logs | xz -9e | base64 -b 4000; echo "@@END"; }
 seen() { t look "$X" "$Y" "$WW" "$HH"; }
 nr() { seen | sed 's/.*F//'; }
-opened() { mark; open -a "$APP" "$@"; for i in $(seq 1 24); do sleep 0.25; t win "$(basename "$1" | sed 's/\.[^.]*$//')" | grep -q . && break; done; box "$(basename "$1" | sed 's/\.[^.]*$//')" >/dev/null; }
-closed() { type_ w "command down" 0.5; }
+opened() { mark; local n; n=$(basename "$1" | sed 's/\.[^.]*$//'); open -a "$APP" "$@"; for i in $(seq 1 24); do sleep 0.2; t win "$n" | grep -q . && break; done; box "$n" >/dev/null; }
+closed() { type_ w "command down" 0.5; local L; L=$(t win | awk '$3>200' | head -2); [ -z "$L" ] || { sleep 1; L=$(t win | awk '$3>200' | head -2); [ -z "$L" ] || { echo "noch offen: $L"; type_ w "command down" 0.8; }; }; }
 
 echo "== Engine: Formate"
 open -a "$APP"; sleep 5
 while read -r NAME WANT <&3; do
-  opened "$F/$NAME"; sleep 0.7; A=$(seen); sleep 0.6; B=$(seen); S=$(said); echo "$NAME: $S ${WW}x$HH $A / $B"
+  opened "$(clip $NAME)"; sleep 0.7; A=$(seen); sleep 0.6; B=$(seen); S=$(said); echo "$NAME: $S ${WW}x$HH $A / $B"
   case "$S" in $WANT*) good "$NAME: $WANT";; *) bad "$NAME: $S statt $WANT";; esac
   if [ "$NAME" != gedreht.mp4 ]; then [[ "$A" == BILD* && "$B" == BILD* ]] && [ "${A##*F}" != "${B##*F}" ] && good "$NAME: Bild läuft" || bad "$NAME: Bild $A / $B"; else part engine-gedreht "$X,$Y,$WW,$HH" 200; fi
-  closed
+  closed; BAD=$(since | grep -c "\[e\]\|deadlock"); [ "$BAD" = 0 ] || since | grep "\[e\]" | head -5 | cut -c1-250
 done 3<<'L'
 h264.mp4 Apple
 stumm.mp4 Apple
@@ -42,44 +47,44 @@ falsche-endung.avi
 ist-mkv.mp4 mpv
 kapitel.mp4 Apple
 L
-fresh
+fresh; story formate
 
 echo "== Engine: Bedienung"
-opened "$F/h264.mp4"; place 300 200 640 360; box h264 >/dev/null; home
+opened "$(clip lang.mp4)"; place 300 200 640 360; box lang >/dev/null; home
 key 49 "" 0.6; A=$(nr); sleep 0.7; B=$(nr); want "Leertaste hält an" "$A" "$B"; warm "Apple in Pause"
 key 124 "option down" 0.5; C=$(nr); want "ein Bild vor" "$C" "$((B+1))"; key 123 "option down" 0.5; key 123 "option down" 0.5; C=$(nr); want "zwei Bilder zurück" "$C" "$((B-1))"
 key 49 "" 0.7; D=$(nr); [ "$D" != "$C" ] && good "Leertaste spielt weiter" || bad "Leertaste spielt weiter ($C $D)"
-sleep 4; want "bleibt am letzten Bild stehen" "$(nr)" 99; key 49 "" 0.5; D=$(nr); [ "$D" -lt 40 ] && good "beginnt von vorn ($D)" || bad "beginnt von vorn ($D)"; closed
+sleep 4; want "bleibt am letzten Bild stehen" "$(nr)" 249; key 49 "" 0.5; D=$(nr); [ "$D" -lt 40 ] && good "beginnt von vorn ($D)" || bad "beginnt von vorn ($D)"; closed
 # A and B with the key L, then the loop for a while
-opened "$F/h264.mp4"; place 300 200 640 360; box h264 >/dev/null; type_ l "" 0.1; A=$(nr); sleep 0.5; type_ l "" 0.1; LOW=999; HIGH=0; for i in $(seq 1 14); do N=$(nr); [ "$N" -lt "$LOW" ] && LOW=$N; [ "$N" -gt "$HIGH" ] && HIGH=$N; sleep 0.12; done; low; shot engine-ab 700; echo "Schleife: Bilder $LOW bis $HIGH, Anfang bei $A"
+opened "$(clip lang.mp4)"; place 300 200 640 360; box lang >/dev/null; type_ l "" 0.1; A=$(nr); sleep 0.5; type_ l "" 0.1; LOW=999; HIGH=0; for i in $(seq 1 14); do N=$(nr); [ "$N" -lt "$LOW" ] && LOW=$N; [ "$N" -gt "$HIGH" ] && HIGH=$N; sleep 0.12; done; low; shot engine-ab 700; echo "Schleife: Bilder $LOW bis $HIGH, Anfang bei $A"
 [ $((HIGH-LOW)) -lt 45 ] && [ "$LOW" -ge $((A-12)) ] && good "A-B-Schleife" || bad "A-B-Schleife $LOW $HIGH ($A)"
-type_ e "command down" 4; ls "$K" | grep h264 | tr '\n' ' '; key 53; type_ l "" 0.3; sleep 4.5; want "Schleife ist aus" "$(nr)" 99; closed
+type_ e "command down" 4; ls "$K" | grep lang | tr '\n' ' '; key 53; type_ l "" 0.3; sleep 4.5; want "Schleife ist aus" "$(nr)" 249; closed
 # Twice as fast, back to normal; the whole file again and again
-opened "$F/h264.mp4"; place 300 200 640 360; box h264 >/dev/null; type_ "]" "command down" 0.2; A=$(nr); sleep 0.5; B=$(nr); echo "doppeltes Tempo: $((B-A)) Bilder in etwa 0.6 s"; type_ "\\\\" "command down" 0.3; type_ L "command down, shift down" 0.3; sleep 5; A=$(nr); sleep 0.5; B=$(nr); [ "$A" != "$B" ] && good "Datei wiederholen ($A $B)" || bad "Datei wiederholen ($A $B)"; type_ L "command down, shift down" 0.3; closed
+opened "$(clip lang.mp4)"; place 300 200 640 360; box lang >/dev/null; type_ "]" "command down" 0.2; A=$(nr); sleep 0.5; B=$(nr); echo "doppeltes Tempo: $((B-A)) Bilder in etwa 0.6 s"; type_ "\\\\" "command down" 0.3; type_ L "command down, shift down" 0.3; sleep 5; A=$(nr); sleep 0.5; B=$(nr); [ "$A" != "$B" ] && good "Datei wiederholen ($A $B)" || bad "Datei wiederholen ($A $B)"; type_ L "command down, shift down" 0.3; closed
 # What only mpv has: later sound. Then back again.
-opened "$F/h264.mp4"; place 300 200 640 360; box h264 >/dev/null; key 49 "" 0.4; A=$(nr); mark; type_ "(" "" 1.5; B=$(seen); echo "Tonversatz: $(said) Bild $A, danach $B"; want "mpv zeigt dasselbe Bild" "${B##*F}" "$A"; shot engine-mpv 700; type_ "_" "" 1.5; B=$(seen); echo "Tonversatz aus: $(said) $B"; want "Apple zeigt dasselbe Bild" "${B##*F}" "$A"
+opened "$(clip lang.mp4)"; place 300 200 640 360; box lang >/dev/null; key 49 "" 0.4; A=$(nr); mark; type_ "(" "" 1.5; B=$(seen); echo "Tonversatz: $(said) Bild $A, danach $B"; want "mpv zeigt dasselbe Bild" "${B##*F}" "$A"; shot engine-mpv 700; type_ "_" "" 1.5; B=$(seen); echo "Tonversatz aus: $(said) $B"; want "Apple zeigt dasselbe Bild" "${B##*F}" "$A"
 # Direction and shape, only by moving the picture
 menu_() { ev "click menu item \"$2\" of menu 1 of menu item \"$1\" of menu 1 of menu bar item \"Video\" of menu bar 1"; sleep 1.2; }
-menu_ Rotation "90°"; box h264; part engine-90 "$X,$Y,$WW,$HH" 260; menu_ Rotation "0°"; menu_ Flip "Horizontal (Mirror)"; box h264; echo "gespiegelt: $(seen)"; part engine-spiegel "$X,$Y,$WW,$HH" 260; menu_ Flip "Horizontal (Mirror)"
-menu_ Crop "4:3"; box h264; part engine-43 "$X,$Y,$WW,$HH" 260; menu_ Crop None; menu_ "Aspect Ratio" "4:3"; box h264; part engine-form "$X,$Y,$WW,$HH" 260; menu_ "Aspect Ratio" Default; box h264; echo "wieder normal: $(seen), $(said)"
+menu_ Rotation "90°"; box lang; part engine-90 "$X,$Y,$WW,$HH" 260; menu_ Rotation "0°"; menu_ Flip "Horizontal (Mirror)"; box lang; echo "gespiegelt: $(seen)"; part engine-spiegel "$X,$Y,$WW,$HH" 260; menu_ Flip "Horizontal (Mirror)"
+menu_ Crop "4:3"; box lang; part engine-43 "$X,$Y,$WW,$HH" 260; menu_ Crop None; menu_ "Aspect Ratio" "4:3"; box lang; part engine-form "$X,$Y,$WW,$HH" 260; menu_ "Aspect Ratio" Default; box lang; echo "wieder normal: $(seen), $(said)"
 type_ s "command down" 2.5; P=$(ls -t "$HOME/Pictures/Screenshots/"* | head -1); echo "Foto: $P $(sips -g pixelWidth -g pixelHeight "$P" | tail -2 | tr '\n' ' ') $(t look "$P")"
 ev 'click menu item "Inspector" of menu 1 of menu bar item "Window" of menu bar 1'; sleep 2; shot engine-info 900; type_ w "command down" 0.5; closed
 # Where it was closed it goes on
-opened "$F/hvc1.mp4"; place 300 200 640 360; box hvc1 >/dev/null; sleep 0.8; key 49 "" 0.5; A=$(nr); closed; sleep 1; opened "$F/hvc1.mp4"; sleep 0.2; B=$(nr); echo "gemerkt $A, wieder da $B"; [ "$B" -ge $((A-2)) ] && [ "$B" -le $((A+60)) ] && good "geht an der alten Stelle weiter" || bad "alte Stelle $A $B"; closed
+opened "$(clip hvc1.mp4)"; place 300 200 640 360; box hvc1 >/dev/null; sleep 0.8; key 49 "" 0.5; A=$(nr); closed; sleep 1; opened "$(clip hvc1.mp4)"; sleep 0.2; B=$(nr); echo "gemerkt $A, wieder da $B"; [ "$B" -ge $((A-2)) ] && [ "$B" -le $((A+60)) ] && good "geht an der alten Stelle weiter" || bad "alte Stelle $A $B"; closed
 # One list with both engines
-opened "$F/h264.mp4" "$F/h264.mkv" "$F/xvid.avi" "$F/hvc1.mp4" "$F/vp9.webm" "$F/hev1.mp4" "$F/h264.ts"; NAMES=""; for i in $(seq 1 46); do L=$(t win | awk '$3>200{print;exit}'); read -r X Y WW HH LAYER N <<< "$L"; S=$(seen); NAMES="$NAMES $N:${S/ /:}"; sleep 0.6; done; echo "Liste: $(said)"; echo "$NAMES" | tr ' ' '\n' | awk -F: 'NF{if($1!=l){printf "\n%s ",$1;l=$1}printf "%s%s ",($2=="BILD"?"":$2" "),$3}'; echo
+opened "$(clip h264.mp4)" "$(clip h264.mkv)" "$(clip xvid.avi)" "$(clip hvc1.mp4)" "$(clip vp9.webm)" "$(clip hev1.mp4)" "$(clip h264.ts)"; NAMES=""; for i in $(seq 1 46); do L=$(t win | awk '$3>200{print;exit}'); read -r X Y WW HH LAYER N <<< "$L"; S=$(seen); NAMES="$NAMES $N:${S/ /:}"; sleep 0.6; done; echo "Liste: $(said)"; echo "$NAMES" | tr ' ' '\n' | awk -F: 'NF{if($1!=l){printf "\n%s ",$1;l=$1}printf "%s%s ",($2=="BILD"?"":$2" "),$3}'; echo
 want "Engines in der Liste" "$(said | sed 's/([^)]*)//g;s/: [^;]*//g')" "Apple;mpv;mpv;Apple;mpv;mpv;Apple;"; closed
 # Picture in picture, quick change
-opened "$F/h264.mp4"; place 300 200 640 360; type_ p "control down, command down" 2.5; shot engine-pip 900; type_ p "control down, command down" 2.5; box h264; echo "nach Bild in Bild: $(seen)"; closed
-opened "$F/h264.mp4" "$F/hvc1.mp4" "$F/h264.mkv" "$F/stumm.mp4"; for i in 1 2 3 4 5 6 7 8 9; do key 124 "command down" 0.12; done; sleep 1.5; L=$(t win | awk '$3>200{print;exit}'); read -r X Y WW HH LAYER N <<< "$L"; echo "nach schnellem Blättern: $N $(seen) $(said)"; closed
-fresh; logs | grep -i "\[e\]\|error" | grep -v "Cannot find\|ytdl" | sort | uniq -c | sort -rn | head -12
+opened "$(clip lang.mp4)"; place 300 200 640 360; type_ p "control down, command down" 2.5; shot engine-pip 900; type_ p "control down, command down" 2.5; box lang; echo "nach Bild in Bild: $(seen)"; closed
+opened "$(clip h264.mp4)" "$(clip hvc1.mp4)" "$(clip h264.mkv)" "$(clip stumm.mp4)"; for i in 1 2 3 4 5 6 7 8 9; do key 124 "command down" 0.12; done; sleep 1.5; L=$(t win | awk '$3>200{print;exit}'); read -r X Y WW HH LAYER N <<< "$L"; echo "nach schnellem Blättern: $N $(seen) $(said)"; closed
+fresh; logs | grep -i "\[e\]\|error" | grep -v "Cannot find\|ytdl" | sort | uniq -c | sort -rn | head -12; story bedienung
 
 echo "== Engine: Vergleich mit QuickTime"
 defaults write $ID pauseWhenOpen -bool true
 for N in farben hdr-pq hdr-hlg h264; do
-  mark; open -a "$APP" "$F/$N.mp4"; sleep 4; t move 30 700; sleep 2.5; echo "$N: $(said) $(t photo "IINA Pro" "$OUT/v-$N-pro.png")"; closed; fresh
-  open -a "QuickTime Player" "$F/$N.mp4"; sleep 6; t move 30 700; lim 10 osascript -e 'tell application "QuickTime Player" to set current time of document 1 to 0' 2>&1; sleep 3; echo "   QuickTime $(t photo "QuickTime Player" "$OUT/v-$N-qt.png")"; lim 10 osascript -e 'tell application "QuickTime Player" to close every document' 2>&1; sleep 1
-  defaults write $ID ProOnlyMpv -bool true; open -a "$APP" "$F/$N.mp4"; sleep 4; t move 30 700; sleep 2.5; t photo "IINA Pro" "$OUT/v-$N-mpv.png" >/dev/null; closed; fresh; defaults delete $ID ProOnlyMpv
+  mark; open -a "$APP" "$(clip $N.mp4)"; sleep 4; t move 30 700; sleep 2.5; echo "$N: $(said) $(t photo "IINA Pro" "$OUT/v-$N-pro.png")"; closed; fresh
+  open -a "QuickTime Player" "$(clip $N.mp4)"; sleep 6; [ "$N" = farben ] && { shot v-qt-start 900; t wins "QuickTime Player"; }; t move 30 700; lim 10 osascript -e 'tell application "QuickTime Player" to set current time of document 1 to 0' 2>&1; sleep 3; echo "   QuickTime $(t photo "QuickTime Player" "$OUT/v-$N-qt.png")"; lim 10 osascript -e 'tell application "QuickTime Player" to close every document' 2>&1; sleep 1
+  defaults write $ID ProOnlyMpv -bool true; open -a "$APP" "$(clip $N.mp4)"; sleep 4; t move 30 700; sleep 2.5; t photo "IINA Pro" "$OUT/v-$N-mpv.png" >/dev/null; closed; fresh; defaults delete $ID ProOnlyMpv
   echo "   Apple gegen QuickTime: $(t compare "$OUT/v-$N-pro.png" "$OUT/v-$N-qt.png")"; echo "   mpv gegen QuickTime:   $(t compare "$OUT/v-$N-mpv.png" "$OUT/v-$N-qt.png")"
   for K_ in pro qt mpv; do echo "   $K_ $(t colours "$OUT/v-$N-$K_.png")"; pic "v-$N-$K_" 520; done
 done

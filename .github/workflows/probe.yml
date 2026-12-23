@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15-intel]
+        os: [macos-26-intel]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 55
     steps:
@@ -23,7 +23,10 @@ jobs:
         with:
           persist-credentials: false
       - id: run
-        run: echo "id=$(cat ProBuild/run.txt)" >> "$GITHUB_OUTPUT"
+        run: |
+          read -r ID TITLE < ProBuild/run.txt
+          echo "id=$ID" >> "$GITHUB_OUTPUT"
+          echo "title=$TITLE" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@v6
         with:
           name: IINA-Pro-1.2
@@ -32,4 +35,6 @@ jobs:
           github-token: ${{ github.token }}
       - name: Try the app
         timeout-minutes: 40
+        env:
+          TITLE: ${{ steps.run.outputs.title }}
         run: bash ProBuild/smoke.sh "$RUNNER_TEMP/shots"

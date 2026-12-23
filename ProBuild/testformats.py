@@ -10,17 +10,18 @@ def frame(i):
     for b in range(8): f[H-20:, b*40:(b+1)*40] = 235 if i >> (7-b) & 1 else 16
     return f
 RAW = b"".join(frame(i).tobytes() for i in range(N))
-def run(name, video, audio=("-c:a", "aac", "-b:a", "48k"), more=(), two=False, silent=False):
+def run(name, video, audio=("-c:a", "aac", "-b:a", "48k"), more=(), two=False, silent=False, count=N):
+    raw = RAW if count == N else b"".join(frame(i).tobytes() for i in range(count)); seconds = str(count / FPS)
     c = ["ffmpeg", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-"]
-    if not silent: c += ["-f", "lavfi", "-t", "4", "-i", "sine=frequency=440:sample_rate=48000"]
-    if two: c += ["-f", "lavfi", "-t", "4", "-i", "sine=frequency=880:sample_rate=48000"]
+    if not silent: c += ["-f", "lavfi", "-t", seconds, "-i", "sine=frequency=440:sample_rate=48000"]
+    if two: c += ["-f", "lavfi", "-t", seconds, "-i", "sine=frequency=880:sample_rate=48000"]
     c += ["-map", "0:v"] + ([] if silent else ["-map", "1:a"]) + (["-map", "2:a"] if two else [])
     c += ["-vf", "scale=out_color_matrix=bt709:out_range=tv" + ("" if "-pix_fmt" in video else ",format=yuv420p"), "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-color_range", "tv"]
     c += list(video) + ([] if silent else list(audio)) + ["-map_metadata", "-1", "-fflags", "+bitexact"] + list(more) + [name]
-    subprocess.run(c, input=RAW, check=True)
+    subprocess.run(c, input=raw, check=True)
 X = ["-c:v", "libx264", "-preset", "slow", "-crf", "20", "-g", "25"]; Y = ["-c:v", "libx265", "-preset", "medium", "-crf", "20", "-x265-params", "log-level=none:keyint=25"]
 S = ["-strict", "-2"]
-run("h264.mp4", X); run("stumm.mp4", X, silent=True); run("hvc1.mp4", Y + ["-tag:v", "hvc1"]); run("hev1.mp4", Y + ["-tag:v", "hev1"]); run("hev1-stumm.mp4", Y + ["-tag:v", "hev1"], silent=True)
+run("h264.mp4", X); run("lang.mp4", X, count=250); run("stumm.mp4", X, silent=True); run("hvc1.mp4", Y + ["-tag:v", "hvc1"]); run("hev1.mp4", Y + ["-tag:v", "hev1"]); run("hev1-stumm.mp4", Y + ["-tag:v", "hev1"], silent=True)
 run("dts.mp4", X, ["-c:a", "dca", "-b:a", "384k"] + S); run("aac-und-dts.mp4", X, ["-c:a:0", "aac", "-b:a:0", "48k", "-c:a:1", "dca", "-b:a:1", "384k"] + S, two=True)
 run("zwei-ton.mp4", X, ["-c:a", "aac", "-b:a", "48k", "-metadata:s:a:0", "language=deu", "-metadata:s:a:1", "language=eng"], two=True)
 run("mjpeg.avi", ["-c:v", "mjpeg", "-q:v", "6", "-pix_fmt", "yuvj420p"], ["-c:a", "pcm_s16le", "-ar", "8000"]); run("xvid.avi", ["-c:v", "libxvid", "-q:v", "4"], ["-c:a", "libmp3lame", "-b:a", "48k"])
