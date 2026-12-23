@@ -694,7 +694,7 @@ final class ProCanvas: NSView {
 
   override func mouseDown(with event: NSEvent) {
     if event.clickCount == 2 {
-      if zoom > 1 { resetZoom() } else { window?.toggleFullScreen(nil) }
+      if zoom > 1 { resetZoom() } else { owner?.toggleFull() }
       return
     }
     grab = convert(event.locationInWindow, from: nil)
@@ -781,7 +781,8 @@ final class ProImageWindow: NSObject, NSWindowDelegate {
   private var bar: ProBarHost!
   private var list: [URL]
   private var index = 0
-  private let chosen: Bool
+  /// Several pictures chosen together stay among themselves, a single one brings its folder along.
+  private var chosen: Bool
   private var request = 0
   private var reference: NSSize?
   private var first = true
@@ -799,20 +800,21 @@ final class ProImageWindow: NSObject, NSWindowDelegate {
 
   var current: URL? { list.indices.contains(index) ? list[index] : nil }
 
-  /// One picture brings its folder along, several pictures stay among themselves.
-  static func open(_ urls: [URL]) {
+  /// `alone`: chosen together with other files, so the folder does not count.
+  static func open(_ urls: [URL], alone: Bool = false) {
     let files = urls.map { $0.resolvingSymlinksInPath() }.filter { FileManager.default.isReadableFile(atPath: $0.path) }
-    guard let start = files.first else { return }
+    guard !files.isEmpty else { return }
     PlayerCore.playerCores.forEach { if $0.initialWindow?.loaded == true { $0.initialWindow.close() } }
-    if files.count == 1, !Preference.bool(for: .alwaysOpenInNewWindow), let old = all.last { old.replace(start); return }
-    let item = ProImageWindow(files)
+    let chosen = alone || files.count > 1
+    if !Preference.bool(for: .alwaysOpenInNewWindow), let old = all.last { old.replace(files, chosen); return }
+    let item = ProImageWindow(files, chosen)
     all.append(item)
     item.begin()
   }
 
-  private init(_ files: [URL]) {
+  private init(_ files: [URL], _ together: Bool) {
     list = files
-    chosen = files.count > 1
+    chosen = together
     let frame = ProPictureFrame(contentRect: NSRect(x: 0, y: 0, width: 800, height: 600),
                                 styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
     window = frame
@@ -863,10 +865,12 @@ final class ProImageWindow: NSObject, NSWindowDelegate {
     readFolder()
   }
 
-  private func replace(_ url: URL) {
+  private func replace(_ files: [URL], _ together: Bool) {
     stopShow()
-    list = [url]
+    list = files
+    chosen = together
     index = 0
+    refreshing += 1
     watch?.cancel()
     watch = nil
     load(0, resize: true)
@@ -1126,8 +1130,9 @@ final class ProImageWindow: NSObject, NSWindowDelegate {
     panel.allowsMultipleSelection = true
     panel.canChooseDirectories = false
     panel.message = "Lieder für die Diashow (MP3, WAV, M4A, AIFF, FLAC)"
+    let order = ProPickOrder(panel)
     panel.beginSheetModal(for: window) { [weak self] answer in
-      if answer == .OK { self?.take(panel.urls) }
+      if answer == .OK { self?.take(order.result) }
     }
   }
 
@@ -1215,6 +1220,13 @@ final class ProImageWindow: NSObject, NSWindowDelegate {
 
   // MARK: Keys
 
+  /// The bar is a window of its own and must be gone before macOS moves this one to another space.
+  fileprivate func toggleFull() {
+    guard settled else { return }
+    bar.hideNow()
+    window.toggleFullScreen(nil)
+  }
+
   fileprivate func key(_ event: NSEvent) -> Bool {
     let flags = event.modifierFlags.intersection([.command, .control, .option, .shift])
     let text = event.charactersIgnoringModifiers?.lowercased() ?? ""
@@ -1229,19 +1241,19 @@ final class ProImageWindow: NSObject, NSWindowDelegate {
       case 53:
         if playing { pauseShow(); return true }
         if canvas.zoom > 1 { canvas.resetZoom(); return true }
-        if window.styleMask.contains(.fullScreen) { window.toggleFullScreen(nil) }
+        if window.styleMask.contains(.fullScreen) { toggleFull() }
         return true
       default: break
       }
       switch text {
-      case "f": if !event.isARepeat { window.toggleFullScreen(nil) }; return true
+      case "f": if !event.isARepeat { toggleFull() }; return true
       case "+", "=": canvas.zoom(to: canvas.zoom * 1.25, at: middle); return true
       case "-": canvas.zoom(to: canvas.zoom / 1.25, at: middle); return true
       case "0": canvas.resetZoom(); return true
       default: return false
       }
     }
-    if flags == [.command, .control], text == "f" { window.toggleFullScreen(nil); return true }
+    if flags == [.command, .control], text == "f" { if !event.isARepeat { toggleFull() }; return true }
     guard flags == .command else { return false }
     if event.keyCode == 51 { if !event.isARepeat { trash() }; return true }
     switch text {

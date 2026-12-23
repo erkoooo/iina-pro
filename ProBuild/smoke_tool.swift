@@ -11,6 +11,23 @@ switch a[1] {
 case "move":
   let p = CGPoint(x: n(2), y: n(3))
   for i in stride(from: 24.0, through: 0, by: -4) { post(.mouseMoved, CGPoint(x: p.x - i, y: p.y - i / 3)) }
+case "add":
+  // A click with the command key, adds one more file to the selection.
+  let p = CGPoint(x: n(2), y: n(3))
+  post(.mouseMoved, p)
+  for t in [CGEventType.leftMouseDown, .leftMouseUp] {
+    let e = CGEvent(mouseEventSource: nil, mouseType: t, mouseCursorPosition: p, mouseButton: .left)
+    e?.flags = .maskCommand
+    e?.setIntegerValueField(.mouseEventClickState, value: 1)
+    e?.post(tap: .cghidEventTap); usleep(60000)
+  }
+case "default":
+  let done = DispatchSemaphore(value: 0)
+  for e in a[3...] {
+    guard let type = UTType(filenameExtension: e) else { continue }
+    NSWorkspace.shared.setDefaultApplication(at: URL(fileURLWithPath: a[2]), toOpen: type) { error in print("default", e, error?.localizedDescription ?? "ok"); done.signal() }
+    _ = done.wait(timeout: .now() + 8)
+  }
 case "click", "right", "double":
   let p = CGPoint(x: n(2), y: n(3)), right = a[1] == "right"
   post(.mouseMoved, p)

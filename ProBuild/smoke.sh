@@ -109,20 +109,20 @@ t service "$W/one.mp4" "$D/5 Andere Seite.html"; sleep 3; shot 07-ersetzen 700; 
 t service "$W/one.mp4" "$D/5 Andere Seite.html"; sleep 3; key 36 "" 4; [ -f "$D/5 Andere Seite.html" ] && bad "Ersetzen" || good "Ersetzen"
 open "iinapro://prompt?path=$W/one.mp4"; sleep 3; shot 08-ersetzt 700; type_ w "command down"
 # Strange names
-S="$W/Ä ö #1 100% ✨ (neu).mp4"; cp "$W/two.mp4" "$S"; t service "$S" "$D/2 Ohne Ergebnis.html"; sleep 4; key 36 "" 1
+S="$W/Ä ö #1 100% ✨ (neu).mp4"; cp -X "$W/two.mp4" "$S"; t service "$S" "$D/2 Ohne Ergebnis.html"; sleep 4; key 36 "" 1
 [ -f "$D/2 Ohne Ergebnis.html" ] && bad "Name mit Sonderzeichen" || good "Name mit Sonderzeichen"
 t service "$S"; sleep 3; shot 09-sonderzeichen 700; type_ w "command down"
 pro "Prompts vergleichen …"; sleep 2; shot 10-vergleich 900; type_ w "command down"
 
 # Two at once: the second one waits.
-cp "$W/one.mp4" "$W/x1.mp4"; cp "$W/three.mp4" "$W/x2.mp4"; mkdir -p "$W/paar"; cp "$HOME/seiten/1 Video.html" "$W/paar/x1.html"; cp "$HOME/seiten/3 Anderes Video.html" "$W/paar/x2.html"
+cp -X "$W/one.mp4" "$W/x1.mp4"; cp -X "$W/three.mp4" "$W/x2.mp4"; mkdir -p "$W/paar"; cp "$HOME/seiten/1 Video.html" "$W/paar/x1.html"; cp "$HOME/seiten/3 Anderes Video.html" "$W/paar/x2.html"
 t service "$W/x1.mp4" "$W/paar/x1.html" & t service "$W/x2.mp4" "$W/paar/x2.html" & wait; sleep 5; want "zwei Zuweisungen auf einmal" "$(ls "$W/paar" | wc -l | tr -d ' ')" 0
 fresh
 
 echo "== Clips"
 open -a "$APP" "$W/one.mp4"; sleep 5; type_ g "command down" 5; shot 10b-galerie 900
 read -r X Y WW HH <<< "$(t win Galerie)"; ev 'click (first checkbox of window 1)'; sleep 1
-t click $((X+180)) $((Y+200)); sleep 1; t click $((X+540)) $((Y+200)); sleep 1; t click $((X+900)) $((Y+200)); sleep 2; shot 10c-verbinden 900
+t click $((X+180)) $((Y+180)); sleep 1; t click $((X+540)) $((Y+180)); sleep 1; t click $((X+900)) $((Y+180)); sleep 2; shot 10c-verbinden 900
 ev 'click button "Verbinden" of window 1'; sleep 9; shot 10d-verbunden 700; ls "$K"
 type_ w "command down"; fresh
 
@@ -186,6 +186,29 @@ open -a "$APP" "$W/viele/b1500.png"; sleep 5; box b1500; low; sleep 0.5; shot 44
 A=$(date +%s); open -a "$APP" "$W/viele/riesig.png"; for i in $(seq 1 30); do t win riesig | grep -q . && break; sleep 1; done; echo "12000 × 9000 nach $(( $(date +%s) - A )) s"; sleep 2; shot 45-riesig 700; warm "Riesenbild"
 type_ g "command down" 9; shot 46-galerie-viele 900; warm "Galerie mit 3000"
 fresh; pgrep -x "IINA Pro" && bad "beendet sich nicht" || good "beendet sich"
+
+echo "== Auswahl"
+# Three files chosen in Finder: one list, in the order of the clicks.
+mkdir -p "$W/wahl"; i=0; for f in a b c d e; do cp -X "$W/one.mp4" "$W/wahl/$f.mp4"; done; mkdir -p "$W/wahl2"; cp -X "$W/bilder/bild 1.jpg" "$W/wahl2/a.jpg"; cp -X "$W/bilder/bild 2.webp" "$W/wahl2/b.webp"; cp -X "$W/bilder/bild 3.png" "$W/wahl2/c.png"; cp -X "$W/bilder/gedreht.jpg" "$W/wahl2/d.jpg"
+t default "$APP" mp4 jpg webp png; t opens mp4 jpg webp png
+S="$HOME/Library/Application Support/$ID/Sessions-v1.json"
+list() { python3 - "$S" <<'P'
+import json,os,sys
+def walk(x):
+    if isinstance(x,dict):
+        if x.get('playlist'): print('Liste:',' '.join(os.path.basename(p) for p in x['playlist']))
+        for v in x.values(): walk(v)
+    elif isinstance(x,list):
+        for v in x: walk(v)
+walk(json.load(open(sys.argv[1])).get('last'))
+P
+}
+finder "$W/wahl"; t click 285 196; sleep 0.6; t add 285 156; sleep 0.6; t add 285 236; sleep 0.8; osascript -e 'tell application "Finder" to get name of every item of (get selection)' 2>&1; shot 47-auswahl 700
+lim 10 osascript -e 'tell application "System Events" to keystroke "o" using command down'; sleep 7; t win; shot 48-liste 700; fresh; list | sort -u
+want "Liste in der Reihenfolge der Klicks" "$(list | sort -u)" "Liste: c.mp4 a.mp4 e.mp4"
+finder "$W/wahl2"; t click 285 216; sleep 0.6; t add 285 176; sleep 0.6; t add 285 156; sleep 0.8
+lim 10 osascript -e 'tell application "System Events" to keystroke "o" using command down'; sleep 6; N=""; for i in 1 2 3; do N="$N $(t win | head -1 | cut -d' ' -f6-)"; key 124 "" 1; done; want "Bilder in der Reihenfolge der Klicks" "$N" " d.jpg b.webp a.jpg"
+fresh
 
 echo "== Einstellungen"
 open -a "$APP"; sleep 5; shot 49-start 700; ev 'click menu item 1 of menu 1 of menu bar item 2 of menu bar 1'; sleep 2; shot 49b-ueber 700; type_ w "command down"

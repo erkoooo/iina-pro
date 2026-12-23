@@ -96,5 +96,11 @@ assert 'IINA_ENABLE_PLUGIN_SYSTEM = false' in app
 assert 'api.github.com' not in swift('AboutWindowController')
 assert 'PrefSubViewController()' not in app and 'autoSearchOnlineSub()\n      } catch' not in core
 assert 'guard ProTrim.musicMode' in core and 'TrackSelection.sid, "no"' in mpv
-assert 'ProImageWindow.open(pictures)' in core
+# Several files chosen together: one list, in the order of the choice, without their folders
+several = core.split('static func openURLs(')[1].split('// MARK: - Fields')[0]
+assert 'let several = media.count > 1' in several and 'shouldAutoLoad: !several' in several and 'ProImageWindow.open(pictures, alone: several)' in several
+assert 'reduce' not in several and 'sorted' not in several
+playable = swift('DraggingDetect').split('func getPlayableFiles(')[1].split('func hasSubtitleFile')[0]
+assert playable.index('inside.sorted') < playable.index('seen.insert') and 'Array(Set(' not in playable
+assert app.count('ProPickOrder(panel)') == 1 and swift('Utility').count('ProPickOrder(panel)') == 1
 print('OK: prompts, pictures, bar and everything that was taken out')

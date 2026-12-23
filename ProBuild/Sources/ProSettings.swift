@@ -42,6 +42,9 @@ enum ProTrim {
 
   static func menus() {
     guard let main = NSApp.mainMenu else { return }
+    for item in main.items.first?.submenu?.items ?? [] where item.title.contains("IINA") && !item.title.contains("IINA Pro") {
+      item.title = item.title.replacingOccurrences(of: "IINA", with: "IINA Pro")
+    }
     func walk(_ menu: NSMenu) {
       for item in menu.items {
         let action = item.action.map { NSStringFromSelector($0) } ?? ""

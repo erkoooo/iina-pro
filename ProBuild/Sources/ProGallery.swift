@@ -13,7 +13,10 @@ private final class ProGalleryWindow: ProToolWindow {
   override func cancelOperation(_ sender: Any?) { performClose(sender) }
 }
 
-private final class ProGalleryGrid: NSView {}
+/// Counts from the top, so the first row stays in place when the area below gets smaller.
+private final class ProGalleryGrid: NSView {
+  override var isFlipped: Bool { true }
+}
 
 /// One file of the folder. Its tile only exists while it can be seen, a folder may hold thousands.
 private final class ProEntry {
@@ -242,14 +245,14 @@ final class ProGallery: NSObject, NSWindowDelegate, NSSearchFieldDelegate {
   }
 
   private func visible() {
-    let area = scroll.documentVisibleRect.insetBy(dx: 0, dy: -240), height = grid.frame.height
-    let first = max(0, Int((height - area.maxY) / high)) * columns
-    let last = min(shown.count, (Int(max(0, height - area.minY) / high) + 1) * columns)
+    let area = scroll.documentVisibleRect.insetBy(dx: 0, dy: -240)
+    let first = Int(max(0, area.minY) / high) * columns
+    let last = min(shown.count, (Int(max(0, area.maxY) / high) + 1) * columns)
     let part = first < last ? first..<last : 0..<0
     dropTiles(Set(shown[part].map { ObjectIdentifier($0) }))
     for i in part {
       let entry = shown[i], tile = self.tile(entry)
-      let place = NSRect(x: CGFloat(i % columns) * step + 10, y: height - CGFloat(i / columns + 1) * high, width: step - 20, height: high - 12)
+      let place = NSRect(x: CGFloat(i % columns) * step + 10, y: CGFloat(i / columns) * high + 12, width: step - 20, height: high - 12)
       if tile.frame != place { tile.frame = place }
       if tile.hasPrompt != (entry.page != nil) { tile.hasPrompt = entry.page != nil }
       let number = joining ? (picked.firstIndex { $0 === entry }.map { $0 + 1 } ?? 0) : nil
@@ -268,21 +271,21 @@ final class ProGallery: NSObject, NSWindowDelegate, NSSearchFieldDelegate {
     if Self.active === self { Self.active = nil }
   }
 
-  private func scrollToTop() { grid.scroll(NSPoint(x: 0, y: max(0, grid.frame.height - scroll.contentSize.height))) }
+  private func scrollToTop() { grid.scroll(.zero) }
 
   private func layout() {
     let width = scroll.contentSize.width
     guard width > 40 else { return }
-    let fromTop = grid.frame.height - scroll.documentVisibleRect.maxY
+    let row = max(0, scroll.documentVisibleRect.minY) / high, before = high
     columns = max(1, min(3, Int(width / 345)))
     step = width / CGFloat(columns)
     high = (step - 20) * 9 / 16 + 50
     let rows = (shown.count + columns - 1) / columns
     let height = max(scroll.contentSize.height, CGFloat(rows) * high + 15)
     let size = NSSize(width: width, height: height)
-    let changed = grid.frame.size != size
-    if changed { grid.setFrameSize(size) }
-    if changed { grid.scroll(NSPoint(x: 0, y: max(0, height - fromTop - scroll.contentSize.height))) }
+    if grid.frame.size != size { grid.setFrameSize(size) }
+    // The same row stays on top when the pictures get larger or smaller.
+    if abs(before - high) > 0.5 { grid.scroll(NSPoint(x: 0, y: row * high)) }
     visible()
   }
 

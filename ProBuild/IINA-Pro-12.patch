@@ -150,7 +150,7 @@ index 46752d0..ecc3269 100644
    }
  
 diff --git a/iina/AppDelegate.swift b/iina/AppDelegate.swift
-index b391c1f..dddab5c 100644
+index b391c1f..76d9039 100644
 --- a/iina/AppDelegate.swift
 +++ b/iina/AppDelegate.swift
 @@ -1,3 +1,5 @@
@@ -290,7 +290,24 @@ index b391c1f..dddab5c 100644
      if host == "open" || host == "weblink" {
        // open a file or link
        guard let queries = parsed.queryItems else { return }
-@@ -983,6 +1003,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
+@@ -900,6 +920,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
+     panel.canChooseFiles = true
+     panel.canChooseDirectories = true
+     panel.allowsMultipleSelection = true
++    let order = ProPickOrder(panel)
+     if panel.runModal() == .OK {
+       if Preference.bool(for: .recordRecentFiles) {
+         for url in panel.urls {
+@@ -907,7 +928,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
+         }
+       }
+       let isAlternative = (sender as? NSMenuItem)?.tag == AlternativeMenuItemTag
+-      if PlayerCore.openURLs(panel.urls, inverseOpenInNewWindowPref: isAlternative) == 0 {
++      if PlayerCore.openURLs(order.result, inverseOpenInNewWindowPref: isAlternative) == 0 {
+         Utility.showAlert("nothing_to_open")
+       }
+     }
+@@ -983,6 +1004,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
  
    private func registerUserDefaultValues() {
      UserDefaults.standard.register(defaults: [String: Any](uniqueKeysWithValues: Preference.defaultPreference.map { ($0.0.rawValue, $0.1) }))
@@ -298,7 +315,7 @@ index b391c1f..dddab5c 100644
    }
  
    // MARK: - FFmpeg version parsing
-@@ -1328,3 +1349,1122 @@ class RemoteCommandController {
+@@ -1328,3 +1350,1123 @@ class RemoteCommandController {
        remoteCommand.togglePlayPauseCommand]
    }
  }
@@ -746,8 +763,9 @@ index b391c1f..dddab5c 100644
 +      p.proPending = v
 +      let queue = v.playlist?.filter { path in
 +        guard path.hasPrefix("/"), FileManager.default.isReadableFile(atPath:path) else { return false }
-+        let url = URL(fileURLWithPath:path)
-+        return ProKind.of(url) == ProKind.of(local)
++        // A list chosen by hand may mix videos and sounds.
++        let kind = ProKind.of(URL(fileURLWithPath:path))
++        return kind == .video || kind == .audio
 +      }
 +      let count = p.openURLs([URL(fileURLWithPath:v.path)],shouldAutoLoad:queue?.contains(v.path) != true)
 +      guard count == 1 else {
@@ -1608,10 +1626,30 @@ index 71db5e9..a999715 100644
                                              <color key="textColor" name="labelColor" catalog="System" colorSpace="catalog"/>
                                              <color key="backgroundColor" name="controlColor" catalog="System" colorSpace="catalog"/>
 diff --git a/iina/DraggingDetect.swift b/iina/DraggingDetect.swift
-index 15017ea..9ccda33 100644
+index 15017ea..c0ea584 100644
 --- a/iina/DraggingDetect.swift
 +++ b/iina/DraggingDetect.swift
-@@ -65,7 +65,7 @@ extension PlayerCore {
+@@ -56,28 +56,32 @@ extension PlayerCore {
+       if url.hasDirectoryPath {
+         // is directory
+         // `enumerator(at:includingPropertiesForKeys:)` doesn't work :(
+-        guard let dirEnumerator = FileManager.default.enumerator(atPath: url.path) else { return [] }
++        guard let dirEnumerator = FileManager.default.enumerator(atPath: url.path) else { continue }
++        var inside: [URL] = []
+         while let fileName = dirEnumerator.nextObject() as? String {
+           guard !fileName.hasPrefix(".") else { continue }
+           if Utility.playableFileExt.contains(fileName.lowercasedPathExtension) {
+-            playableFiles.append(url.appendingPathComponent(fileName))
++            inside.append(url.appendingPathComponent(fileName))
++          }
++        }
++        playableFiles += inside.sorted { url1, url2 in
++          let folder1 = url1.deletingLastPathComponent(), folder2 = url2.deletingLastPathComponent()
++          if folder1.absoluteString == folder2.absoluteString {
++            return url1.lastPathComponent.localizedStandardCompare(url2.lastPathComponent) == .orderedAscending
++          } else {
++            return folder1.absoluteString < folder2.absoluteString
+           }
          }
        } else {
          // is file
@@ -1620,7 +1658,22 @@ index 15017ea..9ccda33 100644
            playableFiles.append(url)
          }
        }
-@@ -88,7 +88,7 @@ extension PlayerCore {
+     }
+-    return Array(Set(playableFiles)).sorted { url1, url2 in
+-      let folder1 = url1.deletingLastPathComponent(), folder2 = url2.deletingLastPathComponent()
+-      if folder1.absoluteString == folder2.absoluteString {
+-        return url1.lastPathComponent.localizedStandardCompare(url2.lastPathComponent) == .orderedAscending
+-      } else {
+-        return folder1.absoluteString < folder2.absoluteString
+-      }
+-    }
++    // Files that were chosen one by one stay in the order of the choice.
++    var seen = Set<URL>()
++    return playableFiles.filter { seen.insert($0).inserted }
+   }
+ 
+   /**
+@@ -88,7 +92,7 @@ extension PlayerCore {
     - Returns: Whether the path list contains path to subtitle file.
     */
    func hasSubtitleFile(in paths: [String]) -> Bool {
@@ -1629,7 +1682,7 @@ index 15017ea..9ccda33 100644
        !$0.isDirectoryAsPath && Utility.supportedFileExt[.sub]!.contains($0.lowercasedPathExtension)
      }
    }
-@@ -204,7 +204,7 @@ extension PlayerCore {
+@@ -204,7 +208,7 @@ extension PlayerCore {
        if loadedFileCount == 0 {
          // if no playable files, try add subtitle files
          var loadedSubtitle = false
@@ -1783,6 +1836,18 @@ index 9ccf1f3..dce3760 100644
    }
  
    /// The version of the macOS SDK the application was built with.
+diff --git a/iina/KeyMapping.swift b/iina/KeyMapping.swift
+index bf89295..6227638 100644
+--- a/iina/KeyMapping.swift
++++ b/iina/KeyMapping.swift
+@@ -156,6 +156,7 @@ class KeyMapping: NSObject {
+       }
+       let key = String(splitted[0]).trimmingCharacters(in: .whitespaces)
+       let action = String(splitted[1]).trimmingCharacters(in: .whitespaces)
++      if ProTrim.gone(action) { continue }
+ 
+       mapping.append(KeyMapping(rawKey: key, rawAction: action, isIINACommand: isIINACommand, comment: comment))
+     }
 diff --git a/iina/MPVController.swift b/iina/MPVController.swift
 index cfe2936..93b87d2 100644
 --- a/iina/MPVController.swift
@@ -2386,7 +2451,7 @@ index a769ee4..a63195f 100644
      /// (although for some reason it is the opposite for `ESC`, `TAB`, `ENTER` or `RETURN`).
      /// Need to add an explicit check here for arrow keys to ensure that they always work when desired.
 diff --git a/iina/MainWindowController.swift b/iina/MainWindowController.swift
-index 17234a4..8887a1a 100644
+index 17234a4..332411c 100644
 --- a/iina/MainWindowController.swift
 +++ b/iina/MainWindowController.swift
 @@ -7,6 +7,7 @@
@@ -2547,7 +2612,17 @@ index 17234a4..8887a1a 100644
      // When playback is paused the display link is stopped in order to avoid wasting energy on
      // needless processing. It must be running while transitioning from full screen mode.
      videoView.displayActive()
-@@ -1714,6 +1769,7 @@ class MainWindowController: PlayerWindowController {
+@@ -1498,6 +1553,9 @@ class MainWindowController: PlayerWindowController {
+ 
+   func toggleWindowFullScreen() {
+     guard let window = self.window else { fatalError("make sure the window exists before animating") }
++    // The slim bar is a window of its own and must be gone before this one moves to another space.
++    if case .animating = fsState { return }
++    proHost?.hideNow()
+ 
+     switch fsState {
+     case .windowed:
+@@ -1714,6 +1772,7 @@ class MainWindowController: PlayerWindowController {
  
    // resize framebuffer in videoView after resizing.
    func windowDidEndLiveResize(_ notification: Notification) {
@@ -2555,7 +2630,7 @@ index 17234a4..8887a1a 100644
      // Must not access mpv while it is asynchronously processing stop and quit commands.
      // See comments in windowWillExitFullScreen for details.
      guard player.info.state.active else { return }
-@@ -1749,6 +1805,7 @@ class MainWindowController: PlayerWindowController {
+@@ -1749,6 +1808,7 @@ class MainWindowController: PlayerWindowController {
    }
  
    func windowDidResignKey(_ notification: Notification) {
@@ -2563,7 +2638,7 @@ index 17234a4..8887a1a 100644
      // keyWindow is nil: The whole app is inactive
      // keyWindow is another MainWindow: Switched to another video window
      if NSApp.keyWindow == nil ||
-@@ -1779,6 +1836,7 @@ class MainWindowController: PlayerWindowController {
+@@ -1779,6 +1839,7 @@ class MainWindowController: PlayerWindowController {
    }
  
    func windowWillMiniaturize(_ notification: Notification) {
@@ -2571,7 +2646,7 @@ index 17234a4..8887a1a 100644
      if Preference.bool(for: .pauseWhenMinimized), player.info.state == .playing {
        isPausedDueToMiniaturization = true
        player.pause()
-@@ -1813,6 +1871,7 @@ class MainWindowController: PlayerWindowController {
+@@ -1813,6 +1874,7 @@ class MainWindowController: PlayerWindowController {
    }
  
    private func hideUI(force: Bool = false) {
@@ -2579,7 +2654,7 @@ index 17234a4..8887a1a 100644
      // Don't hide UI when in PIP
      guard pipStatus == .notInPIP || animationState == .hidden else {
        return
-@@ -1993,6 +2052,13 @@ class MainWindowController: PlayerWindowController {
+@@ -1993,6 +2055,13 @@ class MainWindowController: PlayerWindowController {
    ///     must always use a left to right layout.
    func displayOSD(_ message: OSDMessage, autoHide: Bool = true, forcedTimeout: Float? = nil, accessoryView: NSView? = nil, context: Any? = nil) {
      guard player.displayOSD || message.alwaysEnabled, !isShowingPersistentOSD else { return }
@@ -2593,7 +2668,7 @@ index 17234a4..8887a1a 100644
  
      if hideOSDTimer != nil {
        hideOSDTimer!.invalidate()
-@@ -2234,6 +2300,7 @@ class MainWindowController: PlayerWindowController {
+@@ -2234,6 +2303,7 @@ class MainWindowController: PlayerWindowController {
        return
      }
  
@@ -2601,7 +2676,7 @@ index 17234a4..8887a1a 100644
      window.backgroundColor = .windowBackgroundColor
      standardWindowButtons.forEach { $0.isEnabled = false }
  
-@@ -2562,7 +2629,12 @@ class MainWindowController: PlayerWindowController {
+@@ -2562,7 +2632,12 @@ class MainWindowController: PlayerWindowController {
      guard let window = window else { return }
  
      // When starting to play the file try and find the screen the window was previously on.
@@ -2615,7 +2690,7 @@ index 17234a4..8887a1a 100644
      let screenRect = screen.visibleFrame
      let screenSize = screenRect.size
  
-@@ -2570,13 +2642,13 @@ class MainWindowController: PlayerWindowController {
+@@ -2570,13 +2645,13 @@ class MainWindowController: PlayerWindowController {
  
      // set aspect ratio
      let originalVideoSize = NSSize(width: width, height: height)
@@ -2631,7 +2706,7 @@ index 17234a4..8887a1a 100644
  
      if player.info.justStartedFile {
        // Many settings can require the window to be resized/repositioned:
-@@ -2599,7 +2671,12 @@ class MainWindowController: PlayerWindowController {
+@@ -2599,7 +2674,12 @@ class MainWindowController: PlayerWindowController {
        needResizeWindow = true
      }
  
@@ -2645,7 +2720,7 @@ index 17234a4..8887a1a 100644
        log("Need to resize window")
        // get videoSize on screen
        var videoSize = originalVideoSize
-@@ -2654,11 +2731,15 @@ class MainWindowController: PlayerWindowController {
+@@ -2654,11 +2734,15 @@ class MainWindowController: PlayerWindowController {
        rect = originalVideoSize.centeredRect(in: screenRect)
        log("Centered original sized window in screen: \(rect)")
      } else {
@@ -2666,7 +2741,7 @@ index 17234a4..8887a1a 100644
      }
  
      shouldApplyInitialWindowSize = false
-@@ -3135,6 +3216,7 @@ extension MainWindowController: PIPViewControllerDelegate {
+@@ -3135,6 +3219,7 @@ extension MainWindowController: PIPViewControllerDelegate {
  
    func enterPIP() {
      guard pipStatus != .inPIP else { return }
@@ -2674,7 +2749,7 @@ index 17234a4..8887a1a 100644
      pipStatus = .inPIP
      showUI()
  
-@@ -3257,3 +3339,145 @@ extension MainWindowController: PIPViewControllerDelegate {
+@@ -3257,3 +3342,145 @@ extension MainWindowController: PIPViewControllerDelegate {
  protocol SidebarViewController {
    var downShift: CGFloat { get set }
  }
@@ -2834,24 +2909,51 @@ index 567aaf9..fee8ce6 100644
      nextMedia.action = #selector(MainMenuActionHandler.menuNextMedia(_:))
      previousMedia.action = #selector(MainMenuActionHandler.menuPreviousMedia(_:))
 diff --git a/iina/PlayerCore.swift b/iina/PlayerCore.swift
-index e64bd6f..2111237 100644
+index e64bd6f..f0b1ba6 100644
 --- a/iina/PlayerCore.swift
 +++ b/iina/PlayerCore.swift
-@@ -98,6 +98,13 @@ class PlayerCore: NSObject {
+@@ -87,7 +87,7 @@ class PlayerCore: NSObject {
+   }
+   
+   /**
+-   Depending on the `alwaysOpenInNewWindow` pref, opens the URLs in a single window, or multiple windows.
++   Depending on the `alwaysOpenInNewWindow` pref, opens the URLs in the active window or in a new one.
+ 
+    - Returns: `nil` if no further action is needed, like opened a BD Folder; otherwise the
+    count of playable files.
+@@ -98,20 +98,17 @@ class PlayerCore: NSObject {
      preferredCore: PlayerCore? = nil,
      inverseOpenInNewWindowPref: Bool = false
    ) -> Int? {
-+    let pictures = ProFolder.pictures(urls)
-+    if !pictures.isEmpty {
-+      ProImageWindow.open(pictures)
-+      let rest = urls.filter { !pictures.contains($0) }
-+      guard !rest.isEmpty else { return pictures.count }
-+      return pictures.count + (openURLs(rest, preferredCore: preferredCore, inverseOpenInNewWindowPref: inverseOpenInNewWindowPref) ?? 0)
-+    }
-     let shouldOpenInSeparateWindows = Preference.bool(for: .alwaysOpenInNewWindow) != inverseOpenInNewWindowPref
+-    let shouldOpenInSeparateWindows = Preference.bool(for: .alwaysOpenInNewWindow) != inverseOpenInNewWindowPref
+-
+-    if shouldOpenInSeparateWindows {
+-      // open each url in its own window. accumulate the return values
+-      return urls.reduce(nil) { currentReturnValue, url in
+-        if let openResult = newPlayerCore.openURLs([url]) {
+-          return (currentReturnValue ?? 0) + openResult
+-        }
+-        return currentReturnValue
+-      }
+-    } else {
+-      // open all urls in the same playlist
+-      return (preferredCore ?? activeOrNew).openURLs(urls)
+-    }
++    // Several files chosen together become one list in one window, in the order in which they were chosen.
++    // The folders they come from do not count then.
++    let media = Utility.resolveURLs(urls).filter { !($0.isFileURL && ProDrop.isPage($0)) }
++    let several = media.count > 1
++    let pictures = ProFolder.pictures(media), rest = media.filter { !pictures.contains($0) }
++    if !pictures.isEmpty { ProImageWindow.open(pictures, alone: several) }
++    guard !rest.isEmpty else { return pictures.count }
++    let separate = Preference.bool(for: .alwaysOpenInNewWindow) != inverseOpenInNewWindowPref
++    let player = separate ? newPlayerCore : preferredCore ?? activeOrNew
++    guard let count = player.openURLs(rest, shouldAutoLoad: !several) else { return pictures.isEmpty ? nil : pictures.count }
++    return pictures.count + count
+   }
  
-     if shouldOpenInSeparateWindows {
-@@ -179,6 +186,20 @@ class PlayerCore: NSObject {
+   // MARK: - Fields
+@@ -179,6 +176,20 @@ class PlayerCore: NSObject {
  
    var initialWindow: InitialWindowController!
    
@@ -2872,7 +2974,7 @@ index e64bd6f..2111237 100644
    var mainWindow: MainWindowController!
    var miniPlayer: MiniPlayerWindowController!
    
-@@ -364,7 +385,12 @@ class PlayerCore: NSObject {
+@@ -364,7 +375,12 @@ class PlayerCore: NSObject {
    @discardableResult
    func openURLs(_ urls: [URL], shouldAutoLoad autoLoad: Bool = true) -> Int? {
      guard !urls.isEmpty else { return 0 }
@@ -2880,26 +2982,36 @@ index e64bd6f..2111237 100644
 +    var urls = Utility.resolveURLs(urls)
 +    // Pictures have their own window, saved pages are only assigned.
 +    let pictures = ProFolder.pictures(urls)
-+    if !pictures.isEmpty { ProImageWindow.open(pictures) }
++    if !pictures.isEmpty { ProImageWindow.open(pictures, alone: urls.count > 1) }
 +    urls.removeAll { url in pictures.contains(url) || url.isFileURL && ProDrop.isPage(url) }
 +    guard !urls.isEmpty else { return pictures.isEmpty ? 0 : nil }
  
      // Handle folder URL (to support mpv shuffle, etc), BD folders and m3u / m3u8 files first.
      // For these cases, mpv will load/build the playlist and notify IINA when it can be retrieved.
-@@ -384,6 +410,12 @@ class PlayerCore: NSObject {
+@@ -379,11 +395,21 @@ class PlayerCore: NSObject {
+       }
+     }
+ 
+-    let playableFiles = getPlayableFiles(in: urls)
++    var playableFiles = getPlayableFiles(in: urls)
+     let count = playableFiles.count
++    // The files of one folder come in the order that was chosen for this folder.
++    if urls.count == 1, count > 1, urls[0].isFileURL, playableFiles.allSatisfy({ $0.deletingLastPathComponent().path == urls[0].path }),
++       let sorted = try? ProFolder.ordered(playableFiles, in: urls[0], check: {}) { playableFiles = sorted }
  
      // check playable files count
      if count == 0 {
-+      // A folder that contains only pictures.
-+      if let folder = urls.first(where: { $0.hasDirectoryPath || $0.path.isDirectoryAsPath }),
-+         let files = try? ProFolder.files(folder, .image, check: {}), let sorted = try? ProFolder.ordered(files, in: folder, check: {}), let first = sorted.first {
-+        ProImageWindow.open([first])
++      // Folders that contain only pictures.
++      let folders = urls.filter { $0.hasDirectoryPath || $0.path.isDirectoryAsPath }
++      let found = folders.flatMap { folder in (try? ProFolder.ordered(ProFolder.files(folder, .image, check: {}), in: folder, check: {})) ?? [] }
++      if let first = found.first {
++        ProImageWindow.open(folders.count == 1 ? [first] : found)
 +        return nil
 +      }
        return 0
      }
  
-@@ -450,6 +482,14 @@ class PlayerCore: NSObject {
+@@ -450,6 +476,14 @@ class PlayerCore: NSObject {
  
    private func openMainWindow(path: String, url: URL, isNetwork: Bool) {
      log("Opening \(path) in main window")
@@ -2914,7 +3026,7 @@ index e64bd6f..2111237 100644
      info.currentURL = url
      info.isNetworkResource = isNetwork
      info.audioTracks = []
-@@ -474,7 +514,9 @@ class PlayerCore: NSObject {
+@@ -474,7 +508,9 @@ class PlayerCore: NSObject {
  
      // If the IINA "Pause" setting is enabled under "When media is opened" then pause mpv playback
      // before loading the file. Otherwise make sure mpv playback is enabled.
@@ -2925,7 +3037,7 @@ index e64bd6f..2111237 100644
      mpv.setFlag(MPVOption.PlaybackControl.pause, pause ? true : false, level: .verbose)
  
      // Normally the display link is started when MainWindowController.windowDidLoad calls initVideo.
-@@ -514,7 +556,14 @@ class PlayerCore: NSObject {
+@@ -514,7 +550,14 @@ class PlayerCore: NSObject {
      // If multiple bindings map to the same key, choose the last one
      var keyBindingsDict: [String: KeyMapping] = [:]
      var orderedKeyList: [String] = []
@@ -2941,7 +3053,7 @@ index e64bd6f..2111237 100644
        if $0.rawKey == "default-bindings" && $0.action.count == 1 && $0.action[0] == "start" {
          Logger.log("Skipping line: \"default-bindings start\"", level: .verbose)
        } else if let kb = filterSectionBindings($0) {
-@@ -676,6 +725,7 @@ class PlayerCore: NSObject {
+@@ -676,6 +719,7 @@ class PlayerCore: NSObject {
    /// 2) On user initiated button actions
    ///
    func switchToMiniPlayer(automatically: Bool = false, showMiniPlayer: Bool = true) {
@@ -2949,7 +3061,7 @@ index e64bd6f..2111237 100644
      log("Switch to mini player, automatically=\(automatically)")
      if !automatically {
        // Toggle manual override
-@@ -854,6 +904,9 @@ class PlayerCore: NSObject {
+@@ -854,6 +898,9 @@ class PlayerCore: NSObject {
    ///     running when the mpv core is shutdown it may call into mpv triggering a crash.
    func stop() {
      guard info.state != .shutDown else { return }
@@ -2959,7 +3071,7 @@ index e64bd6f..2111237 100644
      savePlaybackPosition()
  
      // The player may already be stopped in which case the state must not be set to stopping.
-@@ -1095,6 +1148,7 @@ class PlayerCore: NSObject {
+@@ -1095,6 +1142,7 @@ class PlayerCore: NSObject {
    /// a second time it sets the B loop point to the timestamp of the current frame, activating looping and causing mpv to seek back to
    /// the A loop point. When the command is invoked again both loop points are cleared (set to zero) and looping stops.
    func abLoop() {
@@ -2967,7 +3079,7 @@ index e64bd6f..2111237 100644
      // may subject to change
      mpv.command(.abLoop)
      syncAbLoop()
-@@ -1448,11 +1502,21 @@ class PlayerCore: NSObject {
+@@ -1448,11 +1496,21 @@ class PlayerCore: NSObject {
    }
  
    func playFileInPlaylist(_ pos: Int) {
@@ -2989,7 +3101,7 @@ index e64bd6f..2111237 100644
      if nextMedia == false && (info.playlist.first?.isPlaying) ?? false {
        seek(absoluteSecond: 0)
      } else {
-@@ -1888,6 +1952,11 @@ class PlayerCore: NSObject {
+@@ -1888,6 +1946,11 @@ class PlayerCore: NSObject {
    func fileStarted(path: String) {
      guard info.state.active else { return }
      log("File started")
@@ -3001,7 +3113,7 @@ index e64bd6f..2111237 100644
      info.justStartedFile = true
      info.disableOSDForFileLoading = true
      currentMediaIsAudio = .unknown
-@@ -1941,7 +2010,6 @@ class PlayerCore: NSObject {
+@@ -1941,7 +2004,6 @@ class PlayerCore: NSObject {
            try checkTicket(currentTicket)
            setTrack(1, forType: .sub)
          }
@@ -3009,7 +3121,7 @@ index e64bd6f..2111237 100644
        } catch TicketExpiredError.ticketExpired {
          log("Background task stopping due to ticket expiration")
        } catch let err {
-@@ -2036,12 +2104,30 @@ class PlayerCore: NSObject {
+@@ -2036,12 +2098,30 @@ class PlayerCore: NSObject {
          AppDelegate.shared.noteNewRecentDocumentURL(url)
        }
      }
@@ -3041,7 +3153,7 @@ index e64bd6f..2111237 100644
      // if receive end-file when loading file, might be error
      // wait for idle
      if info.state == .loading || info.state == .starting {
-@@ -2189,7 +2275,8 @@ class PlayerCore: NSObject {
+@@ -2189,7 +2269,8 @@ class PlayerCore: NSObject {
      // restart even while paused. See issue #5337.
      syncUI(.time)
      reloadSavedIINAfilters()
@@ -3051,7 +3163,7 @@ index e64bd6f..2111237 100644
      // The new video's size is guaranteed to be available. Reset the flags used for window resizing.
      // We can't put this in MPV_EVENT_VIDEO_RECONFIG because it can be emitted with the old video's size
      // after switching to a new video.
-@@ -2476,11 +2563,14 @@ class PlayerCore: NSObject {
+@@ -2476,11 +2557,14 @@ class PlayerCore: NSObject {
        AppDelegate.shared.openURLWindow.close()
      }
      if info.state == .loaded {
@@ -3067,7 +3179,7 @@ index e64bd6f..2111237 100644
          mainWindow.toggleWindowFullScreen()
        }
      }
-@@ -2498,6 +2588,7 @@ class PlayerCore: NSObject {
+@@ -2498,6 +2582,7 @@ class PlayerCore: NSObject {
  
    @objc func syncUITime() {
      syncUI(.time)
@@ -3075,7 +3187,7 @@ index e64bd6f..2111237 100644
    }
    
    func syncUI(_ options: [SyncUIOption]) {
-@@ -2976,3 +3067,98 @@ extension PlayerCore: FFmpegControllerDelegate {
+@@ -2976,3 +3061,98 @@ extension PlayerCore: FFmpegControllerDelegate {
      }
    }
  }
@@ -3454,7 +3566,7 @@ index b0703e9..26ff006 100644
      let tabScrollViews = [videoTabScrollView, audioTabScrollView, subtitlesTabScrollView]
      for (view, item) in zip(tabScrollViews, tabView.tabViewItems) {
 diff --git a/iina/Utility.swift b/iina/Utility.swift
-index 010c107..3cc16eb 100644
+index 010c107..d653e48 100644
 --- a/iina/Utility.swift
 +++ b/iina/Utility.swift
 @@ -15,7 +15,7 @@ typealias PK = Preference.Key
@@ -3466,6 +3578,18 @@ index 010c107..3cc16eb 100644
      .audio: ["mp3", "aac", "mka", "dts", "flac", "ogg", "oga", "mogg", "m4a", "ac3", "opus", "wav", "wv", "aiff", "aif", "ape", "tta", "tak"],
      .sub: ["utf", "utf8", "utf-8", "idx", "sub", "srt", "smi", "rt", "ssa", "aqt", "jss", "js", "ass", "mks", "vtt", "sup", "scc", "lrc"]
    ]
+@@ -189,9 +189,10 @@ class Utility {
+     if let dir = dir {
+       panel.directoryURL = dir
+     }
++    let order = ProPickOrder(panel)
+     panel.begin() { result in
+       if result == .OK {
+-        callback(panel.urls)
++        callback(order.result)
+       }
+     }
+   }
 diff --git a/iina/VideoView.swift b/iina/VideoView.swift
 index 826fd61..dcc337f 100644
 --- a/iina/VideoView.swift

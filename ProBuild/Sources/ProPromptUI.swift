@@ -368,6 +368,30 @@ enum ProLook {
   }
 }
 
+/// Remembers in which order the files of an open panel were clicked.
+final class ProPickOrder: NSObject, NSOpenSavePanelDelegate {
+  private let panel: NSOpenPanel
+  private var clicked = [URL]()
+
+  init(_ panel: NSOpenPanel) {
+    self.panel = panel
+    super.init()
+    panel.delegate = self
+  }
+
+  func panelSelectionDidChange(_ sender: Any?) {
+    let now = panel.urls
+    clicked.removeAll { !now.contains($0) }
+    clicked += now.filter { !clicked.contains($0) }
+  }
+
+  /// The choice, first click first.
+  var result: [URL] {
+    let all = panel.urls
+    return clicked.filter { all.contains($0) } + all.filter { !clicked.contains($0) }
+  }
+}
+
 extension NSAlert {
   /// macOS only gives Escape to a button named "Cancel" in the language of the app.
   func proCancel() { addButton(withTitle: "Abbrechen").keyEquivalent = "\u{1b}" }
@@ -1652,12 +1676,26 @@ final class ProCompare: NSObject, NSWindowDelegate {
 
 // MARK: - Export progress
 
+/// A thin line that fills up, in the colours of the logo.
+private final class ProMeter: NSView {
+  var value = 0.0 { didSet { needsDisplay = true } }
+
+  override func draw(_ dirtyRect: NSRect) {
+    let line = NSRect(x: 0, y: bounds.midY - 3, width: bounds.width, height: 6)
+    NSColor(white: 1, alpha: 0.16).setFill()
+    NSBezierPath(roundedRect: line, xRadius: 3, yRadius: 3).fill()
+    guard value > 0 else { return }
+    let done = NSRect(x: 0, y: line.minY, width: max(6, line.width * CGFloat(min(1, value))), height: 6)
+    ProGlass.gradient([(NSColor(pro: 0xA98BFF), 0), (NSColor(pro: 0x4FD5F3), 1)], NSBezierPath(roundedRect: done, xRadius: 3, yRadius: 3), 0)
+  }
+}
+
 final class ProProgress: NSObject, NSWindowDelegate {
   private static var open = [ProProgress]()
-  private let window = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 380, height: 112), styleMask: [.titled], backing: .buffered, defer: false)
-  private let bar = NSProgressIndicator(frame: NSRect(x: 18, y: 54, width: 344, height: 18))
-  private let label = NSTextField(labelWithString: "")
-  private let button = NSButton(title: "Abbrechen", target: nil, action: nil)
+  private var window: ProToolWindow!
+  private let meter = ProMeter()
+  private let label = ProLook.label("", 13)
+  private let button = ProButton("Abbrechen", nil, nil)
   private let job: ProJob
   private var result: URL?
   private var finished = false
@@ -1679,25 +1717,23 @@ final class ProProgress: NSObject, NSWindowDelegate {
   private init(_ title: String, _ job: ProJob) {
     self.job = job
     super.init()
-    window.isReleasedWhenClosed = false
-    window.title = title
-    window.hidesOnDeactivate = false
-    bar.isIndeterminate = false
-    bar.maxValue = 1
-    label.frame = NSRect(x: 18, y: 78, width: 344, height: 18)
-    label.lineBreakMode = .byTruncatingMiddle
-    button.bezelStyle = .rounded
-    button.frame = NSRect(x: 238, y: 12, width: 130, height: 32)
+    let size = NSSize(width: 420, height: 136)
+    window = ProLook.window(size, title, delegate: self, min: size)
+    window.styleMask.remove([.closable, .resizable, .miniaturizable])
+    let stack = ProLook.fill(window)
+    ProLook.add(stack, label, gap: 8)
+    ProLook.add(stack, meter, gap: 12)
+    meter.heightAnchor.constraint(equalToConstant: 8).isActive = true
+    ProLook.add(stack, ProLook.row([ProLook.space(), button]))
     button.target = self
     button.action = #selector(press)
-    [bar, label, button].forEach { window.contentView?.addSubview($0) }
     update(0)
-    window.center()
+    // The video keeps the keyboard.
     window.orderFront(nil)
   }
 
   private func update(_ value: Double) {
-    bar.doubleValue = value
+    meter.value = value
     label.stringValue = "\(Int(value * 100)) %"
   }
 
@@ -1709,11 +1745,12 @@ final class ProProgress: NSObject, NSWindowDelegate {
       update(1)
       label.stringValue = "Auf dem Schreibtisch: " + url.lastPathComponent
       button.title = "Im Finder zeigen"
+      button.invalidateIntrinsicContentSize()
       DispatchQueue.main.asyncAfter(deadline: .now() + 6) { self.dismiss() }
     case .failure(ProMovieError.cancelled): dismiss()
     case .failure(let error):
       dismiss()
-      NSApp.presentError(error)
+      ProMedia.notify(error.localizedDescription)
     }
   }
 
