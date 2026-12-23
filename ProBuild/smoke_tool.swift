@@ -1,4 +1,5 @@
 import AppKit
+import AVKit
 import UniformTypeIdentifiers
 let a = CommandLine.arguments
 func bitmap(_ path: String) -> NSBitmapImageRep? { (try? Data(contentsOf: URL(fileURLWithPath: path))).flatMap { NSBitmapImageRep(data: $0) } }
@@ -102,6 +103,20 @@ case "compare":
     sum += Double(d); count += 1; if d > 12 { far += 1 }; if d > worst { worst = d; place = (u, v) }
   } }
   print(String(format: "Mittel %.2f, groesste %d bei %.2f/%.2f, deutlich anders %.2f %%", sum / count, worst, place.0, place.1, far / count * 100))
+case "film":
+  // The first picture of a film in Apple's own view, the one that QuickTime Player uses: film <file> <seconds>
+  let app = NSApplication.shared
+  app.setActivationPolicy(.regular)
+  let asset = AVURLAsset(url: URL(fileURLWithPath: a[2])), size = asset.tracks(withMediaType: .video).first?.naturalSize ?? NSSize(width: 640, height: 360)
+  let window = NSWindow(contentRect: NSRect(origin: NSPoint(x: 320, y: 200), size: size), styleMask: [.borderless], backing: .buffered, defer: false)
+  let view = AVPlayerView(frame: NSRect(origin: .zero, size: size))
+  view.controlsStyle = .none
+  view.player = AVPlayer(url: URL(fileURLWithPath: a[2]))
+  window.contentView = view
+  window.makeKeyAndOrderFront(nil)
+  app.activate(ignoringOtherApps: true)
+  DispatchQueue.main.asyncAfter(deadline: .now() + n(3)) { exit(0) }
+  app.run()
 case "colours":
   guard let r = bitmap(a[2]) else { print("FEHLT"); break }
   print((0..<12).map { i in pixel(r, (Double(i) + 0.5) / 12, 0.2).map(String.init).joined(separator: ",") }.joined(separator: " "))

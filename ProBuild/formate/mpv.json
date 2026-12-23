@@ -29,6 +29,28 @@ false
 ]
 ]
 },
+"ac3.m2ts": {
+"format": "mpegts",
+"length": 4.0,
+"streams": [
+[
+1,
+4113,
+true,
+"h264",
+"",
+false
+],
+[
+1,
+4352,
+false,
+"ac3",
+"",
+false
+]
+]
+},
 "av1.mp4": {
 "format": "mov,mp4,m4a,3gp,3g2,mj2",
 "length": 4.021333,
@@ -92,6 +114,28 @@ false,
 "dts",
 "",
 true
+]
+]
+},
+"dvd.vob": {
+"format": "mpeg",
+"length": 3.92,
+"streams": [
+[
+1,
+480,
+true,
+"mpeg2video",
+"",
+false
+],
+[
+1,
+128,
+false,
+"ac3",
+"",
+false
 ]
 ]
 },
@@ -283,6 +327,50 @@ true
 ]
 ]
 },
+"hevc.ts": {
+"format": "mpegts",
+"length": 4.010667,
+"streams": [
+[
+1,
+256,
+true,
+"hevc",
+"",
+false
+],
+[
+1,
+257,
+false,
+"aac",
+"",
+false
+]
+]
+},
+"high10.mp4": {
+"format": "mov,mp4,m4a,3gp,3g2,mj2",
+"length": 4.021333,
+"streams": [
+[
+1,
+1,
+true,
+"h264",
+"",
+true
+],
+[
+1,
+2,
+false,
+"aac",
+"",
+true
+]
+]
+},
 "hvc1.mp4": {
 "format": "mov,mp4,m4a,3gp,3g2,mj2",
 "length": 4.021333,
@@ -330,6 +418,28 @@ false
 "kapitel.mp4": {
 "format": "mov,mp4,m4a,3gp,3g2,mj2",
 "length": 4.021333,
+"streams": [
+[
+1,
+1,
+true,
+"h264",
+"",
+true
+],
+[
+1,
+2,
+false,
+"aac",
+"",
+true
+]
+]
+},
+"lang.mp4": {
+"format": "mov,mp4,m4a,3gp,3g2,mj2",
+"length": 10.021333,
 "streams": [
 [
 1,
@@ -446,6 +556,70 @@ true
 1,
 true,
 "h264",
+"",
+true
+]
+]
+},
+"ton.flac": {
+"format": "flac",
+"length": 4.0,
+"streams": [
+[
+1,
+0,
+false,
+"flac",
+"",
+false
+]
+]
+},
+"ton.m4a": {
+"format": "mov,mp4,m4a,3gp,3g2,mj2",
+"length": 4.021333,
+"streams": [
+[
+1,
+1,
+false,
+"aac",
+"",
+true
+]
+]
+},
+"ton.mp3": {
+"format": "mp3",
+"length": 4.032,
+"streams": [
+[
+1,
+0,
+false,
+"mp3",
+"",
+false
+]
+]
+},
+"truehd.mp4": {
+"format": "mov,mp4,m4a,3gp,3g2,mj2",
+"length": 4.0,
+"streams": [
+[
+1,
+1,
+true,
+"h264",
+"",
+true
+],
+[
+1,
+2,
+false,
+"truehd",
 "",
 true
 ]

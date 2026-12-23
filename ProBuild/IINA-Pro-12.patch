@@ -1921,7 +1921,7 @@ index bf89295..6227638 100644
        mapping.append(KeyMapping(rawKey: key, rawAction: action, isIINACommand: isIINACommand, comment: comment))
      }
 diff --git a/iina/MPVController.swift b/iina/MPVController.swift
-index cfe2936..a691263 100644
+index cfe2936..d323ebf 100644
 --- a/iina/MPVController.swift
 +++ b/iina/MPVController.swift
 @@ -432,6 +432,10 @@ class MPVController: NSObject {
@@ -1966,7 +1966,17 @@ index cfe2936..a691263 100644
      var cargs = makeCArgs(command, args).map { $0.flatMap { UnsafePointer<CChar>(strdup($0)) } }
      defer {
        for ptr in cargs {
-@@ -794,6 +808,7 @@ class MPVController: NSObject {
+@@ -786,7 +800,8 @@ class MPVController: NSObject {
+     }
+     let returnValue = mpv_command(self.mpv, &cargs)
+     if checkError {
+-      chkErr(returnValue)
++      // A jump that comes a moment too late, for example, is no reason to end the app.
++      if returnValue < 0 { log("Command failed: \(command.rawValue), \(String(cString: mpv_error_string(returnValue)))", level: .error) }
+     } else if let cb = returnValueCallback {
+       cb(returnValue)
+     }
+@@ -794,6 +809,7 @@ class MPVController: NSObject {
  
    func command(rawString: String, level: Logger.Level = .debug) -> Int32 {
      log("Run command: \(rawString)", level: level)
@@ -1974,7 +1984,7 @@ index cfe2936..a691263 100644
      return mpv_command_string(mpv, rawString)
    }
  
-@@ -816,6 +831,28 @@ class MPVController: NSObject {
+@@ -816,6 +832,28 @@ class MPVController: NSObject {
      }
    }
  
@@ -2003,7 +2013,7 @@ index cfe2936..a691263 100644
    func observe(property: String, format: mpv_format = MPV_FORMAT_DOUBLE) {
      mpv_observe_property(mpv, 0, property, format)
    }
-@@ -823,18 +860,21 @@ class MPVController: NSObject {
+@@ -823,18 +861,21 @@ class MPVController: NSObject {
    // Set property
    func setFlag(_ name: String, _ flag: Bool, level: Logger.Level = .debug) {
      log("Set property: \(name)=\(flag)", level: level)
@@ -2025,7 +2035,7 @@ index cfe2936..a691263 100644
      var data = value
      mpv_set_property(mpv, name, MPV_FORMAT_DOUBLE, &data)
    }
-@@ -842,6 +882,7 @@ class MPVController: NSObject {
+@@ -842,6 +883,7 @@ class MPVController: NSObject {
    @discardableResult
    func setString(_ name: String, _ value: String, level: Logger.Level = .debug) -> Int32 {
      log("Set property: \(name)=\(value)", level: level)
@@ -2033,7 +2043,7 @@ index cfe2936..a691263 100644
      return mpv_set_property_string(mpv, name, value)
    }
  
-@@ -853,24 +894,35 @@ class MPVController: NSObject {
+@@ -853,24 +895,35 @@ class MPVController: NSObject {
    }
  
    func getInt(_ name: String) -> Int {
@@ -2069,7 +2079,7 @@ index cfe2936..a691263 100644
      let cstr = mpv_get_property_string(mpv, name)
      let str: String? = cstr == nil ? nil : String(cString: cstr!)
      mpv_free(cstr)
-@@ -1099,7 +1151,7 @@ class MPVController: NSObject {
+@@ -1099,7 +1152,7 @@ class MPVController: NSObject {
      case MPV_EVENT_AUDIO_RECONFIG: break
  
      case MPV_EVENT_VIDEO_RECONFIG:
@@ -2078,7 +2088,7 @@ index cfe2936..a691263 100644
  
      case MPV_EVENT_START_FILE:
        guard let path = getString(MPVProperty.path) else { break }
-@@ -1115,42 +1167,20 @@ class MPVController: NSObject {
+@@ -1115,42 +1168,20 @@ class MPVController: NSObject {
        DispatchQueue.main.async { self.player.fileLoaded() }
  
      case MPV_EVENT_SEEK:
@@ -2128,7 +2138,7 @@ index cfe2936..a691263 100644
        // When the IINA "Pause" setting is enabled under "When media is opened" IINA must tell mpv to
        // pause playback ASAP. Events are delivered asynchronously. If the IINA
        // "Play next item automatically" setting is enabled mpv will currently be loading the next
-@@ -1163,7 +1193,11 @@ class MPVController: NSObject {
+@@ -1163,7 +1194,11 @@ class MPVController: NSObject {
        if !dueToStopCommand, Preference.bool(for: .pauseWhenOpen) {
          setFlag(MPVOption.PlaybackControl.pause, true, level: .verbose)
        }
@@ -2141,7 +2151,7 @@ index cfe2936..a691263 100644
  
      case MPV_EVENT_COMMAND_REPLY:
        let reply = event.pointee.reply_userdata
-@@ -1197,6 +1231,39 @@ class MPVController: NSObject {
+@@ -1197,6 +1232,39 @@ class MPVController: NSObject {
      }
    }
  
@@ -2181,7 +2191,7 @@ index cfe2936..a691263 100644
    // MARK: - Property listeners
  
    private func handlePropertyChange(_ name: String, _ property: mpv_event_property) {
-@@ -1232,11 +1299,12 @@ class MPVController: NSObject {
+@@ -1232,11 +1300,12 @@ class MPVController: NSObject {
        DispatchQueue.main.async { self.player.secondarySidChanged() }
  
      case MPVOption.PlaybackControl.pause:
@@ -2196,7 +2206,7 @@ index cfe2936..a691263 100644
  
      case MPVProperty.chapter:
        DispatchQueue.main.async { self.player.chapterChanged() }
-@@ -1484,6 +1552,8 @@ class MPVController: NSObject {
+@@ -1484,6 +1553,8 @@ class MPVController: NSObject {
        break
      }
  
@@ -3231,6 +3241,81 @@ index 567aaf9..fee8ce6 100644
  
      nextMedia.action = #selector(MainMenuActionHandler.menuNextMedia(_:))
      previousMedia.action = #selector(MainMenuActionHandler.menuPreviousMedia(_:))
+diff --git a/iina/ObjcUtils.h b/iina/ObjcUtils.h
+index fe5e2ba..5177d1e 100644
+--- a/iina/ObjcUtils.h
++++ b/iina/ObjcUtils.h
+@@ -6,11 +6,16 @@
+ //  Copyright © 2017 lhc. All rights reserved.
+ //
+ 
++#import <AVFoundation/AVFoundation.h>
++
+ @interface ObjcUtils : NSObject
+ 
+ + (BOOL)catchException:(void(^)(void))tryBlock error:(__autoreleasing NSError **)error;
+ + (BOOL)silenced:(void(^)(void))tryBlock;
+ 
++/// Apple's player ends at 100 %. Above that the samples of its sound tracks are multiplied. The factor is a float that may change at any time.
+++ (AVAudioMix * _Nullable)louder:(AVAsset * _Nonnull)asset factor:(NSMutableData * _Nonnull)factor;
++
+ + (NSUInteger)levDistance:(NSString *)str0 and:(NSString *)str1;
+ 
+ @end
+diff --git a/iina/ObjcUtils.m b/iina/ObjcUtils.m
+index 9f90d24..2dc932b 100644
+--- a/iina/ObjcUtils.m
++++ b/iina/ObjcUtils.m
+@@ -10,6 +10,7 @@
+ #import "iina-Bridging-Header.h"
+ #import "ObjcUtils.h"
+ 
++#import <MediaToolbox/MediaToolbox.h>
+ #import <wchar.h>
+ 
+ #define INDEL_WEIGHT 1
+@@ -22,8 +23,41 @@ static inline int min(int a, int b, int c) {
+   return m;
+ }
+ 
++static void gainStart(MTAudioProcessingTapRef tap, void *info, void **storage) { *storage = info; }
++static void gainEnd(MTAudioProcessingTapRef tap) { CFRelease(MTAudioProcessingTapGetStorage(tap)); }
++static void gainRun(MTAudioProcessingTapRef tap, CMItemCount frames, MTAudioProcessingTapFlags flags, AudioBufferList *list,
++                    CMItemCount *framesOut, MTAudioProcessingTapFlags *flagsOut) {
++  if (MTAudioProcessingTapGetSourceAudio(tap, frames, list, flagsOut, NULL, framesOut) != noErr) return;
++  const float factor = *(const float *)CFDataGetBytePtr((CFDataRef)MTAudioProcessingTapGetStorage(tap));
++  if (factor == 1) return;
++  for (UInt32 i = 0; i < list->mNumberBuffers; ++i) {
++    float *data = list->mBuffers[i].mData;
++    if (!data) continue;
++    for (UInt32 k = 0; k < list->mBuffers[i].mDataByteSize / sizeof(float); ++k) data[k] = fmaxf(-1, fminf(1, data[k] * factor));
++  }
++}
++
+ @implementation ObjcUtils
+ 
+++ (AVAudioMix *)louder:(AVAsset *)asset factor:(NSMutableData *)factor {
++  NSMutableArray *list = [NSMutableArray array];
++  for (AVAssetTrack *track in [asset tracksWithMediaType:AVMediaTypeAudio]) {
++    MTAudioProcessingTapCallbacks calls = { kMTAudioProcessingTapCallbacksVersion_0, (void *)CFBridgingRetain(factor), gainStart, gainEnd, NULL, NULL, gainRun };
++    MTAudioProcessingTapRef tap = NULL;
++    if (MTAudioProcessingTapCreate(kCFAllocatorDefault, &calls, kMTAudioProcessingTapCreationFlag_PostEffects, &tap) != noErr || !tap) {
++      CFRelease(calls.clientInfo);
++      return nil;
++    }
++    AVMutableAudioMixInputParameters *one = [AVMutableAudioMixInputParameters audioMixInputParametersWithTrack:track];
++    one.audioTapProcessor = tap;
++    CFRelease(tap);
++    [list addObject:one];
++  }
++  AVMutableAudioMix *mix = [AVMutableAudioMix audioMix];
++  mix.inputParameters = list;
++  return mix;
++}
++
+ + (BOOL)catchException:(void(^)(void))tryBlock error:(__autoreleasing NSError **)error {
+   @try {
+     tryBlock();
 diff --git a/iina/PlayerCore.swift b/iina/PlayerCore.swift
 index e64bd6f..fca471f 100644
 --- a/iina/PlayerCore.swift

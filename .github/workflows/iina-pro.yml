@@ -28,7 +28,7 @@ jobs:
           export DEVELOPER_DIR="$SDK/Contents/Developer"
           xcodebuild -version
           if [[ "$TITLE" == *"[kurz]"* ]]; then export QUICK=1; fi
-          bash ProBuild/build.sh 2>&1 | tee "$RUNNER_TEMP/build.log" | grep --line-buffered -E 'error:|fatal:|^OK|BUILD |^Xcode|^Missing|dmg|failed|^curl:|^error|[Ii]con' || { tail -80 "$RUNNER_TEMP/build.log"; exit 1; }
+          bash ProBuild/build.sh 2>&1 | tee "$RUNNER_TEMP/build.log" | grep --line-buffered -E 'error:|fatal:|^OK|^Engine|BUILD |^Xcode|^Missing|dmg|failed|^curl:|^error|[Ii]con' || { tail -80 "$RUNNER_TEMP/build.log"; exit 1; }
       - uses: actions/upload-artifact@v6
         with:
           name: IINA-Pro-1.2

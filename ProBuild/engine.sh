@@ -35,10 +35,15 @@ xvid.avi mpv
 divx.avi mpv
 h264.ts Apple
 mp2-ton.ts mpv
+hevc.ts mpv
+ac3.m2ts Apple
+truehd.mp4 mpv
+high10.mp4 mpv
 h264.mkv mpv
 vp9.webm mpv
 wmv.wmv mpv
 mpeg2.mpg mpv
+dvd.vob Apple
 av1.mp4
 vp9.mp4
 prores.mov Apple
@@ -71,9 +76,19 @@ type_ s "command down" 2.5; P=$(ls -t "$HOME/Pictures/Screenshots/"* | head -1);
 ev 'click menu item "Inspector" of menu 1 of menu bar item "Window" of menu bar 1'; sleep 2; shot engine-info 900; type_ w "command down" 0.5; closed
 # Where it was closed it goes on
 opened "$(clip hvc1.mp4)"; place 300 200 640 360; box hvc1 >/dev/null; sleep 0.8; key 49 "" 0.5; A=$(nr); closed; sleep 1; opened "$(clip hvc1.mp4)"; sleep 0.2; B=$(nr); echo "gemerkt $A, wieder da $B"; [ "$B" -ge $((A-2)) ] && [ "$B" -le $((A+60)) ] && good "geht an der alten Stelle weiter" || bad "alte Stelle $A $B"; closed
+# The same when the app quits, and when another film takes its window
+near() { echo "$1: $2, wieder da $3"; [ "$3" -ge $(($2-3)) ] && [ "$3" -le $(($2+60)) ] && good "$1" || bad "$1 ($2, $3)"; }
+opened "$(clip lang.mp4)"; place 300 200 640 360; key 124 "" 0.5; key 49 "" 0.5; box lang >/dev/null; A=$(nr); fresh; opened "$(clip lang.mp4)"; sleep 0.2; near "Stelle nach dem Beenden" "$A" "$(nr)"; closed
+defaults write $ID alwaysOpenInNewWindow -bool false; fresh; open -a "$APP"; sleep 4
+opened "$(clip lang.mp4)"; place 300 200 640 360; key 124 "" 0.5; key 49 "" 0.5; box lang >/dev/null; A=$(nr); opened "$(clip h264.mp4)"; sleep 0.6; echo "im selben Fenster: $(said) $(seen)"; opened "$(clip lang.mp4)"; sleep 0.2; near "Stelle nach einem anderen Film im selben Fenster" "$A" "$(nr)"; closed
+defaults delete $ID alwaysOpenInNewWindow; fresh
+# Louder than 100 %
+defaults write $ID maxVolume -int 200; defaults write $ID softVolume -int 180; opened "$(clip lang.mp4)"; sleep 1; A=$(nr); sleep 0.5; B=$(nr); [ "$A" != "$B" ] && good "über 100 % laut ($(said))" || bad "über 100 % laut ($A $B)"; closed; fresh; defaults delete $ID maxVolume; defaults delete $ID softVolume
+# Only sound
+for i in ton.mp3 ton.m4a ton.flac; do opened "$(clip $i)"; sleep 1.2; echo "$i: $(said) Fenster ${WW}x$HH $(seen)"; [[ "$(said)" == Apple* ]] && good "$i: Apple" || bad "$i: $(said)"; [ "$i" = ton.mp3 ] && shot engine-ton 700; closed; done
 # One list with both engines
-opened "$(clip h264.mp4)" "$(clip h264.mkv)" "$(clip xvid.avi)" "$(clip hvc1.mp4)" "$(clip vp9.webm)" "$(clip hev1.mp4)" "$(clip h264.ts)"; NAMES=""; for i in $(seq 1 46); do L=$(t win | awk '$3>200{print;exit}'); read -r X Y WW HH LAYER N <<< "$L"; S=$(seen); NAMES="$NAMES $N:${S/ /:}"; sleep 0.6; done; echo "Liste: $(said)"; echo "$NAMES" | tr ' ' '\n' | awk -F: 'NF{if($1!=l){printf "\n%s ",$1;l=$1}printf "%s%s ",($2=="BILD"?"":$2" "),$3}'; echo
-want "Engines in der Liste" "$(said | sed 's/([^)]*)//g;s/: [^;]*//g')" "Apple;mpv;mpv;Apple;mpv;mpv;Apple;"; closed
+opened "$(clip h264.mp4)" "$(clip h264.mkv)" "$(clip xvid.avi)" "$(clip hvc1.mp4)" "$(clip vp9.webm)" "$(clip hev1.mp4)" "$(clip h264.ts)" "$(clip ton.mp3)" "$(clip mjpeg.avi)"; NAMES=""; for i in $(seq 1 48); do L=$(t win | awk '$3>200{print;exit}'); read -r X Y WW HH LAYER N <<< "$L"; S=$(seen); NAMES="$NAMES $N:${S/ /:}"; sleep 0.6; done; echo "Liste: $(said)"; echo "$NAMES" | tr ' ' '\n' | awk -F: 'NF{if($1!=l){printf "\n%s ",$1;l=$1}printf "%s%s ",($2=="BILD"?"":$2" "),$3}'; echo
+want "Engines in der Liste" "$(said | sed 's/([^)]*)//g;s/: [^;]*//g')" "Apple;mpv;mpv;Apple;mpv;mpv;Apple;Apple;Apple;"; closed
 # Picture in picture, quick change
 opened "$(clip lang.mp4)"; place 300 200 640 360; type_ p "control down, command down" 2.5; shot engine-pip 900; type_ p "control down, command down" 2.5; box lang; echo "nach Bild in Bild: $(seen)"; closed
 opened "$(clip h264.mp4)" "$(clip hvc1.mp4)" "$(clip h264.mkv)" "$(clip stumm.mp4)"; for i in 1 2 3 4 5 6 7 8 9; do key 124 "command down" 0.12; done; sleep 1.5; L=$(t win | awk '$3>200{print;exit}'); read -r X Y WW HH LAYER N <<< "$L"; echo "nach schnellem Blättern: $N $(seen) $(said)"; closed
@@ -85,7 +100,9 @@ for N in farben hdr-pq hdr-hlg h264; do
   mark; open -a "$APP" "$(clip $N.mp4)"; sleep 4; t move 30 700; sleep 2.5; echo "$N: $(said) $(t photo "IINA Pro" "$OUT/v-$N-pro.png")"; closed; fresh
   open -a "QuickTime Player" "$(clip $N.mp4)"; sleep 6; [ "$N" = farben ] && { shot v-qt-start 900; t wins "QuickTime Player"; }; t move 30 700; lim 10 osascript -e 'tell application "QuickTime Player" to set current time of document 1 to 0' 2>&1; sleep 3; echo "   QuickTime $(t photo "QuickTime Player" "$OUT/v-$N-qt.png")"; lim 10 osascript -e 'tell application "QuickTime Player" to close every document' 2>&1; sleep 1
   defaults write $ID ProOnlyMpv -bool true; open -a "$APP" "$(clip $N.mp4)"; sleep 4; t move 30 700; sleep 2.5; t photo "IINA Pro" "$OUT/v-$N-mpv.png" >/dev/null; closed; fresh; defaults delete $ID ProOnlyMpv
+  t film "$(clip $N.mp4)" 7 & sleep 4; t photo tool "$OUT/v-$N-av.png" >/dev/null; wait $!
+  echo "   Apple gegen AVPlayerView: $(t compare "$OUT/v-$N-pro.png" "$OUT/v-$N-av.png")"; echo "   mpv gegen AVPlayerView:   $(t compare "$OUT/v-$N-mpv.png" "$OUT/v-$N-av.png")"
   echo "   Apple gegen QuickTime: $(t compare "$OUT/v-$N-pro.png" "$OUT/v-$N-qt.png")"; echo "   mpv gegen QuickTime:   $(t compare "$OUT/v-$N-mpv.png" "$OUT/v-$N-qt.png")"
-  for K_ in pro qt mpv; do echo "   $K_ $(t colours "$OUT/v-$N-$K_.png")"; pic "v-$N-$K_" 520; done
+  for K_ in pro qt av mpv; do echo "   $K_ $(t colours "$OUT/v-$N-$K_.png")"; pic "v-$N-$K_" 520; done
 done
 pkill -x "QuickTime Player"; defaults delete $ID pauseWhenOpen; defaults write $ID enableLogging -bool false; defaults write $ID enableAdvancedSettings -bool false

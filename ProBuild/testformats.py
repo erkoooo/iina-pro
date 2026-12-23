@@ -29,6 +29,10 @@ run("divx.avi", ["-c:v", "mpeg4", "-q:v", "4", "-vtag", "DX50"], ["-c:a", "libmp
 run("h264.ts", X); run("mp2-ton.ts", X, ["-c:a", "mp2", "-b:a", "64k"]); run("h264.mkv", X); run("vp9.webm", ["-c:v", "libvpx-vp9", "-b:v", "200k", "-cpu-used", "4"], ["-c:a", "libopus", "-b:a", "48k"])
 run("mpeg2.mpg", ["-c:v", "mpeg2video", "-q:v", "5"], ["-c:a", "mp2", "-b:a", "64k"], ["-f", "mpeg"]); run("wmv.wmv", ["-c:v", "wmv2", "-q:v", "5"], ["-c:a", "wmav2", "-b:a", "48k"]); run("av1.mp4", ["-c:v", "libsvtav1", "-preset", "8", "-crf", "35"]); run("vp9.mp4", ["-c:v", "libvpx-vp9", "-b:v", "200k", "-cpu-used", "4"])
 run("prores.mov", ["-c:v", "prores_ks", "-profile:v", "0", "-pix_fmt", "yuv422p10le"], ["-c:a", "pcm_s16le", "-ar", "8000"], ["-t", "2"])
+run("truehd.mp4", X, ["-c:a", "truehd", "-ar", "48000", "-ac", "2"] + S); run("high10.mp4", ["-c:v", "libx264", "-preset", "slow", "-crf", "20", "-g", "25", "-profile:v", "high10", "-pix_fmt", "yuv420p10le"]); run("hevc.ts", Y)
+run("ac3.m2ts", X, ["-c:a", "ac3", "-b:a", "96k"], ["-mpegts_m2ts_mode", "1"]); run("dvd.vob", ["-c:v", "mpeg2video", "-q:v", "5"], ["-c:a", "ac3", "-b:a", "96k"], ["-f", "vob"])
+for name, codec in (("ton.mp3", ["libmp3lame", "-b:a", "48k"]), ("ton.m4a", ["aac", "-b:a", "48k"]), ("ton.flac", ["flac", "-ar", "8000"])):
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-t", "4", "-i", "sine=frequency=440:sample_rate=48000", "-c:a"] + codec + ["-map_metadata", "-1", "-fflags", "+bitexact", name], check=True)
 subprocess.run("ffmpeg -y -loglevel error -display_rotation 90 -i h264.mp4 -c copy gedreht.mp4 && cp h264.mp4 falsche-endung.avi && cp h264.mkv ist-mkv.mp4", shell=True, check=True)
 with open("chapters.txt", "w") as f: f.write(";FFMETADATA1\n" + "".join(f"[CHAPTER]\nTIMEBASE=1/1000\nSTART={i*1000}\nEND={(i+1)*1000}\ntitle=Kapitel {i+1}\n" for i in range(4)))
 subprocess.run("ffmpeg -y -loglevel error -i h264.mp4 -i chapters.txt -map_metadata 1 -c copy kapitel.mp4 && rm chapters.txt", shell=True, check=True)

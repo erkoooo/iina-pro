@@ -116,7 +116,9 @@ final class ProCheck {
     }
 
     // Apple leaves out some sound tracks without a word and would play the file silently.
-    let heard = streams.filter { !$0.video && $0.known }, good = sounds.filter { $0.isPlayable && $0.isDecodable }
+    // It also claims to know MPEG layer 1 and 2 and then stops with an error.
+    let heard = streams.filter { !$0.video && $0.known }
+    let good = sounds.filter { $0.isPlayable && $0.isDecodable && !Self.codes($0).contains { [".mp1", ".mp2"].contains($0) } }
     if good.count < heard.count {
       let bad = heard.first { stream in !good.contains { Int($0.trackID) == stream.source } } ?? heard[0]
       return .mpv("Ton " + Self.name(bad.codec))

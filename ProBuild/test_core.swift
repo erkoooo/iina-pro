@@ -32,8 +32,12 @@ func engines(_ folder: URL) throws {
     }
   }
   let seen = try JSONDecoder().decode([String: Seen].self, from: Data(contentsOf: folder.appendingPathComponent("mpv.json")))
-  let apple: Set<String> = ["h264.mp4", "stumm.mp4", "hvc1.mp4", "zwei-ton.mp4", "h264.ts", "prores.mov", "gedreht.mp4", "kapitel.mp4", "farben.mp4", "hdr-pq.mp4", "hdr-hlg.mp4", "mjpeg.avi"]
-  let other: Set<String> = ["hev1.mp4", "hev1-stumm.mp4", "dts.mp4", "aac-und-dts.mp4", "xvid.avi", "divx.avi", "mp2-ton.ts", "h264.mkv", "ist-mkv.mp4", "vp9.webm", "wmv.wmv"]
+  var apple: Set<String> = ["h264.mp4", "lang.mp4", "stumm.mp4", "hvc1.mp4", "zwei-ton.mp4", "h264.ts", "ac3.m2ts", "dvd.vob", "prores.mov", "gedreht.mp4", "kapitel.mp4",
+                            "farben.mp4", "hdr-pq.mp4", "hdr-hlg.mp4", "mjpeg.avi", "ton.mp3", "ton.m4a", "ton.flac"]
+  let other: Set<String> = ["hev1.mp4", "hev1-stumm.mp4", "dts.mp4", "aac-und-dts.mp4", "truehd.mp4", "high10.mp4", "hevc.ts", "xvid.avi", "divx.avi", "mp2-ton.ts", "mpeg2.mpg",
+                            "h264.mkv", "ist-mkv.mp4", "vp9.webm", "wmv.wmv"]
+  if #available(macOS 14, *) { apple.insert("falsche-endung.avi") }
+  var wrong = [String]()
   for (name, file) in seen.sorted(by: { $0.key < $1.key }) {
     let url = folder.appendingPathComponent(name), done = DispatchSemaphore(value: 0), start = Date()
     var answer: ProVerdict?
@@ -44,12 +48,13 @@ func engines(_ folder: URL) throws {
     switch answer! {
     case .apple(let reel):
       print("Engine \(name): Apple \(reel.codec) \(reel.size) \(reel.turn) Grad, \(reel.length) s, \(reel.rate) Bilder, Ton \(reel.sounds), HDR \(reel.hdr), \(reel.colours), \(time) ms")
-      if other.contains(name) { print("Engine FALSCH: " + name) }
+      if other.contains(name) { wrong.append(name) }
     case .mpv(let why):
       print("Engine \(name): mpv (\(why)), \(time) ms")
-      if apple.contains(name) { print("Engine FALSCH: " + name) }
+      if apple.contains(name) { wrong.append(name) }
     }
   }
+  check(wrong.isEmpty, "Apple oder mpv, bei \(apple.count + other.count) Formaten richtig \(wrong)")
 }
 
 @main enum Tests {

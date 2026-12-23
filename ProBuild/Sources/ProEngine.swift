@@ -43,6 +43,8 @@ final class ProEngine: NSObject {
   private var streams = [ProStream]()
   private var chosen: (key: String, sound: Int)?
   private var chapter = -1
+  /// The factor for a volume above 100 %.
+  private let louder = NSMutableData(length: MemoryLayout<Float>.size)!
   private var stalls = [Double]()
   /// A loop jumps without a message.
   private var quiet = false
@@ -50,6 +52,9 @@ final class ProEngine: NSObject {
   private var borrowed = false, returning = false
   /// Another file was chosen, so this one must not make a sound any more.
   private var closing = false
+  /// Whether places in films are kept. mpv must not note its own place, it stands still.
+  @Atomic private var saves: Bool? = nil
+  private var savesChanged = false
 
   init(_ player: PlayerCore) {
     self.player = player
@@ -123,7 +128,7 @@ final class ProEngine: NSObject {
     reel = nil
     borrowed = false
     if case .apple(let new) = verdict {
-      if mpv.real("vid") == "no" { why = "Bild aus" }
+      if let only = special(new, found) { why = only }
       else if let need = need { why = need; borrowed = true; reel = new }
       else { take(new, found); return }
     } else if case .mpv(let text) = verdict { why = text }
@@ -149,10 +154,17 @@ final class ProEngine: NSObject {
     if hold == nil { hold = mpv.real("pause") == "yes" }
     mpv.realSet("pause", "yes")
     mpv.realSet("file-local-options/track-auto-selection", "no")
+    keepPlace()
     active = true
     player.log("Apple plays this file: \(new.codec) \(new.size), \(new.sounds.count) sounds")
     if player.mainWindow.loaded { player.mainWindow.videoView.stopDisplayLink() }
     build()
+  }
+
+  private func keepPlace() {
+    saves = mpv.real("save-position-on-quit") == "yes"
+    savesChanged = false
+    mpv.realSet("file-local-options/save-position-on-quit", "no")
   }
 
   private func reset() {
@@ -179,6 +191,16 @@ final class ProEngine: NSObject {
   }
 
   private var layout: String { streams.map { "\($0.id) \($0.video) \($0.codec) \($0.language)" }.joined(separator: "|") }
+
+  /// Settings that change how a file is opened and that Apple doesn't know.
+  private func special(_ new: ProReel, _ found: [ProStream]) -> String? {
+    if mpv.real("vid") == "no" { return "Bild aus" }
+    if ["end", "length"].contains(where: { (mpv.real($0) ?? "none") != "none" }) { return "nur ein Teil" }
+    let direct = (mpv.real("audio-spdif") ?? "").split(separator: ",").map { String($0.prefix(3)) }
+    if found.contains(where: { !$0.video && direct.contains(String($0.codec.prefix(3))) }) { return "Ton direkt zum Verstärker" }
+    if !new.hasPicture, (mpv.real("replaygain") ?? "no") != "no" { return "ReplayGain" }
+    return nil
+  }
 
   /// Functions that only mpv has. The picture of Apple's engine is never changed.
   private var need: String? {
@@ -268,8 +290,7 @@ final class ProEngine: NSObject {
     if reel.hasPicture { screen.show() } else { screen.clear() }
     if returning {
       returning = false
-      mpv.realSet("vid", "no")
-      mpv.realSet("aid", "no")
+      choose("no", "no")
       mpv.realSet("file-local-options/track-auto-selection", "no")
       player.mainWindow.videoView.stopDisplayLink()
     } else if reel.hasPicture { player.onVideoReconfig() }
@@ -469,8 +490,11 @@ final class ProEngine: NSObject {
     guard let av = av else { return }
     let level = max(0, mpv.getDouble(MPVOption.Audio.volume)) / 100
     // The same curve as mpv, so that both engines are equally loud.
-    av.volume = Float(min(1, level * level * level))
+    let power = Float(level * level * level)
+    av.volume = min(1, power)
     av.isMuted = mpv.getFlag(MPVOption.Audio.mute)
+    louder.mutableBytes.storeBytes(of: max(1, power), as: Float.self)
+    if power > 1, let item = item, item.audioMix == nil { item.audioMix = ObjcUtils.louder(item.asset, factor: louder) }
   }
 
   private func setDevice() {
@@ -483,7 +507,10 @@ final class ProEngine: NSObject {
     guard let item = item, let reel = reel else { return }
     let wanted = reel.sounds[sound]
     if let group = reel.asset.mediaSelectionGroup(forMediaCharacteristic: .audible), group.options.count > 1 {
-      let option = group.options.first { ($0.propertyList() as? [String: Any])?["MediaSelectionOptionsPersistentID"] as? Int == wanted.map(Int.init) }
+      let option = group.options.first { one in
+        let number = (one.propertyList() as? [String: Any])?["MediaSelectionOptionsPersistentID"] as? Int
+        return number != nil && number == wanted.map { Int($0) }
+      }
       if let option = option { item.select(option, in: group) }
     }
     for track in item.tracks where track.assetTrack?.mediaType == .audio {
@@ -501,6 +528,12 @@ final class ProEngine: NSObject {
 
   // MARK: - Change of engine
 
+  /// The tracks that mpv plays, only for this file. Otherwise it would keep "no picture" for every file that follows.
+  private func choose(_ picture: String, _ sound: String) {
+    mpv.realSet("file-local-options/vid", picture)
+    mpv.realSet("file-local-options/aid", sound)
+  }
+
   /// mpv goes on at the same place.
   private func handOver(_ why: String) {
     guard active else { return }
@@ -517,8 +550,8 @@ final class ProEngine: NSObject {
     item = nil
     if player.mainWindow.loaded { player.mainWindow.videoView.displayActive() }
     if mpv.real("hwdec") == "auto", !(mpv.real("vf") ?? "").isEmpty { mpv.realSet("file-local-options/hwdec", "auto-copy") }
-    mpv.realSet("vid", picture > 0 ? "\(picture)" : "auto")
-    mpv.realSet("aid", sound > 0 ? "\(sound)" : "no")
+    mpv.realSet("file-local-options/save-position-on-quit", saves == true ? "yes" : "no")
+    choose(picture > 0 ? "\(picture)" : "auto", sound > 0 ? "\(sound)" : "no")
     mpv.realCommand("seek \(at) absolute+exact")
     if !pause, !wasEnded { mpv.realSet("pause", "no") }
   }
@@ -548,6 +581,7 @@ final class ProEngine: NSObject {
     returning = true
     loaded = true
     goal = at
+    keepPlace()
     build()
   }
 
@@ -567,6 +601,8 @@ final class ProEngine: NSObject {
     reset()
     if seen { screen.freeze() } else { screen.drop() }
     if !player.info.state.active { screen.clear() }
+    // The setting was changed while mpv had another value for this file only.
+    if savesChanged, let saves = saves { savesChanged = false; mpv.realSet("save-position-on-quit", saves ? "yes" : "no") }
     av = nil
     item = nil
   }
@@ -616,7 +652,7 @@ final class ProEngine: NSObject {
     }
     var crop = CGRect(x: 0, y: 0, width: 1, height: 1)
     let (w, h) = coded
-    if let filter = filter(Constants.FilterName.crop), let part = Self.part(filter), w > 0, h > 0 {
+    if let cut = filter(Constants.FilterName.crop), let part = Self.part(cut), w > 0, h > 0 {
       let cw = min(part.width, w), ch = min(part.height, h)
       let x = min(part.x ?? (w - cw) / 2, w - cw), y = min(part.y ?? (h - ch) / 2, h - ch)
       crop = CGRect(x: x / w, y: y / h, width: cw / w, height: ch / h)
@@ -640,8 +676,10 @@ final class ProEngine: NSObject {
   }
 
   private static func part(_ filter: MPVFilter) -> (width: Double, height: Double, x: Double?, y: Double?)? {
-    guard let p = filter.params, let w = p["w"].flatMap(Double.init), let h = p["h"].flatMap(Double.init) else { return nil }
-    return (w, h, p["x"].flatMap(Double.init), p["y"].flatMap(Double.init))
+    // mpv numbers values that were given without a name.
+    func value(_ name: String, _ place: Int) -> Double? { (filter.params?[name] ?? filter.params?["@\(place)"]).flatMap { Double($0) } }
+    guard let w = value("w", 0), let h = value("h", 1) else { return nil }
+    return (w, h, value("x", 2), value("y", 3))
   }
 
   func setPlace() {
@@ -688,6 +726,7 @@ final class ProEngine: NSObject {
     case "video-bitrate": return Int(reel.pictureBits)
     case "audio-bitrate": return Int(reel.soundBits)
     case "hwdec-current": return "Apple"
+    case "save-position-on-quit": return saves
     default: return nil
     }
   }
@@ -724,6 +763,9 @@ final class ProEngine: NSObject {
       if let part = Double(value) { ProMain.now { self.jump(to: (self.reel?.length ?? 0) * part / 100) } }
     case "chapter":
       if let number = Int(value) { ProMain.now { self.turnChapter(number - self.findChapter()) } }
+    case "save-position-on-quit":
+      saves = value == "yes"
+      savesChanged = true
     case "aid", "audio": ProMain.now { self.select(value == "no" ? 0 : Int(value) ?? self.sound) }
     case "vid", "video":
       guard Int(value) != picture else { return true }
@@ -783,9 +825,11 @@ final class ProEngine: NSObject {
       else { mpv.realSet("ab-loop-a", "no"); mpv.realSet("ab-loop-b", "no") }
       ProMain.now { self.loopChanged() }
     case "screenshot", "screenshot-to-file": ProMain.now { self.screenshot() }
-    case "write-watch-later-config":
-      guard mpv.realCommand(name) >= 0 else { return false }
-      savePlace()
+    case "write-watch-later-config": ProMain.now { self.savePlace() }
+    case "loadfile", "loadlist":
+      // mpv does the same before it opens another file.
+      if saves == true, a.count < 2 || a[1] == "replace" { ProMain.now { self.savePlace() } }
+      return nil
     case "quit-watch-later":
       RunLoop.main.perform(inModes: [.common]) { NSApp.terminate(nil) }
     case "sub-seek", "sub-step": break
@@ -816,14 +860,16 @@ final class ProEngine: NSObject {
 
   // MARK: - Files
 
-  /// mpv notes its own place in the file for the next time. Apple's is the right one.
+  /// mpv writes the settings of the film for the next time, but it knows neither the place nor the sound track.
   private func savePlace() {
-    guard let name = player.info.mpvMd5 else { return }
-    let file = Utility.watchLaterURL.appendingPathComponent(name)
+    guard let reel = reel, mpv.realCommand("write-watch-later-config") >= 0 else { return }
+    let file = Utility.watchLaterURL.appendingPathComponent(Utility.mpvWatchLaterMd5(reel.asset.url.path))
     guard let text = try? String(contentsOf: file, encoding: .utf8) else { return }
-    let at = ended ? 0 : pro_resume_time(time, reel?.length ?? 0, false)
-    let rest = text.components(separatedBy: "\n").filter { !$0.hasPrefix("start=") }
-    try? (["start=" + String(format: "%.6f", at)] + rest).joined(separator: "\n").write(to: file, atomically: true, encoding: .utf8)
+    // The place has to be the first line.
+    var lines = ["start=" + String(format: "%.6f", ended ? 0 : pro_resume_time(time, reel.length, false))]
+    if let last = chosen, last.key == layout { lines.append("aid=" + (last.sound == 0 ? "no" : "\(last.sound)")) }
+    lines += text.components(separatedBy: "\n").filter { line in !line.isEmpty && !["start=", "vid=", "aid="].contains { line.hasPrefix($0) } }
+    try? (lines.joined(separator: "\n") + "\n").write(to: file, atomically: true, encoding: .utf8)
   }
 
   func screenshot() {
@@ -940,8 +986,6 @@ final class ProScreen: NSView {
   override init(frame: NSRect) {
     super.init(frame: frame)
     wantsLayer = true
-    layer?.masksToBounds = true
-    frameLayer.masksToBounds = true
     layer?.addSublayer(frameLayer)
     autoresizingMask = [.width, .height]
     isHidden = true
@@ -1036,6 +1080,9 @@ final class ProScreen: NSView {
     // Less than a point at the edge only comes from rounding the window.
     if abs(size.width - room.width) < 1.5, abs(size.height - room.height) < 1.5 { size = room.size }
     frameLayer.frame = CGRect(x: room.midX - size.width / 2 + place.x * size.width, y: room.midY - size.height / 2 - place.y * size.height, width: size.width, height: size.height)
+    // Without a reason nothing is cut off, so that the system draws the film as directly as in QuickTime Player.
+    frameLayer.masksToBounds = place.crop != CGRect(x: 0, y: 0, width: 1, height: 1)
+    layer?.masksToBounds = place.zoom != 0 || place.scan != 0 || place.x != 0 || place.y != 0
     let flat = side ? CGSize(width: size.height, height: size.width) : size
     film.setAffineTransform(.identity)
     film.anchorPoint = CGPoint(x: place.crop.midX, y: 1 - place.crop.midY)
