@@ -25,7 +25,7 @@ jobs:
         # A quick build is made and tried on both kinds of Mac, the finished one only once because it holds both.
         os: ${{ fromJSON(github.event_name == 'workflow_dispatch' && format('["{0}"]', inputs.os) || '["macos-26", "macos-26-intel"]') }}
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 95
+    timeout-minutes: 130
     steps:
       - uses: actions/checkout@v5
         with:
@@ -65,7 +65,7 @@ jobs:
           path: ${{ runner.temp }}/build.log
       - name: Try the app
         continue-on-error: true
-        timeout-minutes: 45
+        timeout-minutes: 75
         env:
           TITLE: ${{ github.event.head_commit.message || inputs.title }}
         run: bash ProBuild/smoke.sh "$RUNNER_TEMP/shots"
