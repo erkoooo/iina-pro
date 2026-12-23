@@ -105,6 +105,12 @@ opened "$(new lang.mp4 klein.mp4)"; place 300 200 640 360; type_ p "control down
 opened "$(clip h264.mp4)" "$(clip hvc1.mp4)" "$(clip h264.mkv)" "$(clip stumm.mp4)"; for i in 1 2 3 4 5 6 7 8 9; do key 124 "command down" 0.12; done; sleep 1.5; L=$(t win | awk '$3>200{print;exit}'); read -r X Y WW HH LAYER N <<< "$L"; echo "nach schnellem Blättern: $N $(seen) $(said)"; closed
 fresh; logs | grep -i "\[e\]\|error" | grep -v "Cannot find\|ytdl" | sort | uniq -c | sort -rn | head -12; story bedienung
 
+echo "== Engine: Vollbild"
+# The film makes room for the bar. On some test machines the Dock never hides, so it goes to the side.
+defaults write com.apple.dock orientation -string left; defaults write com.apple.dock autohide -bool true; killall Dock; sleep 4; defaults write $ID useLegacyFullScreen -bool true
+opened "$(new lang.mp4 voll.mp4)"; box voll; OLD="$X $Y $WW $HH"; type_ f "control down, command down" 2.5; t move 700 400; sleep 3; shot engine-voll 700; SH=$(t win voll | awk '{print $4}'); t move 700 $((SH-14)); sleep 1.4; shot engine-voll-leiste 1100
+t move 760 $((SH-30)); sleep 0.7; shot engine-voll-tropfen 1100; t move 700 300; sleep 1.8; shot engine-voll-ohne 700; type_ f "control down, command down" 2.5; box voll; want "Fenster nach dem Vollbild" "$X $Y $WW $HH" "$OLD"; closed; fresh; defaults delete $ID useLegacyFullScreen
+
 echo "== Engine: Vergleich mit QuickTime"
 defaults write $ID pauseWhenOpen -bool true; rm -rf "$HOME/Library/Application Support/$ID/watch_later"
 for N in farben hdr-pq hdr-hlg h264; do
