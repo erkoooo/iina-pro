@@ -50,7 +50,7 @@ chmod +x deps/executable/youtube-dl
 ARCHS="arm64 x86_64" MORE=""
 # A quick build for one kind of Mac while testing.
 if [[ -n "${QUICK:-}" ]]; then ARCHS="$(uname -m)"; MORE="SWIFT_OPTIMIZATION_LEVEL=-Onone SWIFT_COMPILATION_MODE=singlefile"; fi
-xcodebuild -project iina.xcodeproj -scheme iina -configuration Release -derivedDataPath "$TMP/out" MARKETING_VERSION=1.2 MACOSX_DEPLOYMENT_TARGET=12.0 CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=NO "ARCHS=$ARCHS" $MORE build
+xcodebuild -project iina.xcodeproj -scheme iina -configuration Release -derivedDataPath "$TMP/out" MARKETING_VERSION=1.2.1 MACOSX_DEPLOYMENT_TARGET=12.0 CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=NO "ARCHS=$ARCHS" $MORE build
 APP="$TMP/out/Build/Products/Release/IINA Pro.app"
 test "$CORE" = ok || { echo "error: Kerntests nicht bestanden"; exit 1; }
 test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Contents/Info.plist")" = local.iinapro.player
@@ -63,6 +63,6 @@ codesign --verify --deep --strict "$APP"
 mkdir "$TMP/image"
 ditto "$APP" "$TMP/image/IINA Pro.app"
 ln -s /Applications "$TMP/image/Applications"
-hdiutil create -volname 'IINA Pro 1.2' -srcfolder "$TMP/image" -format UDZO "$ROOT/IINA-Pro-1.2.dmg"
+hdiutil create -volname 'IINA Pro 1.2.1' -srcfolder "$TMP/image" -format UDZO "$ROOT/IINA-Pro-1.2.dmg"
 hdiutil verify "$ROOT/IINA-Pro-1.2.dmg"
 shasum -a 256 "$ROOT/IINA-Pro-1.2.dmg"

@@ -1,4 +1,4 @@
-# IINA Pro 1.2
+# IINA Pro 1.2.1
 
 Basis: IINA 1.4.1 mit dem Patch `IINA-Pro-12.patch` und den Dateien in `Sources`. Gebaut wird automatisch bei jedem Upload in den Zweig `iina-pro-1.2`. Die Zweige `iina-pro-1.0` und `iina-pro-1.1` bleiben unverändert.
 
