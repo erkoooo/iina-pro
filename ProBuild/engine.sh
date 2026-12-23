@@ -87,7 +87,7 @@ opened "$(new lang.mp4 schleife.mp4)"; place 300 200 640 360; box schleife >/dev
 type_ e "command down" 4; ls "$K" | grep schleife | tr '\n' ' '; key 53; type_ l "" 0.3; sleep 9.5; want "Schleife ist aus" "$(nr)" 249; closed
 # The loop on and off again and again, at any moment. The film must never stand still.
 opened "$(new lang.mp4 oft.mp4)"; place 300 200 640 360; box oft >/dev/null; type_ L "command down, shift down" 0.1; STILL=0
-for k in $(seq 1 14); do type_ l "" 0.05; type_ l "" "0.$((RANDOM%9))"; type_ l "" 0.1; A=$(nr); sleep 0.25; B=$(nr); [ "$A" = "$B" ] && { sleep 0.3; [ "$(nr)" = "$A" ] && { STILL=$((STILL+1)); echo "steht bei $A in Runde $k"; key 49 "" 0.3; }; }; done; want "Schleife oft an und aus, nie stehen geblieben" "$STILL" 0; closed
+for k in $(seq 1 14); do type_ l "" 0.05; type_ l "" "0.$((RANDOM%9))"; type_ l "" 0.1; A=$(nr); sleep 0.25; B=$(nr); [ "$A" = "$B" ] && { sleep 0.3; [ "$(nr)" = "$A" ] && { STILL=$((STILL+1)); echo "steht bei $A in Runde $k"; key 49 "" 0.3; }; }; done; want "Schleife oft an und aus, nie stehen geblieben" "$STILL" 0; type_ L "command down, shift down" 0.2; closed
 # Twice as fast, back to normal; the whole file again and again
 opened "$(new lang.mp4 tempo.mp4)"; place 300 200 640 360; box tempo >/dev/null; type_ "]" "command down" 0.2; A=$(nr); sleep 0.5; B=$(nr); echo "doppeltes Tempo: $((B-A)) Bilder in etwa 0.6 s"; type_ "\\\\" "command down" 0.3; closed
 opened "$(new h264.mp4 runde.mp4)"; type_ L "command down, shift down" 0.3; sleep 15; A=$(nr); sleep 0.5; B=$(nr); R=$(rounds); echo "Datei wiederholen: Bilder $A und $B, Runden von 4.02 s: $R"
