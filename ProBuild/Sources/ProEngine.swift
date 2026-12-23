@@ -551,7 +551,7 @@ final class ProEngine: NSObject {
       count(lap)
     } else { return }
     inside = true
-    player.log("Next round at \(av.currentTime().seconds)", level: .verbose)
+    player.log("Next round at \(av.currentTime().seconds)")
     guard goal == nil else { return }
     if time < lap.start - 0.1 { again(lap.start); return }
     run()
