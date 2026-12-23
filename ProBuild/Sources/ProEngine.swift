@@ -57,6 +57,8 @@ final class ProEngine: NSObject {
   /// Copies of the film that already wait at the start of the loop. If the film had to jump back itself, every round would begin with a pause.
   private var twins = [(item: AVPlayerItem, watch: NSKeyValueObservation)]()
   private var lapOfTwins: Lap?, alone = false, calm = 0.0
+  /// The last B, and where it stopped although it should have gone on.
+  private var edge = 0.0, halt = -1.0
   private var wake: Timer?
   /// mpv is jumping to the place where Apple was.
   private(set) var handingOver = false
@@ -185,7 +187,7 @@ final class ProEngine: NSObject {
     limit?.invalidate()
     dropTwins()
     wake?.invalidate()
-    (watch, watches, alone, wake) = (nil, [], false, nil)
+    (watch, watches, alone, wake, edge, halt) = (nil, [], false, nil, 0, -1)
     notes.forEach { NotificationCenter.default.removeObserver($0) }
     notes = []
     (loaded, primed, shown, ended, moving, inside) = (false, false, false, false, false, true)
@@ -470,7 +472,10 @@ final class ProEngine: NSObject {
     let points = loop
     inside = points.map { time <= $0.1 + 0.001 } ?? true
     var end = CMTime.invalid
-    if inside, let points = points, points.1 < reel.length { end = stamp(points.1) }
+    if inside, let points = points, points.1 < reel.length {
+      end = stamp(points.1)
+      edge = points.1
+    }
     if item.forwardPlaybackEndTime.isValid || end.isValid { item.forwardPlaybackEndTime = end }
   }
 
@@ -548,23 +553,24 @@ final class ProEngine: NSObject {
 
   /// The copy that waited is playing now.
   private func turn() {
-    guard active, let av = av, av.currentItem !== item, let lap = lapOfTwins else { return }
+    guard active, let av = av, let reel = reel, av.currentItem !== item else { return }
+    let lap = lapOfTwins, start = lap?.start ?? edge
     if let i = twins.firstIndex(where: { $0.item === av.currentItem }) {
       (item, watch) = (twins[i].item, twins[i].watch)
       twins.removeFirst(i + 1)
-      for _ in 0...i { count(lap) }
-    } else if av.currentItem == nil, let reel = reel {
-      // The app was busy for so long that no copy was left.
-      let one = copy(lap, reel)
+      if let lap = lap { for _ in 0...i { count(lap) } }
+    } else if av.currentItem == nil {
+      // No copy was left: the app was busy for too long, or the loop was switched off in the last moment.
+      let one = copy(lap ?? Lap(kind: .file, start: start, end: reel.length), reel)
       twins = []
       (item, watch) = (one, observe(one))
       av.insert(one, after: nil)
-      count(lap)
+      if let lap = lap { count(lap) }
     } else { return }
     inside = true
     player.log("Next round at \(av.currentTime().seconds)")
     guard goal == nil else { return }
-    if time < lap.start - 0.1 { again(lap.start); return }
+    if time < start - 0.1 { again(start); return }
     run()
     noteChapter()
     player.syncUI(.time)
@@ -594,6 +600,12 @@ final class ProEngine: NSObject {
       }
       count(lap)
       again(lap.start)
+      return
+    }
+    if byItself, let reel = reel, time < reel.length - 0.3, abs(time - halt) > 0.05 {
+      // It stopped at B, but the loop was switched off just before.
+      halt = time
+      again(time)
       return
     }
     let keep = mpv.real("keep-open") ?? "no", round = (mpv.real("loop-playlist") ?? "no") != "no"

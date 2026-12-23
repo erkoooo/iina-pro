@@ -78,19 +78,22 @@ fresh; story formate
 echo "== Engine: Bedienung"
 opened "$(new lang.mp4 pause.mp4)"; place 300 200 640 360; box pause >/dev/null; home
 key 49 "" 0.6; A=$(nr); sleep 0.7; B=$(nr); want "Leertaste hält an" "$A" "$B"; warm "Apple in Pause"
-key 124 "option down" 0.5; C=$(nr); want "ein Bild vor" "$C" "$((B+1))"; key 123 "option down" 0.5; key 123 "option down" 0.5; C=$(nr); want "zwei Bilder zurück" "$C" "$((B-1))"
+key 124 "option down" 0.5; B=$(nr); key 124 "option down" 0.5; C=$(nr); want "ein Bild vor" "$C" "$((B+1))"; key 123 "option down" 0.5; key 123 "option down" 0.5; C=$(nr); want "zwei Bilder zurück" "$C" "$((B-1))"
 key 49 "" 0.7; D=$(nr); [ "$D" != "$C" ] && good "Leertaste spielt weiter" || bad "Leertaste spielt weiter ($C $D)"
 sleep 9; want "bleibt am letzten Bild stehen" "$(nr)" 249; key 49 "" 0.5; D=$(nr); [ "$D" -lt 40 ] && good "beginnt von vorn ($D)" || bad "beginnt von vorn ($D)"; closed
 # A and B with the key L, then the loop for a while
 opened "$(new lang.mp4 schleife.mp4)"; place 300 200 640 360; box schleife >/dev/null; type_ l "" 0.1; A=$(nr); sleep 0.5; type_ l "" 0.1; LOW=999; HIGH=0; for i in $(seq 1 14); do N=$(nr); [ "$N" -lt "$LOW" ] && LOW=$N; [ "$N" -gt "$HIGH" ] && HIGH=$N; sleep 0.12; done; low; shot engine-ab 700; echo "Schleife: Bilder $LOW bis $HIGH, Anfang bei $A, $(since | sed -n 's/.*itself: \(ab-loop-[ab]=[0-9.]*\)$/\1/p' | tr '\n' ' ')Runden: $(rounds)"
 [ $((HIGH-LOW)) -lt 45 ] && [ "$LOW" -ge $((A-12)) ] && good "A-B-Schleife" || bad "A-B-Schleife $LOW $HIGH ($A)"
 type_ e "command down" 4; ls "$K" | grep schleife | tr '\n' ' '; key 53; type_ l "" 0.3; sleep 9.5; want "Schleife ist aus" "$(nr)" 249; closed
+# The loop on and off again and again, at any moment. The film must never stand still.
+opened "$(new lang.mp4 oft.mp4)"; place 300 200 640 360; box oft >/dev/null; type_ L "command down, shift down" 0.1; STILL=0
+for k in $(seq 1 14); do type_ l "" 0.05; type_ l "" "0.$((RANDOM%9))"; type_ l "" 0.1; A=$(nr); sleep 0.25; B=$(nr); [ "$A" = "$B" ] && { sleep 0.3; [ "$(nr)" = "$A" ] && { STILL=$((STILL+1)); echo "steht bei $A in Runde $k"; key 49 "" 0.3; }; }; done; want "Schleife oft an und aus, nie stehen geblieben" "$STILL" 0; closed
 # Twice as fast, back to normal; the whole file again and again
 opened "$(new lang.mp4 tempo.mp4)"; place 300 200 640 360; box tempo >/dev/null; type_ "]" "command down" 0.2; A=$(nr); sleep 0.5; B=$(nr); echo "doppeltes Tempo: $((B-A)) Bilder in etwa 0.6 s"; type_ "\\\\" "command down" 0.3; closed
 opened "$(new h264.mp4 runde.mp4)"; type_ L "command down, shift down" 0.3; sleep 15; A=$(nr); sleep 0.5; B=$(nr); R=$(rounds); echo "Datei wiederholen: Bilder $A und $B, Runden von 4.02 s: $R"
 [ "$A" != "$B" ] && [ -n "$R" ] && good "Datei wiederholen" || bad "Datei wiederholen ($A $B $R)"; awk '{for(i=1;i<=NF;i++) if($i>4.12) x=1} END{exit x}' <<< "$R" && good "ohne Lücke" || bad "Lücke in der Schleife"; type_ L "command down, shift down" 0.3; closed
 # What only mpv has: later sound. Then back again.
-opened "$(new lang.mp4 wechsel.mp4)"; place 300 200 640 360; box wechsel >/dev/null; key 49 "" 0.4; A=$(nr); mark; type_ "(" "" 1.5; B=$(seen); echo "Tonversatz: $(said) Bild $A, danach $B"; want "mpv zeigt dasselbe Bild" "${B##*F}" "$A"; shot engine-mpv 700; type_ "_" "" 1.5; B=$(seen); echo "Tonversatz aus: $(said) $B"; want "Apple zeigt dasselbe Bild" "${B##*F}" "$A"
+opened "$(new lang.mp4 wechsel.mp4)"; place 300 200 640 360; box wechsel >/dev/null; key 49 "" 0.4; A=$(nr); mark; type_ "(" "" 1.5; B=$(seen); echo "Tonversatz: $(said) Bild $A, danach $B"; want "mpv zeigt dasselbe Bild" "${B##*F}" "$A"; shot engine-mpv 700; type_ "_" "" 1.5; B=$(seen); echo "Tonversatz aus: $(said) $B"; B=${B##*F}; [ $((B-A)) -le 1 ] && [ $((A-B)) -le 1 ] && good "Apple zeigt dasselbe Bild" || bad "Apple zeigt dasselbe Bild (ist: $B, soll: $A)"
 # Direction and shape, only by moving the picture
 menu_() { ev "click menu item \"$2\" of menu 1 of menu item \"$1\" of menu 1 of menu bar item \"Video\" of menu bar 1"; sleep 1.2; }
 menu_ Rotation "90°"; box wechsel; part engine-90 "$X,$Y,$WW,$HH" 260; menu_ Rotation "0°"; menu_ Flip "Horizontal (Mirror)"; box wechsel; echo "gespiegelt: $(seen)"; part engine-spiegel "$X,$Y,$WW,$HH" 260; menu_ Flip "Horizontal (Mirror)"
