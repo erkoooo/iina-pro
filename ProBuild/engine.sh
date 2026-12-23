@@ -18,8 +18,20 @@ new() { mkdir -p "$F/$2"; cp "$(clip $1)" "$F/$2/$2"; echo "$F/$2/$2"; }
 opened() { mark; local n i; n=$(basename "$1" | sed 's/\.[^.]*$//'); open -a "$APP" "$@"; for i in $(seq 1 24); do sleep 0.2; t win "$n" | grep -q . && break; done; box "$n" >/dev/null; }
 closed() { type_ w "command down" 0.5; local L; L=$(t win | awk '$3>200' | head -2); [ -z "$L" ] || { sleep 1; L=$(t win | awk '$3>200' | head -2); [ -z "$L" ] || { echo "noch offen: $L"; type_ w "command down" 0.8; }; }; }
 
+full() {
+  echo "== Engine: Vollbild"
+  # The film makes room for the bar. On some test machines the Dock never hides, so it is switched off and the mouse stays beside it.
+  launchctl bootout "gui/$(id -u)/com.apple.Dock.agent" 2>&1; sleep 2; pgrep -x Dock >/dev/null && echo "Dock läuft noch"
+  defaults write $ID useLegacyFullScreen -bool true
+  opened "$(new lang.mp4 voll.mp4)"; box voll; OLD="$X $Y $WW $HH"; type_ f "control down, command down" 2.5; t move 700 400; sleep 3; shot engine-voll 700; SH=$(t win voll | awk '{print $4}'); t move 60 $((SH-14)); sleep 1.4; shot engine-voll-leiste 1100
+  t move 760 $((SH-30)); sleep 0.7; shot engine-voll-tropfen 1100; t move 700 300; sleep 1.8; shot engine-voll-ohne 700; type_ f "control down, command down" 2.5; box voll; want "Fenster nach dem Vollbild" "$X $Y $WW $HH" "$OLD"; closed
+  # The same with mpv, for comparison
+  opened "$(new h264.mkv vollmpv.mkv)"; type_ f "control down, command down" 2.5; t move 60 $((SH-14)); sleep 1.4; shot engine-voll-mpv 1100; type_ f "control down, command down" 2.5; closed; fresh; defaults delete $ID useLegacyFullScreen
+}
 # Questions of the system about default apps would take the keyboard away.
 killall CoreServicesUIAgent 2>/dev/null
+case "$TITLE" in *"[voll]"*) full; return 0;; esac
+
 echo "== Engine: Formate"
 open -a "$APP"; sleep 5
 while read -r NAME WANT <&3; do
@@ -105,11 +117,7 @@ opened "$(new lang.mp4 klein.mp4)"; place 300 200 640 360; type_ p "control down
 opened "$(clip h264.mp4)" "$(clip hvc1.mp4)" "$(clip h264.mkv)" "$(clip stumm.mp4)"; for i in 1 2 3 4 5 6 7 8 9; do key 124 "command down" 0.12; done; sleep 1.5; L=$(t win | awk '$3>200{print;exit}'); read -r X Y WW HH LAYER N <<< "$L"; echo "nach schnellem Blättern: $N $(seen) $(said)"; closed
 fresh; logs | grep -i "\[e\]\|error" | grep -v "Cannot find\|ytdl" | sort | uniq -c | sort -rn | head -12; story bedienung
 
-echo "== Engine: Vollbild"
-# The film makes room for the bar. On some test machines the Dock never hides, so it goes to the side.
-defaults write com.apple.dock orientation -string left; defaults write com.apple.dock autohide -bool true; killall Dock; sleep 4; defaults write $ID useLegacyFullScreen -bool true
-opened "$(new lang.mp4 voll.mp4)"; box voll; OLD="$X $Y $WW $HH"; type_ f "control down, command down" 2.5; t move 700 400; sleep 3; shot engine-voll 700; SH=$(t win voll | awk '{print $4}'); t move 700 $((SH-14)); sleep 1.4; shot engine-voll-leiste 1100
-t move 760 $((SH-30)); sleep 0.7; shot engine-voll-tropfen 1100; t move 700 300; sleep 1.8; shot engine-voll-ohne 700; type_ f "control down, command down" 2.5; box voll; want "Fenster nach dem Vollbild" "$X $Y $WW $HH" "$OLD"; closed; fresh; defaults delete $ID useLegacyFullScreen
+full
 
 echo "== Engine: Vergleich mit QuickTime"
 defaults write $ID pauseWhenOpen -bool true; rm -rf "$HOME/Library/Application Support/$ID/watch_later"
