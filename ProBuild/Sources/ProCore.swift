@@ -670,7 +670,9 @@ final class ProStore {
   private let temp: URL
   private let key: SymmetricKey
   private let fm = FileManager.default
-  private(set) var all = [String: ProPage]()
+  private(set) var all = [String: ProPage]() { didSet { places = nil } }
+  /// Which pages belong to a path. Built again after every change, a gallery asks for thousands of files.
+  private var places: [String: [String]]?
   private(set) var unreadable = 0
 
   init(root: URL, temp: URL) throws {
@@ -704,11 +706,15 @@ final class ProStore {
   func clearTemp() { try? fm.removeItem(at: temp) }
 
   /// Remove stored files that no record uses. Skipped if any record could not be read.
+  /// New files stay, a second copy of the app could be writing them right now.
   private func collectGarbage() {
     guard unreadable == 0 else { return }
     let used = Set(all.values.flatMap { $0.items.map { $0.id } + [$0.html] })
-    for file in (try? fm.contentsOfDirectory(at: blobs, includingPropertiesForKeys: nil)) ?? []
-    where !used.contains(file.deletingPathExtension().lastPathComponent) { try? fm.removeItem(at: file) }
+    for file in (try? fm.contentsOfDirectory(at: blobs, includingPropertiesForKeys: [.contentModificationDateKey])) ?? []
+    where !used.contains(file.deletingPathExtension().lastPathComponent) {
+      let date = (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? .distantPast
+      if Date().timeIntervalSince(date) > 3600 { try? fm.removeItem(at: file) }
+    }
   }
 
   // MARK: Linking a page to a file
@@ -756,7 +762,12 @@ final class ProStore {
       }
       return value
     }
-    let near = all.values.filter { $0.links.contains { $0.path == path } }
+    if places == nil {
+      var map = [String: [String]]()
+      for page in all.values { for link in page.links { map[link.path, default: []].append(page.id) } }
+      places = map
+    }
+    let near = (places?[path] ?? []).compactMap { all[$0] }
     if near.isEmpty && !deep { return nil }
     let size = Self.size(path)
     if let hit = near.filter({ $0.links.contains { $0.path == path && $0.size == size } }).max(by: { $0.changed < $1.changed }) { return hit }

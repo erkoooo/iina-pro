@@ -41,6 +41,11 @@ class ProToolWindow: NSWindow {
   }
 }
 
+/// Windows that only show something also close with Escape.
+final class ProViewWindow: ProToolWindow {
+  override func cancelOperation(_ sender: Any?) { performClose(sender) }
+}
+
 // MARK: - Row of small pictures
 
 final class ProStrip: NSView, NSCollectionViewDataSource, NSCollectionViewDelegate, NSGestureRecognizerDelegate {
@@ -284,7 +289,7 @@ final class ProButton: NSButton {
 
 enum ProLook {
   static func window(_ size: NSSize, _ title: String, delegate: NSWindowDelegate, min: NSSize) -> ProToolWindow {
-    let w = ProToolWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView],
+    let w = ProViewWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView],
                           backing: .buffered, defer: false)
     w.isReleasedWhenClosed = false
     w.titlebarAppearsTransparent = true
@@ -361,6 +366,11 @@ enum ProLook {
     }
     return scroll
   }
+}
+
+extension NSAlert {
+  /// macOS only gives Escape to a button named "Cancel" in the language of the app.
+  func proCancel() { addButton(withTitle: "Abbrechen").keyEquivalent = "\u{1b}" }
 }
 
 /// Runs later from the run loop. Questions opened from a block of the main queue would hold up everything else that waits there.
@@ -633,7 +643,7 @@ final class ProPrompts: NSObject {
     alert.messageText = "Prompt von „\(url.lastPathComponent)“ entfernen?"
     alert.informativeText = "Der Prompt und seine Referenzen werden gelöscht, die Datei selbst bleibt. Kopien dieser Datei verlieren ihn auch."
     alert.addButton(withTitle: "Entfernen")
-    alert.addButton(withTitle: "Abbrechen")
+    alert.proCancel()
     guard alert.runModal() == .alertFirstButtonReturn else { return false }
     store?.unlink(url)
     changed()
@@ -664,10 +674,24 @@ final class ProPrompts: NSObject {
 
   // MARK: Assigning
 
-  private var busy = false
+  /// What is being assigned right now and what waits for it.
+  private var current: String?
+  private var asking = false
+  private var waiting = [(key: String, work: () -> Void)]()
 
   func assign(_ pages: [URL], to files: [URL], over window: NSWindow?, done: ((Bool) -> Void)? = nil) {
-    guard let store = store, !busy, !pages.isEmpty, !files.isEmpty else { done?(false); return }
+    guard let store = store, !pages.isEmpty, !files.isEmpty else { done?(false); return }
+    let key = (pages + files).map { $0.path }.joined(separator: "\n")
+    if let now = current {
+      // A double click asks for the same thing twice.
+      if key != now, !waiting.contains(where: { $0.key == key }) {
+        waiting.append((key, { [weak self, weak window] in self?.assign(pages, to: files, over: window, done: done) }))
+      }
+      // The question may be behind another program.
+      if asking { NSApp.activate(ignoringOtherApps: true) }
+      return
+    }
+    current = key
     let taken = files.filter { store.find($0) != nil }
     if !taken.isEmpty {
       NSApp.activate(ignoringOtherApps: true)
@@ -675,10 +699,12 @@ final class ProPrompts: NSObject {
       alert.messageText = taken.count == 1 ? "„\(taken[0].lastPathComponent)“ hat schon einen Prompt." : "\(taken.count) Dateien haben schon einen Prompt."
       alert.informativeText = "Soll er durch die neue HTML ersetzt werden?"
       alert.addButton(withTitle: "Ersetzen")
-      alert.addButton(withTitle: "Abbrechen")
-      guard alert.runModal() == .alertFirstButtonReturn else { done?(false); return }
+      alert.proCancel()
+      asking = true
+      let answer = alert.runModal()
+      asking = false
+      guard answer == .alertFirstButtonReturn else { done?(false); next(); return }
     }
-    busy = true
     ProToast.show("Wird zugewiesen …", over: window, time: 0)
     let compare = pages.count > 1
     DispatchQueue.global(qos: .userInitiated).async {
@@ -688,10 +714,18 @@ final class ProPrompts: NSObject {
       }
       let items = compare && !built.isEmpty ? files.map { ProMatch.describe($0) } : []
       DispatchQueue.main.async {
-        self.busy = false
         self.finish(built, errors, files, items, window, done)
+        self.next()
       }
     }
+  }
+
+  private func next() {
+    current = nil
+    guard !waiting.isEmpty else { return }
+    let work = waiting.removeFirst().work
+    // Long enough to read the last message.
+    ProMain.later(0.8) { work() }
   }
 
   private func finish(_ built: [(URL, ProPage)], _ errors: [String], _ files: [URL], _ items: [ProItem], _ window: NSWindow?, _ done: ((Bool) -> Void)?) {
@@ -972,7 +1006,7 @@ final class ProAssignWindow: NSObject, NSWindowDelegate {
     ProLook.add(stack, list, gap: 12)
     list.setContentHuggingPriority(.init(1), for: .vertical)
     empty.alignment = .center
-    empty.maximumNumberOfLines = 3
+    empty.maximumNumberOfLines = 4
     empty.lineBreakMode = .byWordWrapping
     empty.translatesAutoresizingMaskIntoConstraints = false
     window.contentView?.addSubview(empty)
@@ -1014,7 +1048,7 @@ final class ProAssignWindow: NSObject, NSWindowDelegate {
       old.first { $0.url == url && $0.date == date } ??
         Page(url: url, date: date, entry: ProListView.Entry(title: url.deletingPathExtension().lastPathComponent, detail: "Wird gelesen …", note: Self.day.string(from: date)))
     }
-    empty.stringValue = !pages.isEmpty ? "" : denied ? "IINA Pro darf deine Downloads noch nicht lesen. Erlaube es in der Abfrage von macOS oder zieh die HTML hier hinein."
+    empty.stringValue = !pages.isEmpty ? "" : denied ? "IINA Pro darf deine Downloads nicht lesen. Schalte es ein unter Systemeinstellungen → Datenschutz & Sicherheit → Dateien und Ordner → IINA Pro. Oder zieh die HTML hier hinein."
       : "In Downloads liegt keine HTML. Speichere die Seite mit SingleFile oder zieh eine HTML hier hinein."
     show()
     for page in pages where !page.read { read(page.url) }
@@ -1097,7 +1131,7 @@ final class ProDropArea: NSView {
   override func draggingEnded(_ sender: NSDraggingInfo) { window?.contentView.map(ProDropHint.hide) }
   override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
     guard let urls = ProDrop.pages(sender) else { return false }
-    DispatchQueue.main.async { self.dropped?(urls) }
+    ProMain.later { self.dropped?(urls) }
     return true
   }
 }
@@ -1455,7 +1489,7 @@ final class ProPeek: NSObject, NSWindowDelegate {
       if kind == .audio { size = NSSize(width: 460, height: 90) }
       content = view
     }
-    let window = ProToolWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled, .closable, .resizable],
+    let window = ProViewWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled, .closable, .resizable],
                                backing: .buffered, defer: false)
     window.isReleasedWhenClosed = false
     window.appearance = NSAppearance(named: .darkAqua)

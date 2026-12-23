@@ -46,7 +46,7 @@ enum ProTrim {
       for item in menu.items {
         let action = item.action.map { NSStringFromSelector($0) } ?? ""
         let recent = item.submenu?.items.contains { $0.action.map { NSStringFromSelector($0) } == "clearRecentDocuments:" } ?? false
-        if recent || ["showHistoryWindow:", "checkForUpdates:"].contains(action) { hide(item) }
+        if recent || ["showHistoryWindow:", "checkForUpdates:", "showHighlights:"].contains(action) { hide(item) }
         if let sub = item.submenu { walk(sub) }
       }
     }

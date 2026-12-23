@@ -69,15 +69,19 @@ final class ProPicture {
                  kCGImageSourceShouldCacheImmediately: true, kCGImageSourceThumbnailMaxPixelSize: limit] as CFDictionary
       if let image = CGImageSourceCreateThumbnailAtIndex(source, best, fit) { return ProPicture(image, nil, []) }
     }
-    // Drawings such as SVG have no fixed size.
+    return drawn(url, 2048, larger: true).map { ProPicture($0, nil, []) }
+  }
+
+  /// Drawings such as SVG have no fixed size.
+  static func drawn(_ url: URL, _ pixels: CGFloat, larger: Bool = false) -> CGImage? {
     guard let image = NSImage(contentsOf: url), image.size.width > 0, image.size.height > 0 else { return nil }
-    let scale = max(1, 2048 / max(image.size.width, image.size.height))
+    let wanted = pixels / max(image.size.width, image.size.height), scale = larger ? max(1, wanted) : wanted
     var rect = CGRect(x: 0, y: 0, width: image.size.width * scale, height: image.size.height * scale)
     guard let context = CGContext(data: nil, width: Int(rect.width), height: Int(rect.height), bitsPerComponent: 8, bytesPerRow: 0,
                                   space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
           let flat = image.cgImage(forProposedRect: &rect, context: NSGraphicsContext(cgContext: context, flipped: false), hints: nil) else { return nil }
     context.draw(flat, in: CGRect(x: 0, y: 0, width: context.width, height: context.height))
-    return context.makeImage().map { ProPicture($0, nil, []) }
+    return context.makeImage()
   }
 
   private static func delay(_ source: CGImageSource, _ i: Int) -> Double {

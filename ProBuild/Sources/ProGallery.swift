@@ -15,6 +15,13 @@ private final class ProGalleryWindow: ProToolWindow {
 
 private final class ProGalleryGrid: NSView {}
 
+/// One file of the folder. Its tile only exists while it can be seen, a folder may hold thousands.
+private final class ProEntry {
+  let url: URL
+  var page: ProPage?
+  init(_ url: URL) { self.url = url }
+}
+
 final class ProGallery: NSObject, NSWindowDelegate, NSSearchFieldDelegate {
   private static var active: ProGallery?
   private let window = ProGalleryWindow(contentRect: NSRect(x: 0, y: 0, width: 1120, height: 740),
@@ -35,9 +42,13 @@ final class ProGallery: NSObject, NSWindowDelegate, NSSearchFieldDelegate {
   private let joinButton = NSButton(title: "Verbinden", target: nil, action: nil)
   private let footer = NSStackView()
   private weak var player: PlayerCore?
-  private var tiles = [ProTile]()
-  private var shown = [ProTile]()
-  private var picked = [ProTile]()
+  private var entries = [ProEntry]()
+  private var shown = [ProEntry]()
+  private var picked = [ProEntry]()
+  private var tiles = [ObjectIdentifier: ProTile]()
+  private var columns = 1
+  private var step: CGFloat = 345
+  private var high: CGFloat = 230
   private let queue = OperationQueue()
   private var observers = [NSObjectProtocol]()
   private var viewer: NSWindow?
@@ -49,7 +60,7 @@ final class ProGallery: NSObject, NSWindowDelegate, NSSearchFieldDelegate {
     g.player = player
     g.folder = folder
     g.kind = kind
-    g.queue.maxConcurrentOperationCount = 2
+    g.queue.maxConcurrentOperationCount = max(2, min(4, ProcessInfo.processInfo.activeProcessorCount / 2))
     g.build(folder)
     g.load()
   }
@@ -58,8 +69,8 @@ final class ProGallery: NSObject, NSWindowDelegate, NSSearchFieldDelegate {
     serial += 1
     let mine = serial, folder = self.folder, kind = self.kind
     queue.cancelAllOperations()
-    tiles.forEach { $0.releaseImage(); $0.removeFromSuperview() }
-    tiles = []
+    dropTiles()
+    entries = []
     shown = []
     picked = []
     nothing.stringValue = ""
@@ -163,7 +174,7 @@ final class ProGallery: NSObject, NSWindowDelegate, NSSearchFieldDelegate {
     observers = [
       center.addObserver(forName: NSView.boundsDidChangeNotification, object: scroll.contentView, queue: .main) { [weak self] _ in self?.visible() },
       center.addObserver(forName: NSView.frameDidChangeNotification, object: scroll.contentView, queue: .main) { [weak self] _ in self?.layout() },
-      center.addObserver(forName: .proPromptChanged, object: nil, queue: .main) { [weak self] _ in self?.filter() }
+      center.addObserver(forName: .proPromptChanged, object: nil, queue: .main) { [weak self] _ in self?.readPrompts(); self?.filter() }
     ]
     if let area = NSScreen.main?.visibleFrame { window.setFrame(window.frame.constrain(in: area), display: false) }
     window.center()
@@ -172,26 +183,43 @@ final class ProGallery: NSObject, NSWindowDelegate, NSSearchFieldDelegate {
   }
 
   private func fill(_ urls: [URL]) {
-    for url in urls {
-      let tile = ProTile(url)
-      tile.choose = { [weak self, weak tile] newWindow in
-        guard let self = self, let tile = tile else { return }
-        if self.joining { self.pick(tile); return }
-        if ProKind.of(url) == .image {
-          self.window.close()
-          ProImageWindow.open([url])
-          return
-        }
-        let core: PlayerCore
-        if !newWindow, let current = self.player, current.info.state.loaded { core = current } else { core = PlayerCore.newPlayerCore }
-        self.window.close()
-        core.openURL(url)
-      }
-      tiles.append(tile)
-      grid.addSubview(tile)
-    }
+    entries = urls.map { ProEntry($0) }
+    readPrompts()
     filter()
     scrollToTop()
+  }
+
+  private func readPrompts() {
+    let store = ProPrompts.shared.store
+    entries.forEach { $0.page = store?.find($0.url) }
+  }
+
+  private func open(_ url: URL, _ newWindow: Bool) {
+    window.close()
+    if ProKind.of(url) == .image { ProImageWindow.open([url]); return }
+    let core: PlayerCore
+    if !newWindow, let current = player, current.info.state.loaded { core = current } else { core = PlayerCore.newPlayerCore }
+    core.openURL(url)
+  }
+
+  private func tile(_ entry: ProEntry) -> ProTile {
+    if let old = tiles[ObjectIdentifier(entry)] { return old }
+    let tile = ProTile(entry.url)
+    tile.choose = { [weak self, weak entry] newWindow in
+      guard let self = self, let entry = entry else { return }
+      if self.joining { self.pick(entry) } else { self.open(entry.url, newWindow) }
+    }
+    tiles[ObjectIdentifier(entry)] = tile
+    grid.addSubview(tile)
+    return tile
+  }
+
+  private func dropTiles(_ keep: Set<ObjectIdentifier> = []) {
+    for (id, tile) in tiles where !keep.contains(id) {
+      tile.releaseImage()
+      tile.removeFromSuperview()
+      tiles[id] = nil
+    }
   }
 
   // MARK: Search
@@ -202,38 +230,40 @@ final class ProGallery: NSObject, NSWindowDelegate, NSSearchFieldDelegate {
   }
 
   private func filter() {
-    let query = search.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-    let store = ProPrompts.shared.store
-    shown = tiles.filter { tile in
-      let prompt = store?.find(tile.url)
-      tile.hasPrompt = prompt != nil
-      if marked.indexOfSelectedItem == 1, prompt == nil { return false }
-      if marked.indexOfSelectedItem == 2, prompt != nil { return false }
-      return query.isEmpty || tile.url.lastPathComponent.localizedStandardContains(query) || prompt?.matches(query) == true
+    let query = search.stringValue.trimmingCharacters(in: .whitespacesAndNewlines), wanted = marked.indexOfSelectedItem
+    shown = entries.filter { entry in
+      if wanted == 1, entry.page == nil { return false }
+      if wanted == 2, entry.page != nil { return false }
+      return query.isEmpty || entry.url.lastPathComponent.localizedStandardContains(query) || entry.page?.matches(query) == true
     }
-    let set = Set(shown.map { ObjectIdentifier($0) })
-    for tile in tiles {
-      tile.isHidden = !set.contains(ObjectIdentifier(tile))
-      if tile.isHidden { tile.releaseImage() }
-    }
-    nothing.stringValue = !shown.isEmpty ? "" : !tiles.isEmpty ? "Nichts gefunden"
+    nothing.stringValue = !shown.isEmpty ? "" : !entries.isEmpty ? "Nichts gefunden"
       : "In diesem Ordner sind keine " + (kind == .video ? "Videos." : kind == .image ? "Bilder." : "Töne.")
     layout()
   }
 
   private func visible() {
-    let area = scroll.documentVisibleRect.insetBy(dx: 0, dy: -240)
-    for tile in shown {
-      if tile.frame.intersects(area) { tile.request(queue) } else { tile.releaseImage() }
+    let area = scroll.documentVisibleRect.insetBy(dx: 0, dy: -240), height = grid.frame.height
+    let first = max(0, Int((height - area.maxY) / high)) * columns
+    let last = min(shown.count, (Int(max(0, height - area.minY) / high) + 1) * columns)
+    let part = first < last ? first..<last : 0..<0
+    dropTiles(Set(shown[part].map { ObjectIdentifier($0) }))
+    for i in part {
+      let entry = shown[i], tile = self.tile(entry)
+      let place = NSRect(x: CGFloat(i % columns) * step + 10, y: height - CGFloat(i / columns + 1) * high, width: step - 20, height: high - 12)
+      if tile.frame != place { tile.frame = place }
+      if tile.hasPrompt != (entry.page != nil) { tile.hasPrompt = entry.page != nil }
+      let number = joining ? (picked.firstIndex { $0 === entry }.map { $0 + 1 } ?? 0) : nil
+      if tile.number != number { tile.number = number }
+      tile.request(queue)
     }
   }
 
-  func windowDidResignKey(_ notification: Notification) { tiles.forEach { $0.stop() } }
+  func windowDidResignKey(_ notification: Notification) { tiles.values.forEach { $0.stop() } }
 
   func windowWillClose(_ notification: Notification) {
     observers.forEach { NotificationCenter.default.removeObserver($0) }
     queue.cancelAllOperations()
-    tiles.forEach { $0.releaseImage() }
+    dropTiles()
     viewer?.close()
     if Self.active === self { Self.active = nil }
   }
@@ -244,16 +274,14 @@ final class ProGallery: NSObject, NSWindowDelegate, NSSearchFieldDelegate {
     let width = scroll.contentSize.width
     guard width > 40 else { return }
     let fromTop = grid.frame.height - scroll.documentVisibleRect.maxY
-    let columns = max(1, min(3, Int(width / 345)))
-    let step = width / CGFloat(columns), h = (step - 20) * 9 / 16 + 50
+    columns = max(1, min(3, Int(width / 345)))
+    step = width / CGFloat(columns)
+    high = (step - 20) * 9 / 16 + 50
     let rows = (shown.count + columns - 1) / columns
-    let height = max(scroll.contentSize.height, CGFloat(rows) * h + 15)
+    let height = max(scroll.contentSize.height, CGFloat(rows) * high + 15)
     let size = NSSize(width: width, height: height)
     let changed = grid.frame.size != size
     if changed { grid.setFrameSize(size) }
-    for (i, tile) in shown.enumerated() {
-      tile.frame = NSRect(x: CGFloat(i % columns) * step + 10, y: height - CGFloat(i / columns + 1) * h, width: step - 20, height: h - 12)
-    }
     if changed { grid.scroll(NSPoint(x: 0, y: max(0, height - fromTop - scroll.contentSize.height))) }
     visible()
   }
@@ -266,15 +294,15 @@ final class ProGallery: NSObject, NSWindowDelegate, NSSearchFieldDelegate {
     showPicked()
   }
 
-  private func pick(_ tile: ProTile) {
-    if let index = picked.firstIndex(where: { $0 === tile }) { picked.remove(at: index) } else { picked.append(tile) }
+  private func pick(_ entry: ProEntry) {
+    if let index = picked.firstIndex(where: { $0 === entry }) { picked.remove(at: index) } else { picked.append(entry) }
     showPicked()
   }
 
   private func showPicked() {
-    for tile in tiles { tile.number = joining ? (picked.firstIndex { $0 === tile }.map { $0 + 1 } ?? 0) : nil }
-    strip.items = picked.enumerated().map { index, tile in
-      ProStrip.Item(title: "\(index + 1) · " + tile.url.lastPathComponent, image: tile.currentImage, tip: tile.url.path)
+    visible()
+    strip.items = picked.enumerated().map { index, entry in
+      ProStrip.Item(title: "\(index + 1) · " + entry.url.lastPathComponent, image: ProTile.image(entry.url), tip: entry.url.path)
     }
     info.stringValue = picked.count < 2 ? "Mindestens zwei Clips" : "\(picked.count) Clips"
     previewButton.isEnabled = picked.count > 1
@@ -357,7 +385,12 @@ final class ProTile: NSView {
       badge.layer?.backgroundColor = ((number ?? 0) > 0 ? NSColor.controlAccentColor : NSColor.black.withAlphaComponent(0.45)).cgColor
     }
   }
-  var currentImage: NSImage? { poster.image ?? Self.cache.object(forKey: key) }
+  /// The small picture, once it was on screen.
+  static func image(_ url: URL) -> NSImage? { cache.object(forKey: key(url)) }
+  private static func key(_ file: URL) -> NSString {
+    let date = (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate?.timeIntervalSince1970 ?? 0
+    return "\(file.path)|\(date)" as NSString
+  }
   private let key: NSString
   private let poster = NSImageView()
   private let caption = NSTextField(labelWithString: "")
@@ -373,8 +406,7 @@ final class ProTile: NSView {
 
   init(_ file: URL) {
     url = file
-    let date = (try? file.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate?.timeIntervalSince1970 ?? 0
-    key = "\(file.path)|\(date)" as NSString
+    key = Self.key(file)
     super.init(frame: .zero)
     wantsLayer = true
     caption.stringValue = file.lastPathComponent
@@ -455,7 +487,7 @@ final class ProTile: NSView {
       guard DispatchQueue.main.sync(execute: { self?.requestID == serial }) else { return }
       let image: CGImage?
       switch ProKind.of(file) {
-      case .image?: image = ProThumb.small(file, 800)
+      case .image?: image = ProThumb.small(file, 800) ?? ProPicture.drawn(file, 800)
       case .audio?: image = nil
       default:
         let gen = AVAssetImageGenerator(asset: AVURLAsset(url: file))

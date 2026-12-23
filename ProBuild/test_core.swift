@@ -125,8 +125,18 @@ func wait(_ job: ProJob) -> Result<URL, Error> {
     store.unlink(moved)
     store.unlink(third)
     check(store.all.isEmpty && store.latest.isEmpty, "alles entfernt")
+    // Pages that were read but never assigned
+    let blobs = root.appendingPathComponent("blobs").path
+    let rest = try fm.contentsOfDirectory(atPath: blobs).count
     store = try ProStore(root: root, temp: temp)
-    check(try fm.contentsOfDirectory(atPath: root.appendingPathComponent("blobs").path).isEmpty, "keine Reste auf der Platte")
+    check(try rest > 0 && fm.contentsOfDirectory(atPath: blobs).count == rest, "frische Reste bleiben noch liegen (\(rest))")
+    for name in try fm.contentsOfDirectory(atPath: blobs) { try fm.setAttributes([.modificationDate: Date(timeIntervalSinceNow: -7200)], ofItemAtPath: blobs + "/" + name) }
+    store = try ProStore(root: root, temp: temp)
+    check(try fm.contentsOfDirectory(atPath: blobs).isEmpty, "keine Reste auf der Platte")
+    // Many files in one folder
+    let clock2 = Date()
+    for i in 0..<20000 { _ = store.find(work.appendingPathComponent("gibt es nicht \(i).png")) }
+    check(Date().timeIntervalSince(clock2) < 3, "20000 Dateien nachgesehen in \(String(format: "%.2f", Date().timeIntervalSince(clock2))) s")
     let last = try store.build(file("1 Video.html"))
     try store.link(last, to: [moved])
     let blob = root.appendingPathComponent("blobs/\(last.items[0].id).box")

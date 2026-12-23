@@ -62,6 +62,7 @@ low() { t move $((X+WW/2)) $((Y+HH-24)); sleep 1; }
 lim 15 /tmp/tool icon /Applications/Safari.app "$OUT/00-safari.png" 2>/dev/null
 if [ -f "$OUT/00-safari.png" ]; then echo "icons ok"; else
   F="$APP/Contents/Frameworks"; L=$(ls "$F" | grep -m1 fribidi); echo "icons hang, using $L"
+  log show --last 4m --predicate 'process == "launchd" AND eventMessage CONTAINS "iconservicesagent"' --style compact 2>/dev/null | cut -c1-230 | tail -12
   cat > /tmp/shim.m <<'M'
 #import <Foundation/Foundation.h>
 #import <objc/runtime.h>
@@ -96,6 +97,9 @@ ev 'click button "Prompt kopieren" of window 1'; sleep 1; pbpaste | grep -q "geh
 ev 'click button "Exportieren" of window 1'; sleep 3; ls "$K"; grep -q "geht mit image2" "$K/one.html" && good "HTML auf dem Schreibtisch" || bad "Export"
 grep -c "erika.beispiel" "$K/one.html" | sed 's/^/Stellen mit der erfundenen Mail im Export: /'
 ev 'click button "Originalseite" of window 1'; sleep 5; shot 05-originalseite 700; type_ w "command down"
+# References: look at one, drag one to the desktop
+ev 'set position of window 1 to {580, 98}'; sleep 0.5; t click 761 538; sleep 2; shot 05b-ansehen 700; type_ w "command down"
+t hold 761 538 1700 700; sleep 3; ls "$K"; [ -f "$K/image1.png" ] && cmp "$K/image1.png" "$W/bild.png" && good "Referenz auf den Schreibtisch gezogen" || bad "Referenz ziehen"
 type_ w "command down"
 t service "$W/three.mp4" "$D/3 Anderes Video.html"; sleep 3; [ -f "$D/3 Anderes Video.html" ] && bad "Verbinden" || good "Verbinden ohne Fenster"
 t service "$W/ton2.wav" "$W/two.mp4" "$D/4 Ton.html" "$D/2 Ohne Ergebnis.html"; sleep 4; shot 06-mehrere 700; key 36
@@ -109,6 +113,18 @@ S="$W/Ä ö #1 100% ✨ (neu).mp4"; cp "$W/two.mp4" "$S"; t service "$S" "$D/2 O
 [ -f "$D/2 Ohne Ergebnis.html" ] && bad "Name mit Sonderzeichen" || good "Name mit Sonderzeichen"
 t service "$S"; sleep 3; shot 09-sonderzeichen 700; type_ w "command down"
 pro "Prompts vergleichen …"; sleep 2; shot 10-vergleich 900; type_ w "command down"
+
+# Two at once: the second one waits.
+cp "$W/one.mp4" "$W/x1.mp4"; cp "$W/three.mp4" "$W/x2.mp4"; mkdir -p "$W/paar"; cp "$HOME/seiten/1 Video.html" "$W/paar/x1.html"; cp "$HOME/seiten/3 Anderes Video.html" "$W/paar/x2.html"
+t service "$W/x1.mp4" "$W/paar/x1.html" & t service "$W/x2.mp4" "$W/paar/x2.html" & wait; sleep 5; want "zwei Zuweisungen auf einmal" "$(ls "$W/paar" | wc -l | tr -d ' ')" 0
+fresh
+
+echo "== Clips"
+open -a "$APP" "$W/one.mp4"; sleep 5; type_ g "command down" 5; shot 10b-galerie 900
+read -r X Y WW HH <<< "$(t win Galerie)"; ev 'click (first checkbox of window 1)'; sleep 1
+t click $((X+180)) $((Y+200)); sleep 1; t click $((X+540)) $((Y+200)); sleep 1; t click $((X+900)) $((Y+200)); sleep 2; shot 10c-verbinden 900
+ev 'click button "Verbinden" of window 1'; sleep 9; shot 10d-verbunden 700; ls "$K"
+type_ w "command down"; fresh
 
 echo "== Leiste"
 open -a "$APP" "$W/muster.mp4"; sleep 7
@@ -138,10 +154,10 @@ open -a "$APP" "$W/ton.wav"; sleep 5; box ton; low; shot 25-ton 700; type_ w "co
 echo "== Ziehen"
 mkdir -p "$W/zieh1" "$W/zieh2" "$W/zieh3"; cp "$HOME/seiten/1 Video.html" "$W/zieh1/a.html"; cp "$W/ton2.wav" "$W/zieh2/a.wav"; cp "$HOME/seiten/5 Andere Seite.html" "$W/zieh3/a.html"
 open -a "$APP" "$W/muster.mp4"; sleep 6; place 900 120 900 506; finder "$W/zieh1"
-(sleep 2.4; shot 26-ziehen-html 900) & t hold 245 156 1300 380; wait; sleep 2; shot 27-nach-ziehen 700; [ -f "$W/zieh1/a.html" ] && bad "HTML aufs Video ziehen" || good "HTML aufs Video ziehen"
+(sleep 2.4; shot 26-ziehen-html 900) & t hold 285 156 1300 380; wait; sleep 2; shot 27-nach-ziehen 700; [ -f "$W/zieh1/a.html" ] && bad "HTML aufs Video ziehen" || good "HTML aufs Video ziehen"
 fresh; open -a "$APP" "$W/bilder/bild 1.jpg"; sleep 6; ev 'set position of window 1 to {900, 120}'; finder "$W/zieh2"
-t hold 245 156 1300 380; sleep 2; defaults read $ID ProShowSongs | head -3; box bild; low; t click $((X+WW-28)) $((Y+HH+22)); sleep 0.8; shot 28-lied-gezogen 700; key 53; finder "$W/zieh3"
-t hold 245 156 1300 380; sleep 3; shot 29-html-auf-bild 700; [ -f "$W/zieh3/a.html" ] && bad "HTML aufs Bild ziehen" || good "HTML aufs Bild ziehen"
+t hold 285 156 1300 380; sleep 2; defaults read $ID ProShowSongs | head -3; box bild; low; t click $((X+WW-28)) $((Y+HH+22)); sleep 0.8; shot 28-lied-gezogen 700; key 53; finder "$W/zieh3"
+t hold 285 156 1300 380; sleep 3; shot 29-html-auf-bild 700; [ -f "$W/zieh3/a.html" ] && bad "HTML aufs Bild ziehen" || good "HTML aufs Bild ziehen"
 fresh; defaults delete $ID ProShowSongs
 
 echo "== Bilder"
@@ -172,25 +188,27 @@ type_ g "command down" 9; shot 46-galerie-viele 900; warm "Galerie mit 3000"
 fresh; pgrep -x "IINA Pro" && bad "beendet sich nicht" || good "beendet sich"
 
 echo "== Einstellungen"
-open -a "$APP"; sleep 5; type_ , "command down" 3; shot 50-einstellungen 900
-ev 'get {role, name} of every UI element of window 1'; ev 'get name of every row of table 1 of scroll area 1 of window 1'
-for r in 1 2 3 4 5 6 7 8 9; do ev "set selected of row $r of (first table of entire contents of window 1) to true" | head -1 | cut -c1-120; sleep 0.8; shot "51-seite-$r" 700; done
-ev 'click (first button of (entire contents of window 1) whose name is "Alle Bilder mit IINA Pro öffnen")' | cut -c1-160; sleep 6; shot 52-standard 700; t opens jpg png webp heic gif tiff svg psd mp4
+open -a "$APP"; sleep 5; shot 49-start 700; ev 'click menu item 1 of menu 1 of menu bar item 2 of menu bar 1'; sleep 2; shot 49b-ueber 700; type_ w "command down"
+type_ , "command down" 3; t win; read -r X Y WW HH <<< "$(t win | awk '$3>700{print;exit}')"; shot 50-einstellungen 900
+for r in 1 2 3 4 5 6 7 8; do t click $((X+99)) $((Y+101+38*r)); sleep 1.2; shot "51-seite-$r" 700; done
+t click $((X+99)) $((Y+101)); sleep 1; t click $((X+469)) $((Y+132)); sleep 1; shot 51b-dunkel 700; defaults read $ID ProSkin; t click $((X+300)) $((Y+132)); sleep 1; defaults read $ID ProSkin
+t click $((X+335)) $((Y+291)); sleep 7; shot 52-standard 700; t opens jpg png webp heic gif tiff svg psd mp4
 type_ w "command down"; open "$W/bilder/bild 2.webp"; sleep 4; shot 53-doppelklick 700
 for m in 3 4 5 6 7 8 9 10 11 12; do ev "get name of every menu item of menu 1 of menu bar item $m of menu bar 1" | cut -c1-900; done
 fresh
 
 echo "== Finder"
-finder "$W"; t click 245 216; sleep 1; t right 245 216; sleep 4; shot 60-finder 900; key 53; key 53
+mkdir -p "$W/klick"; cp "$W/two.mp4" "$W/klick/video.mp4"; finder "$W/klick"; t click 285 156; sleep 1; t right 285 156; sleep 4; shot 60-finder 900; key 53; key 53
 [ -f "$OUT/00-safari.png" ] && { t icon "$APP" "$OUT/61-icon.png"; pic 61-icon 256 80; }
 
 echo "== Vollbild"
+defaults write com.apple.dock autohide -bool true; killall Dock; sleep 4
 # IINA's own way first. The way of macOS needs the Dock, which does not work on every test machine, so TextEdit has to try it as well.
 defaults write $ID useLegacyFullScreen -bool true; open -a "$APP" "$W/muster.mp4"; sleep 6; place 180 90 960 540; box muster; OLD="$X $Y $WW $HH"
 type_ f "control down, command down" 3; t move 700 400; sleep 3.5; shot 70-voll 900; SH=$(t win muster | awk '{print $4}'); echo "Höhe $SH"
 t move 700 $((SH-14)); sleep 1.2; shot 71-voll-leiste 900; t move 760 $((SH-30)); sleep 0.6; shot 72-voll-tropfen 900; t move 700 300; sleep 1.5; shot 73-voll-ohne 700
 type_ f "control down, command down" 3; box muster; want "Fenster nach dem Vollbild" "$X $Y $WW $HH" "$OLD"; fresh; defaults delete $ID useLegacyFullScreen
-open -a TextEdit "$W/../seiten/6 Leer.html" 2>/dev/null; sleep 4
+lim 20 osascript -e 'tell application "TextEdit"' -e activate -e 'make new document' -e 'end tell' >/dev/null 2>&1; sleep 4
 lim 15 osascript -e 'tell application "System Events" to tell process "TextEdit" to set value of attribute "AXFullScreen" of window 1 to true' 2>&1; sleep 5; shot 74-textedit 700; t wins TextEdit
 lim 15 osascript -e 'tell application "System Events" to tell process "TextEdit" to get value of attribute "AXFullScreen" of window 1' 2>&1; pkill -x TextEdit; sleep 3
 open -a "$APP" "$W/muster.mp4"; sleep 6; box muster; OLD="$X $Y $WW $HH"; type_ f "control down, command down" 5; t move 700 $((SH-14)); sleep 1.2; shot 75-voll-macos 900; t win
