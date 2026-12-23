@@ -217,7 +217,10 @@ final class ProEngine: NSObject {
 
   private func build() {
     guard let reel = reel else { return }
-    let item = AVPlayerItem(asset: reel.asset), av = AVPlayer(playerItem: item), id = serial
+    let item = AVPlayerItem(asset: reel.asset), av = AVPlayer(), id = serial
+    // The first sound track as in mpv, not the one in the language of the system.
+    av.appliesMediaSelectionCriteriaAutomatically = false
+    av.replaceCurrentItem(with: item)
     av.allowsExternalPlayback = false
     // IINA itself keeps the display awake, if it should.
     av.preventsDisplaySleepDuringVideoPlayback = false
@@ -492,7 +495,8 @@ final class ProEngine: NSObject {
     // The same curve as mpv, so that both engines are equally loud.
     let power = Float(level * level * level)
     av.volume = min(1, power)
-    av.isMuted = mpv.getFlag(MPVOption.Audio.mute)
+    // Switching off the only track is not enough to make it silent.
+    av.isMuted = mpv.getFlag(MPVOption.Audio.mute) || sound == 0
     louder.mutableBytes.storeBytes(of: max(1, power), as: Float.self)
     if power > 1, let item = item, item.audioMix == nil { item.audioMix = ObjcUtils.louder(item.asset, factor: louder) }
   }
@@ -513,9 +517,10 @@ final class ProEngine: NSObject {
       }
       if let option = option { item.select(option, in: group) }
     }
-    for track in item.tracks where track.assetTrack?.mediaType == .audio {
-      track.isEnabled = track.assetTrack?.trackID == wanted
+    for track in item.tracks where track.assetTrack?.mediaType == .audio && track.isEnabled != (track.assetTrack?.trackID == wanted) {
+      track.isEnabled.toggle()
     }
+    setSound()
   }
 
   private func select(_ id: Int) {
