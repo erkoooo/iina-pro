@@ -2,7 +2,7 @@
 //  ProGallery.swift
 //  IINA Pro
 //
-//  Folder gallery with search, prompt marks and joining of clips.
+//  Folder gallery for videos, pictures and sounds with search, prompt marks and joining of clips.
 //
 
 import AVFoundation
@@ -23,6 +23,12 @@ final class ProGallery: NSObject, NSWindowDelegate, NSSearchFieldDelegate {
   private let grid = ProGalleryGrid()
   private let search = NSSearchField()
   private let toggle = NSButton(title: "Clips verbinden", target: nil, action: nil)
+  private let kinds = NSSegmentedControl(labels: ["Videos", "Bilder", "Töne"], trackingMode: .selectOne, target: nil, action: nil)
+  private let marked = NSPopUpButton()
+  private let nothing = ProLook.label("", 14, dim: true)
+  private var folder = URL(fileURLWithPath: "/")
+  private var kind = ProKind.video
+  private var serial = 0
   private let strip = ProStrip(hint: "Clips oben der Reihe nach anklicken", acceptsFiles: false)
   private let info = NSTextField(labelWithString: "")
   private let previewButton = NSButton(title: "Vorschau", target: nil, action: nil)
@@ -36,23 +42,46 @@ final class ProGallery: NSObject, NSWindowDelegate, NSSearchFieldDelegate {
   private var observers = [NSObjectProtocol]()
   private var viewer: NSWindow?
 
-  static func open(_ folder: URL, player: PlayerCore) {
+  static func open(_ folder: URL, player: PlayerCore, kind: ProKind = .video) {
     active?.window.close()
     let g = ProGallery()
     active = g
     g.player = player
+    g.folder = folder
+    g.kind = kind
     g.queue.maxConcurrentOperationCount = 2
     g.build(folder)
-    g.queue.addOperation { [weak g] in
+    g.load()
+  }
+
+  private func load() {
+    serial += 1
+    let mine = serial, folder = self.folder, kind = self.kind
+    queue.cancelAllOperations()
+    tiles.forEach { $0.releaseImage(); $0.removeFromSuperview() }
+    tiles = []
+    shown = []
+    picked = []
+    nothing.stringValue = ""
+    toggle.isHidden = kind != .video
+    if kind != .video, joining { toggle.state = .off }
+    footer.isHidden = !joining
+    queue.addOperation { [weak self] in
       do {
-        let urls = try ProFolder.ordered(ProMedia.urls(folder), in: folder, check: {})
+        let urls = try ProFolder.ordered(ProMedia.urls(folder, kind), in: folder, check: {})
         DispatchQueue.main.async {
-          guard let owner = g, Self.active === owner else { return }
-          owner.fill(urls)
+          guard let self = self, Self.active === self, mine == self.serial else { return }
+          self.fill(urls)
         }
       } catch { DispatchQueue.main.async { NSApp.presentError(error) } }
     }
   }
+
+  @objc private func changeKind() {
+    kind = [.video, .image, .audio][max(0, kinds.selectedSegment)]
+    load()
+  }
+  @objc private func changeMark() { filter(); scrollToTop() }
 
   private var joining: Bool { toggle.state == .on }
 
@@ -68,7 +97,16 @@ final class ProGallery: NSObject, NSWindowDelegate, NSSearchFieldDelegate {
     toggle.bezelStyle = .rounded
     toggle.target = self
     toggle.action = #selector(switchMode)
-    let header = NSStackView(views: [search, toggle])
+    kinds.selectedSegment = kind == .image ? 1 : kind == .audio ? 2 : 0
+    kinds.target = self
+    kinds.action = #selector(changeKind)
+    marked.addItems(withTitles: ["Alle", "Mit Prompt", "Ohne Prompt"])
+    marked.target = self
+    marked.action = #selector(changeMark)
+    window.appearance = NSAppearance(named: .darkAqua)
+    window.backgroundColor = NSColor(pro: 0x080C26)
+    window.titlebarAppearsTransparent = true
+    let header = NSStackView(views: [kinds, search, marked, toggle])
     header.spacing = 12
     header.edgeInsets = NSEdgeInsets(top: 8, left: 12, bottom: 8, right: 12)
     for (button, action) in [(previewButton, #selector(preview)), (joinButton, #selector(join))] {
@@ -104,8 +142,13 @@ final class ProGallery: NSObject, NSWindowDelegate, NSSearchFieldDelegate {
     stack.spacing = 0
     stack.detachesHiddenViews = true
     stack.translatesAutoresizingMaskIntoConstraints = false
-    let host = NSView(frame: NSRect(x: 0, y: 0, width: 1120, height: 740))
+    let host = ProBackdrop(frame: NSRect(x: 0, y: 0, width: 1120, height: 740))
+    scroll.drawsBackground = false
     host.addSubview(stack)
+    nothing.translatesAutoresizingMaskIntoConstraints = false
+    host.addSubview(nothing)
+    nothing.centerXAnchor.constraint(equalTo: host.centerXAnchor).isActive = true
+    nothing.centerYAnchor.constraint(equalTo: host.centerYAnchor).isActive = true
     var rules = [
       stack.leadingAnchor.constraint(equalTo: host.leadingAnchor), stack.trailingAnchor.constraint(equalTo: host.trailingAnchor),
       stack.topAnchor.constraint(equalTo: host.topAnchor), stack.bottomAnchor.constraint(equalTo: host.bottomAnchor)
@@ -134,6 +177,11 @@ final class ProGallery: NSObject, NSWindowDelegate, NSSearchFieldDelegate {
       tile.choose = { [weak self, weak tile] newWindow in
         guard let self = self, let tile = tile else { return }
         if self.joining { self.pick(tile); return }
+        if ProKind.of(url) == .image {
+          self.window.close()
+          ProImageWindow.open([url])
+          return
+        }
         let core: PlayerCore
         if !newWindow, let current = self.player, current.info.state.loaded { core = current } else { core = PlayerCore.newPlayerCore }
         self.window.close()
@@ -158,7 +206,9 @@ final class ProGallery: NSObject, NSWindowDelegate, NSSearchFieldDelegate {
     let store = ProPrompts.shared.store
     shown = tiles.filter { tile in
       let prompt = store?.find(tile.url)
-      tile.hasPrompt = prompt.map { !$0.isEmpty } ?? false
+      tile.hasPrompt = prompt != nil
+      if marked.indexOfSelectedItem == 1, prompt == nil { return false }
+      if marked.indexOfSelectedItem == 2, prompt != nil { return false }
       return query.isEmpty || tile.url.lastPathComponent.localizedStandardContains(query) || prompt?.matches(query) == true
     }
     let set = Set(shown.map { ObjectIdentifier($0) })
@@ -166,6 +216,8 @@ final class ProGallery: NSObject, NSWindowDelegate, NSSearchFieldDelegate {
       tile.isHidden = !set.contains(ObjectIdentifier(tile))
       if tile.isHidden { tile.releaseImage() }
     }
+    nothing.stringValue = !shown.isEmpty ? "" : !tiles.isEmpty ? "Nichts gefunden"
+      : "In diesem Ordner sind keine " + (kind == .video ? "Videos." : kind == .image ? "Bilder." : "Töne.")
     layout()
   }
 
@@ -331,6 +383,7 @@ final class ProTile: NSView {
     mark.image = NSImage(systemSymbolName: "text.bubble.fill", accessibilityDescription: "Prompt vorhanden")
     mark.contentTintColor = .controlAccentColor
     mark.toolTip = "Prompt vorhanden"
+    registerForDraggedTypes([.fileURL])
     mark.isHidden = true
     badge.wantsLayer = true
     badge.layer?.cornerRadius = 14
@@ -361,12 +414,27 @@ final class ProTile: NSView {
 
   override func menu(for event: NSEvent) -> NSMenu? {
     let menu = NSMenu()
-    menu.addItem(withTitle: hasPrompt ? "Prompt öffnen" : "Prompt hinzufügen", action: #selector(openPrompt), keyEquivalent: "").target = self
+    ProPrompts.shared.fill(menu, url)
+    menu.addItem(.separator())
     menu.addItem(withTitle: "Im Finder zeigen", action: #selector(reveal), keyEquivalent: "").target = self
     return menu
   }
 
-  @objc private func openPrompt() { ProPrompts.shared.open(url) }
+  override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+    guard ProDrop.pages(sender) != nil else { return [] }
+    ProDropHint.show(self, "Prompt zuweisen")
+    return .copy
+  }
+  override func draggingExited(_ sender: NSDraggingInfo?) { ProDropHint.hide(self) }
+  override func draggingEnded(_ sender: NSDraggingInfo) { ProDropHint.hide(self) }
+  override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+    ProDropHint.hide(self)
+    guard let pages = ProDrop.pages(sender) else { return false }
+    let file = url, host = window
+    DispatchQueue.main.async { ProPrompts.shared.assign(pages, to: [file], over: host) }
+    return true
+  }
+
   @objc private func reveal() { NSWorkspace.shared.activateFileViewerSelecting([url]) }
 
   override func updateTrackingAreas() {
@@ -385,10 +453,16 @@ final class ProTile: NSView {
     queue.addOperation { [weak self] in
       // Scrolled away before its turn came.
       guard DispatchQueue.main.sync(execute: { self?.requestID == serial }) else { return }
-      let gen = AVAssetImageGenerator(asset: AVURLAsset(url: file))
-      gen.appliesPreferredTrackTransform = true
-      gen.maximumSize = CGSize(width: 800, height: 450)
-      let image = try? gen.copyCGImage(at: .zero, actualTime: nil)
+      let image: CGImage?
+      switch ProKind.of(file) {
+      case .image?: image = ProThumb.small(file, 800)
+      case .audio?: image = nil
+      default:
+        let gen = AVAssetImageGenerator(asset: AVURLAsset(url: file))
+        gen.appliesPreferredTrackTransform = true
+        gen.maximumSize = CGSize(width: 800, height: 450)
+        image = try? gen.copyCGImage(at: .zero, actualTime: nil)
+      }
       DispatchQueue.main.async {
         let picture = image.map { NSImage(cgImage: $0, size: .zero) }
         if let picture = picture, let cg = image { Self.cache.setObject(picture, forKey: key, cost: cg.bytesPerRow * cg.height) }
@@ -417,6 +491,7 @@ final class ProTile: NSView {
   override func mouseExited(with event: NSEvent) { stop() }
 
   override func mouseEntered(with event: NSEvent) {
+    guard ProKind.of(url) == .video else { return }
     Self.hovered?.stop()
     Self.hovered = self
     hoverID += 1

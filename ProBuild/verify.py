@@ -19,7 +19,7 @@ assert 'let pause = proPending != nil ||' in swift('PlayerCore')
 files = swift('MainMenuActions').split('final class ProFiles')[1]
 trash = files.split('func trashVideo')[1].split('private func transfer')[0]
 assert 'removeItem(' not in files
-assert trash.index('Self.source(p)') < trash.index('trashItem(') < trash.index('p.playlistRemove')
+assert 'trashItem(' in files and trash.index('Self.source(p)') < trash.index('try discard(url,w)') < trash.index('p.playlistRemove')
 for constraint in ['NSApp.isActive','w.isKeyWindow','w.attachedSheet == nil','p.info.state.loaded','MPVProperty.path','event.isARepeat','list.prefix(10)']:
     assert constraint in files
 icons=json.loads((src/'iina/Assets.xcassets/AppIcon.appiconset/Contents.json').read_text())
@@ -37,6 +37,7 @@ assert len(selectors)>=20
 optionText=app.split('enum ProOption:')[1].split('var title:')[0]
 options=[name.strip() for group in re.findall(r'case ([^\n]+)',optionText) for name in group.split(',')]
 allSwift='\n'.join(p.read_text() for p in (src/'iina').glob('*.swift'))
+assert 'preview' not in options
 for option in options:
     assert 'case .'+option+':' in app and ('ProOption.'+option+'.enabled' in allSwift or option=='disableBar'),option
 for name in ['pro_height','pro_cell','pro_neighbor','pro_compare','pro_can_trash','pro_group_command','pro_recent_slot']:
@@ -75,10 +76,25 @@ for part in ['pro_overlap(', 'pro_teaser(', 'pro_span(', 'Auswahl entfernen', 'A
 print('OK: editor, chapter replacement, gallery, duplicate search hooks')
 
 new = swift('ProPromptUI') + swift('ProCore')
-for part in ['Seedance 2.5', 'AES.GCM', 'Vom letzten übernehmen', 'ProCompare', 'exportLoop']:
+for part in ['AES.GCM', 'ProCompare', 'exportLoop', 'IINAProOffline', 'recycle(', 'allowsContentJavaScript = false']:
     assert part in new, part
+for gone in ['Vom letzten übernehmen', 'ProPromptWindow', 'proHover', 'ProPromptStore']:
+    assert gone not in allSwift, gone
+assert 'SecItem' not in new and 'Keychain' not in new
 project = (src/'iina.xcodeproj/project.pbxproj').read_text()
-for name in ['ProCore', 'ProPromptUI', 'ProGallery']:
+for name in ['ProCore', 'ProPromptUI', 'ProGallery', 'ProBar', 'ProImages', 'ProSettings']:
     assert project.count(name + '.swift in Sources */') == 2, name
 assert 'addPrompt' in (src/'iina/Info.plist').read_text() and 'func addPrompt(' in app
-print('OK: prompts, comparison, joining and Finder hooks')
+# Nothing is stored before the page could be read back, and the page goes to the trash only after that.
+build = swift('ProCore').split('func build(')[1].split('func drop(')[0]
+assert build.index('store(found.data') < build.index('hash(data: try data(item.id))') < build.index('data(page.html) == slim')
+finish = new.split('private func finish(_ built')[1].split('private static var sound')[0]
+assert finish.index('store.link(') < finish.index('trash.append(html)') < finish.index('recycle(trash)')
+assert 'removeItem' not in finish
+# What IINA Pro leaves out
+assert 'IINA_ENABLE_PLUGIN_SYSTEM = false' in app
+assert 'api.github.com' not in swift('AboutWindowController')
+assert 'PrefSubViewController()' not in app and 'autoSearchOnlineSub()\n      } catch' not in core
+assert 'guard ProTrim.musicMode' in core and 'TrackSelection.sid, "no"' in mpv
+assert 'ProImageWindow.open(pictures)' in core
+print('OK: prompts, pictures, bar and everything that was taken out')

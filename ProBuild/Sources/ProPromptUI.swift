@@ -2,12 +2,12 @@
 //  ProPromptUI.swift
 //  IINA Pro
 //
-//  Prompt box, comparison and export progress.
+//  Prompts and references from saved pages: assigning, looking at them, comparing, and the export progress.
 //
 
 import AVKit
 import Cocoa
-import UniformTypeIdentifiers
+import WebKit
 
 /// Text editing shortcuts must win over the player's menu shortcuts in these windows.
 class ProToolWindow: NSWindow {
@@ -59,6 +59,7 @@ final class ProStrip: NSView, NSCollectionViewDataSource, NSCollectionViewDelega
   var reordered: ((Int, Int) -> Void)?
   var removed: ((Int) -> Void)?
   var opened: ((Int) -> Void)?
+  var menuFor: ((Int) -> NSMenu?)?
   /// Real file for dragging into other apps.
   var fileFor: ((Int) -> URL?)?
   private let scroll = NSScrollView()
@@ -130,7 +131,8 @@ final class ProStrip: NSView, NSCollectionViewDataSource, NSCollectionViewDelega
   func collectionView(_ view: NSCollectionView, itemForRepresentedObjectAt path: IndexPath) -> NSCollectionViewItem {
     let cell = view.makeItem(withIdentifier: Self.cell, for: path)
     if let cell = cell as? ProStripCell, items.indices.contains(path.item) {
-      cell.show(items[path.item])
+      cell.show(items[path.item], closable: removed != nil)
+      cell.entries = { [weak self] in self?.menuFor?(path.item) }
       cell.remove = { [weak self] in self?.removed?(path.item) }
     }
     return cell
@@ -151,7 +153,7 @@ final class ProStrip: NSView, NSCollectionViewDataSource, NSCollectionViewDelega
                       proposedIndexPath path: AutoreleasingUnsafeMutablePointer<NSIndexPath>,
                       dropOperation operation: UnsafeMutablePointer<NSCollectionView.DropOperation>) -> NSDragOperation {
     operation.pointee = .before
-    if dragged != nil { return .move }
+    if dragged != nil { return reordered == nil ? [] : .move }
     guard dropped != nil else { return [] }
     let types = info.draggingPasteboard.types ?? []
     return types.contains(.fileURL) || types.contains(.png) || types.contains(.tiff) ? .copy : []
@@ -180,14 +182,20 @@ final class ProStrip: NSView, NSCollectionViewDataSource, NSCollectionViewDelega
   }
 }
 
+private final class ProStripPicture: NSView {
+  var menuFor: (() -> NSMenu?)?
+  override func menu(for event: NSEvent) -> NSMenu? { menuFor?() }
+}
+
 final class ProStripCell: NSCollectionViewItem {
   var remove: (() -> Void)?
+  var entries: (() -> NSMenu?)? { didSet { (view as? ProStripPicture)?.menuFor = entries } }
   private let picture = NSImageView()
   private let label = NSTextField(labelWithString: "")
   private let close = NSButton()
 
   override func loadView() {
-    view = NSView(frame: NSRect(x: 0, y: 0, width: 100, height: 84))
+    view = ProStripPicture(frame: NSRect(x: 0, y: 0, width: 100, height: 84))
     view.wantsLayer = true
     picture.imageScaling = .scaleProportionallyUpOrDown
     picture.frame = NSRect(x: 2, y: 20, width: 96, height: 62)
@@ -207,474 +215,1155 @@ final class ProStripCell: NSCollectionViewItem {
     view.addSubview(close)
   }
 
-  func show(_ item: ProStrip.Item) {
+  func show(_ item: ProStrip.Item, closable: Bool) {
     _ = view
+    close.isHidden = !closable
     picture.image = item.image
     label.stringValue = item.title
     view.toolTip = item.tip
   }
 
-  func closeContains(_ event: NSEvent) -> Bool { close.bounds.contains(close.convert(event.locationInWindow, from: nil)) }
+  func closeContains(_ event: NSEvent) -> Bool { !close.isHidden && close.bounds.contains(close.convert(event.locationInWindow, from: nil)) }
   @objc private func removeItem() { remove?() }
+}
+
+// MARK: - Look of the own windows
+
+/// Dark glass like the logo.
+class ProBackdrop: NSView {
+  override var isFlipped: Bool { true }
+  override func draw(_ dirtyRect: NSRect) {
+    NSGradient(colors: [NSColor(pro: 0x141A3C), NSColor(pro: 0x080C26), NSColor(pro: 0x0B1748)], atLocations: [0, 0.6, 1], colorSpace: .sRGB)?.draw(in: bounds, angle: 90)
+    NSGradient(colors: [NSColor(white: 1, alpha: 0.10), NSColor(white: 1, alpha: 0)])?.draw(in: NSRect(x: 0, y: 0, width: bounds.width, height: 64), angle: 90)
+    NSGradient(colors: [NSColor(pro: 0x2F7BFF, 0), NSColor(pro: 0x2F7BFF, 0.28)])?.draw(in: NSRect(x: 0, y: bounds.maxY - 90, width: bounds.width, height: 90), angle: 90)
+  }
+}
+
+final class ProButton: NSButton {
+  var strong = false { didSet { needsDisplay = true } }
+  private var over = false
+  private var area: NSTrackingArea?
+
+  convenience init(_ title: String, strong: Bool = false, _ target: AnyObject?, _ action: Selector?) {
+    self.init(frame: .zero)
+    self.title = title
+    self.strong = strong
+    self.target = target
+    self.action = action
+    isBordered = false
+    font = .systemFont(ofSize: 13, weight: .semibold)
+    setButtonType(.momentaryChange)
+    translatesAutoresizingMaskIntoConstraints = false
+    setContentCompressionResistancePriority(.required, for: .horizontal)
+    setContentHuggingPriority(.required, for: .horizontal)
+  }
+  override var intrinsicContentSize: NSSize {
+    NSSize(width: ceil((title as NSString).size(withAttributes: [.font: font ?? .systemFont(ofSize: 13)]).width) + 28, height: 28)
+  }
+  override func updateTrackingAreas() {
+    super.updateTrackingAreas()
+    if let old = area { removeTrackingArea(old) }
+    let next = NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: self, userInfo: nil)
+    addTrackingArea(next)
+    area = next
+  }
+  override func mouseEntered(with event: NSEvent) { over = true; needsDisplay = true }
+  override func mouseExited(with event: NSEvent) { over = false; needsDisplay = true }
+  override func draw(_ dirtyRect: NSRect) {
+    let r = bounds.insetBy(dx: 0.5, dy: 0.5), pill = NSBezierPath(roundedRect: r, xRadius: r.height / 2, yRadius: r.height / 2)
+    let down = isHighlighted, dim: CGFloat = isEnabled ? 1 : 0.4
+    if strong { ProGlass.gradient([(NSColor(pro: 0x9A72EE, (over ? 1 : 0.88) * dim), 0), (NSColor(pro: 0x48C8EE, (over ? 1 : 0.88) * dim), 1)], pill, 0) }
+    else { NSColor(white: 1, alpha: (over ? 0.24 : 0.15) * dim).setFill(); pill.fill() }
+    if down { NSColor(white: 0, alpha: 0.25).setFill(); pill.fill() }
+    NSColor(white: 1, alpha: 0.35 * dim).setStroke()
+    pill.stroke()
+    ProGlass.text(title, bounds, font ?? .systemFont(ofSize: 13), NSColor(white: 1, alpha: dim), .center)
+  }
+}
+
+enum ProLook {
+  static func window(_ size: NSSize, _ title: String, delegate: NSWindowDelegate, min: NSSize) -> ProToolWindow {
+    let w = ProToolWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled, .closable, .resizable, .miniaturizable, .fullSizeContentView],
+                          backing: .buffered, defer: false)
+    w.isReleasedWhenClosed = false
+    w.titlebarAppearsTransparent = true
+    w.appearance = NSAppearance(named: .darkAqua)
+    w.backgroundColor = NSColor(pro: 0x080C26)
+    w.title = title
+    w.minSize = min
+    w.delegate = delegate
+    w.isMovableByWindowBackground = true
+    w.contentView = ProBackdrop(frame: NSRect(origin: .zero, size: size))
+    if let area = NSScreen.main?.visibleFrame, area.height < size.height + 30 { w.setContentSize(NSSize(width: size.width, height: area.height - 30)) }
+    w.center()
+    return w
+  }
+
+  static func label(_ text: String, _ size: CGFloat = 13, bold: Bool = false, dim: Bool = false) -> NSTextField {
+    let l = NSTextField(labelWithString: text)
+    l.font = .systemFont(ofSize: size, weight: bold ? .semibold : .regular)
+    l.textColor = NSColor(white: 1, alpha: dim ? 0.62 : 1)
+    l.lineBreakMode = .byTruncatingMiddle
+    l.setContentCompressionResistancePriority(.init(1), for: .horizontal)
+    return l
+  }
+
+  static func row(_ views: [NSView], spacing: CGFloat = 8) -> NSStackView {
+    let s = NSStackView(views: views)
+    s.orientation = .horizontal
+    s.spacing = spacing
+    return s
+  }
+
+  static func space() -> NSView {
+    let v = NSView()
+    v.setContentHuggingPriority(.init(1), for: .horizontal)
+    v.setContentCompressionResistancePriority(.init(1), for: .horizontal)
+    return v
+  }
+
+  /// A column that fills the window below its title.
+  static func fill(_ window: NSWindow) -> NSStackView {
+    let stack = NSStackView()
+    stack.orientation = .vertical
+    stack.alignment = .leading
+    stack.spacing = 8
+    stack.translatesAutoresizingMaskIntoConstraints = false
+    guard let host = window.contentView else { return stack }
+    host.addSubview(stack)
+    NSLayoutConstraint.activate([
+      stack.leadingAnchor.constraint(equalTo: host.leadingAnchor, constant: 18), stack.trailingAnchor.constraint(equalTo: host.trailingAnchor, constant: -18),
+      stack.topAnchor.constraint(equalTo: host.topAnchor, constant: 40), stack.bottomAnchor.constraint(equalTo: host.bottomAnchor, constant: -16)
+    ])
+    return stack
+  }
+
+  static func add(_ stack: NSStackView, _ view: NSView, gap: CGFloat = 8) {
+    stack.addArrangedSubview(view)
+    view.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
+    stack.setCustomSpacing(gap, after: view)
+  }
+
+  static func reader() -> NSScrollView {
+    let scroll = NSTextView.scrollableTextView()
+    scroll.drawsBackground = false
+    scroll.wantsLayer = true
+    scroll.layer?.cornerRadius = 10
+    scroll.layer?.backgroundColor = NSColor(white: 1, alpha: 0.07).cgColor
+    if let view = scroll.documentView as? NSTextView {
+      view.isEditable = false
+      view.isRichText = false
+      view.usesFindBar = true
+      view.drawsBackground = false
+      view.textContainerInset = NSSize(width: 8, height: 10)
+    }
+    return scroll
+  }
+}
+
+// MARK: - Short messages
+
+final class ProToast {
+  private static var current: NSPanel?
+  private static var serial = 0
+
+  /// A glass pill that disappears by itself. `time` 0 keeps it until the next one.
+  static func show(_ text: String, over window: NSWindow? = nil, icon: ProGlass.Icon? = nil, good: Bool = true, check: Bool = false, time: Double = 1.9) {
+    hide()
+    let font = NSFont.systemFont(ofSize: 15, weight: .semibold)
+    let width = min(620, ceil((text as NSString).size(withAttributes: [.font: font]).width) + (check || icon != nil ? 82 : 48)), height: CGFloat = 46
+    let area = window.flatMap { $0.isVisible ? $0.frame : nil } ?? NSScreen.main?.visibleFrame ?? .zero
+    let panel = NSPanel(contentRect: NSRect(x: area.midX - width / 2, y: area.midY - height / 2, width: width, height: height),
+                        styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+    panel.isOpaque = false
+    panel.backgroundColor = .clear
+    panel.hasShadow = true
+    panel.hidesOnDeactivate = false
+    panel.isReleasedWhenClosed = false
+    panel.ignoresMouseEvents = true
+    panel.level = .floating
+    panel.isExcludedFromWindowsMenu = true
+    panel.collectionBehavior = [.fullScreenAuxiliary, .canJoinAllSpaces, .ignoresCycle]
+    let host = NSView(frame: NSRect(x: 0, y: 0, width: width, height: height))
+    host.addSubview(ProGlass.frost(host.bounds.size, height / 2))
+    let body = ProToastBody(frame: host.bounds)
+    body.text = text
+    body.font = font
+    body.icon = icon
+    body.check = check
+    body.good = good
+    host.addSubview(body)
+    panel.contentView = host
+    panel.alphaValue = 0
+    panel.orderFrontRegardless()
+    NSAnimationContext.runAnimationGroup { context in
+      context.duration = 0.15
+      panel.animator().alphaValue = 1
+    }
+    if check { body.drawCheck() }
+    current = panel
+    serial += 1
+    let mine = serial
+    guard time > 0 else { return }
+    DispatchQueue.main.asyncAfter(deadline: .now() + max(time, Double(text.count) * 0.045)) { if mine == serial { hide() } }
+  }
+
+  static func hide() {
+    guard let old = current else { return }
+    current = nil
+    NSAnimationContext.runAnimationGroup({ context in
+      context.duration = 0.2
+      old.animator().alphaValue = 0
+    }) { old.orderOut(nil) }
+  }
+}
+
+private final class ProToastBody: NSView {
+  var text = ""
+  var font = NSFont.systemFont(ofSize: 15)
+  var icon: ProGlass.Icon?
+  var check = false
+  var good = true
+  override var isFlipped: Bool { true }
+
+  override func draw(_ dirtyRect: NSRect) {
+    let shape = NSBezierPath(roundedRect: bounds, xRadius: bounds.height / 2, yRadius: bounds.height / 2)
+    ProGlass.gradient([(NSColor(pro: 0x141A3C, 0.9), 0), (NSColor(pro: 0x0B1748, 0.9), 1)], shape, 90)
+    let rim = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.75, dy: 0.75), xRadius: bounds.height / 2, yRadius: bounds.height / 2)
+    rim.lineWidth = 1.5
+    (good ? NSColor(pro: 0x6F8DF0) : NSColor.systemOrange).withAlphaComponent(0.9).setStroke()
+    rim.stroke()
+    var x: CGFloat = 24
+    if let icon = icon { ProGlass.draw(icon, NSPoint(x: 32, y: bounds.midY), 20, .white); x = 52 }
+    if check { x = 58 }
+    ProGlass.text(text, NSRect(x: x, y: 0, width: bounds.width - x - 20, height: bounds.height), font, .white, x > 24 ? .left : .center)
+  }
+
+  /// A green circle whose tick draws itself.
+  func drawCheck() {
+    wantsLayer = true
+    let disc = CAShapeLayer()
+    disc.path = CGPath(ellipseIn: CGRect(x: 0, y: 0, width: 28, height: 28), transform: nil)
+    disc.fillColor = NSColor.systemGreen.cgColor
+    disc.frame = CGRect(x: 18, y: 9, width: 28, height: 28)
+    let tick = CAShapeLayer(), path = CGMutablePath()
+    path.move(to: CGPoint(x: 8, y: 14.5))
+    path.addLine(to: CGPoint(x: 12.4, y: 19))
+    path.addLine(to: CGPoint(x: 20.4, y: 10))
+    tick.path = path
+    tick.fillColor = nil
+    tick.strokeColor = CGColor(gray: 1, alpha: 1)
+    tick.lineWidth = 3
+    tick.lineCap = .round
+    tick.lineJoin = .round
+    disc.addSublayer(tick)
+    layer?.addSublayer(disc)
+    let pop = CAKeyframeAnimation(keyPath: "transform.scale")
+    pop.values = [0.2, 1.2, 1]
+    pop.duration = 0.3
+    disc.add(pop, forKey: "pop")
+    let write = CABasicAnimation(keyPath: "strokeEnd")
+    write.fromValue = 0
+    write.toValue = 1
+    write.duration = 0.28
+    write.beginTime = CACurrentMediaTime() + 0.15
+    write.fillMode = .backwards
+    tick.add(write, forKey: "write")
+  }
+}
+
+/// Glowing frame while a page is held over a video or picture.
+final class ProDropHint: NSView {
+  private let text: String
+  private init(_ frame: NSRect, _ text: String) { self.text = text; super.init(frame: frame) }
+  required init?(coder: NSCoder) { return nil }
+  override var isFlipped: Bool { true }
+  override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+  static func show(_ view: NSView, _ text: String) {
+    hide(view)
+    let hint = ProDropHint(view.bounds, text)
+    hint.autoresizingMask = [.width, .height]
+    view.addSubview(hint, positioned: .above, relativeTo: nil)
+  }
+  static func hide(_ view: NSView) { view.subviews.filter { $0 is ProDropHint }.forEach { $0.removeFromSuperview() } }
+
+  override func draw(_ dirtyRect: NSRect) {
+    let small = bounds.height < 260
+    let outer = NSBezierPath(roundedRect: bounds.insetBy(dx: 3, dy: 3), xRadius: 12, yRadius: 12)
+    NSColor(pro: 0x0A1238, 0.35).setFill()
+    outer.fill()
+    let ring = NSBezierPath(roundedRect: bounds.insetBy(dx: 3, dy: 3), xRadius: 12, yRadius: 12)
+    ring.append(NSBezierPath(roundedRect: bounds.insetBy(dx: 7, dy: 7), xRadius: 9, yRadius: 9))
+    ring.windingRule = .evenOdd
+    ProGlass.gradient([(NSColor(pro: 0x9A72EE), 0), (NSColor(pro: 0x48C8EE), 1)], ring, 0)
+    let font = NSFont.systemFont(ofSize: small ? 14 : 19, weight: .semibold), h: CGFloat = small ? 34 : 48
+    let w = min(bounds.width - 30, ceil((text as NSString).size(withAttributes: [.font: font]).width) + h)
+    let r = NSRect(x: bounds.midX - w / 2, y: bounds.midY - h / 2, width: w, height: h)
+    ProGlass.gradient([(NSColor(pro: 0x9A72EE, 0.95), 0), (NSColor(pro: 0x48C8EE, 0.95), 1)], NSBezierPath(roundedRect: r, xRadius: h / 2, yRadius: h / 2), 0)
+    ProGlass.text(text, r, font, .white, .center)
+  }
+}
+
+enum ProDrop {
+  static func isPage(_ url: URL) -> Bool { ["html", "htm"].contains(url.pathExtension.lowercased()) }
+  /// Only if nothing else is dragged along.
+  static func pages(_ urls: [URL]) -> [URL]? { !urls.isEmpty && urls.allSatisfy(isPage) ? urls : nil }
+  static func pages(_ info: NSDraggingInfo) -> [URL]? {
+    pages(info.draggingPasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? [])
+  }
 }
 
 // MARK: - Entry points
 
-final class ProPrompts {
+final class ProPrompts: NSObject {
   static let shared = ProPrompts()
-  private var opened = [ProPromptWindow]()
-  private var loaded: ProPromptStore?
+  private var loaded: ProStore?
+  private var failed = false
 
-  var store: ProPromptStore? {
+  var store: ProStore? {
     if let store = loaded { return store }
+    guard !failed else { return nil }
     do {
-      let store = try ProPromptStore(root: Utility.appSupportDirUrl.appendingPathComponent("Prompts", isDirectory: true),
-                                     temp: FileManager.default.temporaryDirectory.appendingPathComponent("IINAProPrompt", isDirectory: true))
+      let base = Utility.appSupportDirUrl
+      let store = try ProStore(root: base.appendingPathComponent("Seiten", isDirectory: true),
+                               temp: FileManager.default.temporaryDirectory.appendingPathComponent("IINAProSeiten", isDirectory: true))
       loaded = store
+      // The boxes of version 1.1 are not used any more.
+      try? FileManager.default.removeItem(at: base.appendingPathComponent("Prompts", isDirectory: true))
       if store.unreadable > 0 {
         ProMedia.notify("\(store.unreadable) gespeicherte Prompts sind nicht lesbar. Sie bleiben unverändert erhalten.")
       }
       return store
     } catch {
+      failed = true
       NSApp.presentError(error)
       return nil
     }
   }
 
+  /// Right click in Finder, with or without a page.
+  func service(_ urls: [URL]) {
+    let pages = urls.filter { ProDrop.isPage($0) }, files = urls.filter { ProKind.of($0) != nil }
+    if files.isEmpty {
+      NSApp.activate(ignoringOtherApps: true)
+      ProMedia.notify(pages.isEmpty ? "Das geht mit Videos, Bildern und Tönen." : "Markiere im Finder das Video und die HTML zusammen und klicke dann rechts.")
+    } else if pages.isEmpty {
+      NSApp.activate(ignoringOtherApps: true)
+      files.prefix(5).forEach { open($0) }
+    } else { assign(pages, to: files, over: nil) }
+  }
+
   func open(_ url: URL) {
-    let type = Utility.mediaType(forExtension: url.pathExtension.lowercased())
-    guard url.isFileURL, type == .video || type == .audio, FileManager.default.isReadableFile(atPath: url.path) else {
-      ProMedia.notify("Ein Prompt lässt sich nur zu Video- und Audiodateien speichern.")
+    guard url.isFileURL, ProKind.of(url) != nil, FileManager.default.isReadableFile(atPath: url.path) else {
+      ProMedia.notify("Einen Prompt gibt es nur zu Videos, Bildern und Tönen.")
       return
     }
-    NSApp.activate(ignoringOtherApps: true)
-    let path = url.standardizedFileURL.path
-    if let window = opened.first(where: { $0.prompt.path == path }) { window.focus(); return }
     guard let store = store else { return }
-    let window = ProPromptWindow(store, store.record(for: url, isAudio: type == .audio))
-    opened.append(window)
-    window.focus()
+    if let page = store.find(url, deep: true) { ProPageWindow.open(store, page, url) } else { ProAssignWindow.open(url) }
   }
 
-  func openCurrent() {
-    guard let url = PlayerCore.active.info.currentURL, url.isFileURL else { NSSound.beep(); return }
-    open(url)
+  func page(_ url: URL) -> ProPage? { store?.find(url) }
+
+  /// The entries for one file in a right click menu.
+  func fill(_ menu: NSMenu, _ url: URL) {
+    let has = page(url) != nil
+    func add(_ title: String, _ action: Selector) {
+      let row = menu.addItem(withTitle: title, action: action, keyEquivalent: "")
+      row.target = self
+      row.representedObject = url
+    }
+    add(has ? "Prompt und Referenzen ansehen" : "Prompt und Referenzen hinzufügen …", #selector(menuOpen(_:)))
+    if has {
+      add("Prompt kopieren", #selector(menuCopy(_:)))
+      add("Prompt exportieren", #selector(menuExport(_:)))
+      add("Prompts vergleichen …", #selector(menuCompare(_:)))
+      add("Andere HTML zuweisen …", #selector(menuAssign(_:)))
+      add("Prompt entfernen …", #selector(menuRemove(_:)))
+    }
+    if ProKind.of(url) != nil, let store = store, !store.all.isEmpty { add("Wo habe ich das benutzt?", #selector(menuUses(_:))) }
   }
 
-  func closed(_ window: ProPromptWindow) {
-    opened.removeAll { $0 === window }
-    NotificationCenter.default.post(name: .proPromptChanged, object: nil)
+  private func url(_ item: NSMenuItem) -> URL? { item.representedObject as? URL }
+  @objc private func menuOpen(_ item: NSMenuItem) { url(item).map(open) }
+  @objc private func menuAssign(_ item: NSMenuItem) { url(item).map { ProAssignWindow.open($0) } }
+  @objc private func menuExport(_ item: NSMenuItem) { url(item).map(export) }
+  @objc private func menuCopy(_ item: NSMenuItem) { if let u = url(item), let p = page(u) { copy(p.prompt) } }
+  @objc private func menuCompare(_ item: NSMenuItem) { if let store = store, let u = url(item) { ProCompare.open(store, right: page(u)?.id) } }
+  @objc private func menuRemove(_ item: NSMenuItem) { url(item).map { _ = remove($0) } }
+  @objc private func menuUses(_ item: NSMenuItem) {
+    guard let u = url(item), let kind = ProKind.of(u) else { return }
+    ProToast.show("Ich suche …", time: 0)
+    DispatchQueue.global(qos: .userInitiated).async {
+      let hash = ProStore.hash(u), look = kind == .image ? ProThumb.small(u, 240).flatMap { ProThumb.look($0) } : nil
+      DispatchQueue.main.async {
+        ProToast.hide()
+        self.uses(hash, look, kind, u.lastPathComponent)
+      }
+    }
+  }
+
+  func uses(_ hash: String?, _ look: UInt64?, _ kind: ProKind, _ name: String) {
+    guard let store = store else { return }
+    let hits = store.uses(hash: hash, look: look, kind: kind)
+    guard !hits.isEmpty else { ProToast.show("„\(name)“ kommt in keinem gespeicherten Prompt vor.", good: false); return }
+    ProUsesWindow.open(name, hits.map { $0.0 })
+  }
+
+  func copy(_ text: String) {
+    guard !text.isEmpty else { NSSound.beep(); return }
+    NSPasteboard.general.clearContents()
+    NSPasteboard.general.setString(text, forType: .string)
+    ProToast.show("Prompt kopiert", over: NSApp.keyWindow, check: true, time: 1)
+  }
+
+  func remove(_ url: URL) -> Bool {
+    guard page(url) != nil else { return false }
+    let alert = NSAlert()
+    alert.messageText = "Prompt von „\(url.lastPathComponent)“ entfernen?"
+    alert.informativeText = "Der Prompt und seine Referenzen werden gelöscht, die Datei selbst bleibt. Kopien dieser Datei verlieren ihn auch."
+    alert.addButton(withTitle: "Entfernen")
+    alert.addButton(withTitle: "Abbrechen")
+    guard alert.runModal() == .alertFirstButtonReturn else { return false }
+    store?.unlink(url)
+    changed()
+    return true
+  }
+
+  func changed() { NotificationCenter.default.post(name: .proPromptChanged, object: nil) }
+
+  /// The complete page on the desktop, with the name the file has right now.
+  func export(_ url: URL) {
+    guard let store = store, let page = page(url) else { return }
+    ProToast.show("Wird exportiert …", over: NSApp.keyWindow, time: 0)
+    DispatchQueue.global(qos: .userInitiated).async {
+      let result = Result { () -> URL in
+        let temp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try store.page(page).write(to: temp)
+        defer { try? FileManager.default.removeItem(at: temp) }
+        return try ProJob.place(temp, in: ProProgress.desktop(), stem: url.deletingPathExtension().lastPathComponent, ext: "html")
+      }
+      DispatchQueue.main.async {
+        switch result {
+        case .success(let file): ProToast.show("Auf dem Schreibtisch: " + file.lastPathComponent, over: NSApp.keyWindow, check: true)
+        case .failure(let error): ProToast.hide(); ProMedia.notify("Export nicht möglich: " + error.localizedDescription)
+        }
+      }
+    }
+  }
+
+  // MARK: Assigning
+
+  private var busy = false
+
+  func assign(_ pages: [URL], to files: [URL], over window: NSWindow?, done: ((Bool) -> Void)? = nil) {
+    guard let store = store, !busy, !pages.isEmpty, !files.isEmpty else { done?(false); return }
+    let taken = files.filter { store.find($0) != nil }
+    if !taken.isEmpty {
+      NSApp.activate(ignoringOtherApps: true)
+      let alert = NSAlert()
+      alert.messageText = taken.count == 1 ? "„\(taken[0].lastPathComponent)“ hat schon einen Prompt." : "\(taken.count) Dateien haben schon einen Prompt."
+      alert.informativeText = "Soll er durch die neue HTML ersetzt werden?"
+      alert.addButton(withTitle: "Ersetzen")
+      alert.addButton(withTitle: "Abbrechen")
+      guard alert.runModal() == .alertFirstButtonReturn else { done?(false); return }
+    }
+    busy = true
+    ProToast.show("Wird zugewiesen …", over: window, time: 0)
+    let compare = pages.count > 1
+    DispatchQueue.global(qos: .userInitiated).async {
+      var built = [(URL, ProPage)](), errors = [String]()
+      for url in pages {
+        do { built.append((url, try store.build(url))) } catch { errors.append(url.lastPathComponent + ": " + error.localizedDescription) }
+      }
+      let items = compare && !built.isEmpty ? files.map { ProMatch.describe($0) } : []
+      DispatchQueue.main.async {
+        self.busy = false
+        self.finish(built, errors, files, items, window, done)
+      }
+    }
+  }
+
+  private func finish(_ built: [(URL, ProPage)], _ errors: [String], _ files: [URL], _ items: [ProItem], _ window: NSWindow?, _ done: ((Bool) -> Void)?) {
+    guard let store = store else { return }
+    var errors = errors, plan = [(URL, ProPage, [URL])]()
+    if built.count == 1 && items.isEmpty { plan = [(built[0].0, built[0].1, files)] }
+    else if !built.isEmpty {
+      let pairs = ProMatch.pairs(built.map { $0.1 }, items)
+      for pair in pairs { plan.append((built[pair.page].0, built[pair.page].1, [files[pair.file]])) }
+      for (i, page) in built.enumerated() where !pairs.contains(where: { $0.page == i }) {
+        store.drop(page.1)
+        errors.append(page.0.lastPathComponent + ": passt zu keiner Datei eindeutig, bleibt liegen")
+      }
+    }
+    var trash = [URL](), linked = [ProPage](), count = 0
+    for (html, page, targets) in plan {
+      do {
+        try store.link(page, to: targets)
+        trash.append(html)
+        linked.append(page)
+        count += targets.count
+      } catch {
+        store.drop(page)
+        errors.append(html.lastPathComponent + ": " + error.localizedDescription)
+      }
+    }
+    if !trash.isEmpty {
+      NSWorkspace.shared.recycle(trash) { moved, _ in if !moved.isEmpty { DispatchQueue.main.async { Self.trashSound() } } }
+      changed()
+    }
+    let missing = linked.reduce(0) { $0 + $1.missing }
+    if linked.count == 1, let page = linked.first {
+      let what = page.used.isEmpty ? "Prompt" : page.used
+      ProToast.show("Zugewiesen: " + what + (count > 1 ? " · \(count) Dateien" : ""), over: window, check: true)
+    } else if !linked.isEmpty { ProToast.show("\(linked.count) Prompts zugewiesen", over: window, check: true) } else { ProToast.hide() }
+    if missing > 0 {
+      errors.append(missing == 1 ? "Eine Referenz fehlt in der HTML." : "\(missing) Referenzen fehlen in der HTML.")
+    }
+    if !errors.isEmpty {
+      DispatchQueue.main.asyncAfter(deadline: .now() + (linked.isEmpty ? 0 : 1.6)) {
+        NSApp.activate(ignoringOtherApps: true)
+        let alert = NSAlert()
+        alert.messageText = linked.isEmpty ? "Nichts zugewiesen" : "Zugewiesen, aber nicht vollständig"
+        alert.informativeText = errors.joined(separator: "\n")
+          + (missing > 0 ? "\n\nIn SingleFile muss unter „Netzwerk“ das Häkchen bei blockierten Bildern, Videos und Audios weg sein." : "")
+        alert.runModal()
+      }
+    }
+    done?(!linked.isEmpty)
+  }
+
+  private static var sound: NSSound?
+  static func trashSound() {
+    let base = "/System/Library/Components/CoreAudio.component/Contents/SharedSupport/SystemSounds/"
+    for name in ["dock/drag to trash.aif", "finder/move to trash.aif"] where FileManager.default.fileExists(atPath: base + name) {
+      sound = NSSound(contentsOfFile: base + name, byReference: true)
+      sound?.play()
+      return
+    }
   }
 
   /// The file was renamed or moved inside the app.
-  func moved(from old: String, to new: String) {
-    for window in opened where window.prompt.path == old { window.follow(new) }
-    guard let store = store else { return }
-    for value in store.all.values where value.path == old {
-      var copy = value
-      copy.path = new
-      try? store.save(copy)
-    }
-  }
-
-  func quit() {
-    opened.forEach { $0.save() }
-    loaded?.clearTemp()
-  }
+  func moved(from old: String, to new: String) { store?.moved(from: old, to: new) }
+  func quit() { loaded?.clearTemp() }
 }
 
 extension Notification.Name {
   static let proPromptChanged = Notification.Name("ProPromptChanged")
 }
 
-// MARK: - Prompt box
+// MARK: - List with small pictures
 
-final class ProPromptWindow: NSObject, NSWindowDelegate, NSTextViewDelegate, NSComboBoxDelegate {
-  private(set) var prompt: ProPrompt
-  private let store: ProPromptStore
-  private let window = ProToolWindow(contentRect: NSRect(x: 0, y: 0, width: 640, height: 760),
-                                     styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
-  private var strips = [ProKind: ProStrip]()
-  private var counts = [ProKind: NSTextField]()
-  private let body = ProPromptWindow.editor()
-  private let speech = ProPromptWindow.editor()
-  private let model = NSComboBox()
-  private let resolution = NSComboBox()
-  private let length = NSComboBox()
-  private let format = NSComboBox()
-  private let status = NSTextField(labelWithString: "")
+final class ProListView: NSScrollView, NSTableViewDataSource, NSTableViewDelegate {
+  struct Entry {
+    var image: NSImage?
+    var title: String
+    var detail: String
+    var note = ""
+    var badge = ""
+  }
+  private final class Table: NSTableView {
+    weak var list: ProListView?
+    override func keyDown(with event: NSEvent) {
+      switch event.keyCode {
+      case 49: list?.space()
+      case 36, 76: list?.take(selectedRow)
+      case 53: window?.performClose(nil)
+      default: super.keyDown(with: event)
+      }
+    }
+    override func mouseMoved(with event: NSEvent) {
+      let line = row(at: convert(event.locationInWindow, from: nil))
+      if line >= 0, line != selectedRow { selectRowIndexes([line], byExtendingSelection: false) }
+    }
+    private var area: NSTrackingArea?
+    override func updateTrackingAreas() {
+      super.updateTrackingAreas()
+      if let old = area { removeTrackingArea(old) }
+      let next = NSTrackingArea(rect: .zero, options: [.mouseMoved, .activeInKeyWindow, .inVisibleRect], owner: self, userInfo: nil)
+      addTrackingArea(next)
+      area = next
+    }
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { false }
+  }
+  private final class Line: NSTableRowView {
+    override var isEmphasized: Bool { get { true } set {} }
+    override func drawSelection(in dirtyRect: NSRect) {
+      ProGlass.gradient([(NSColor(pro: 0x9A72EE, 0.55), 0), (NSColor(pro: 0x48C8EE, 0.5), 1)],
+                        NSBezierPath(roundedRect: bounds.insetBy(dx: 4, dy: 2), xRadius: 10, yRadius: 10), 0)
+    }
+  }
+  private let table = Table()
+  var entries = [Entry]() {
+    didSet {
+      let old = table.selectedRow
+      table.reloadData()
+      if !entries.isEmpty { table.selectRowIndexes([max(0, min(old, entries.count - 1))], byExtendingSelection: false) }
+    }
+  }
+  var pick: ((Int) -> Void)?
+  var look: ((Int) -> Void)?
+  var selected: Int { table.selectedRow }
+  var first: NSResponder { table }
+
+  init() {
+    super.init(frame: NSRect(x: 0, y: 0, width: 500, height: 300))
+    let column = NSTableColumn(identifier: .init("c"))
+    column.resizingMask = .autoresizingMask
+    table.addTableColumn(column)
+    table.list = self
+    table.headerView = nil
+    table.rowHeight = 66
+    table.backgroundColor = .clear
+    table.dataSource = self
+    table.delegate = self
+    table.target = self
+    table.action = #selector(clicked)
+    table.intercellSpacing = NSSize(width: 0, height: 2)
+    table.columnAutoresizingStyle = .uniformColumnAutoresizingStyle
+    documentView = table
+    drawsBackground = false
+    hasVerticalScroller = true
+    wantsLayer = true
+    layer?.cornerRadius = 10
+    layer?.backgroundColor = NSColor(white: 1, alpha: 0.06).cgColor
+  }
+  required init?(coder: NSCoder) { return nil }
+
+  @objc private func clicked() { take(table.clickedRow) }
+  fileprivate func take(_ i: Int) { if entries.indices.contains(i) { pick?(i) } }
+  fileprivate func space() { if entries.indices.contains(table.selectedRow) { look?(table.selectedRow) } }
+  func numberOfRows(in tableView: NSTableView) -> Int { entries.count }
+  func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? { Line() }
+
+  func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
+    guard entries.indices.contains(row) else { return nil }
+    let entry = entries[row]
+    let picture = NSImageView()
+    picture.image = entry.image ?? NSImage(systemSymbolName: "doc.richtext", accessibilityDescription: nil)
+    picture.contentTintColor = NSColor(white: 1, alpha: 0.8)
+    picture.imageScaling = .scaleProportionallyUpOrDown
+    picture.translatesAutoresizingMaskIntoConstraints = false
+    picture.widthAnchor.constraint(equalToConstant: 72).isActive = true
+    picture.heightAnchor.constraint(equalToConstant: 50).isActive = true
+    let title = ProLook.label(entry.title, 13, bold: true), detail = ProLook.label(entry.detail, 12, dim: true), note = ProLook.label(entry.note, 11, dim: true)
+    detail.lineBreakMode = .byTruncatingTail
+    var top: [NSView] = [title]
+    if !entry.badge.isEmpty {
+      let badge = ProLook.label(" ✓ " + entry.badge + " ", 11, bold: true)
+      badge.wantsLayer = true
+      badge.layer?.cornerRadius = 7
+      badge.layer?.backgroundColor = NSColor.systemGreen.withAlphaComponent(0.75).cgColor
+      badge.setContentCompressionResistancePriority(.required, for: .horizontal)
+      top.append(badge)
+    }
+    let words = NSStackView(views: [ProLook.row(top), detail, note])
+    words.orientation = .vertical
+    words.alignment = .leading
+    words.spacing = 2
+    let cell = ProLook.row([picture, words], spacing: 12)
+    cell.edgeInsets = NSEdgeInsets(top: 4, left: 14, bottom: 4, right: 14)
+    return cell
+  }
+}
+
+// MARK: - Choosing a page for one file
+
+final class ProAssignWindow: NSObject, NSWindowDelegate {
+  private static var open = [ProAssignWindow]()
+  private struct Page {
+    var url: URL
+    var date: Date
+    var entry: ProListView.Entry
+    var read = false
+    var fits = false
+  }
+  private let file: URL
+  private var window: ProToolWindow!
+  private let list = ProListView()
+  private let empty = ProLook.label("", 13, dim: true)
+  private var pages = [Page]()
   private let queue = OperationQueue()
-  private var pending: Timer?
-  private var stored: ProPrompt
+  private var watch: DispatchSourceFileSystemObject?
+  private lazy var size = Int(ProStore.size(file.path))
+  private var hash: String?
+  private let lock = NSLock()
+  private static let day: DateFormatter = {
+    let f = DateFormatter()
+    f.locale = Locale(identifier: "de_DE")
+    f.dateStyle = .medium
+    f.timeStyle = .short
+    f.doesRelativeDateFormatting = true
+    return f
+  }()
 
-  init(_ store: ProPromptStore, _ prompt: ProPrompt) {
-    self.store = store
-    self.prompt = prompt
-    stored = prompt
+  static func open(_ url: URL) {
+    if let old = open.first(where: { $0.file == url }) { old.window.makeKeyAndOrderFront(nil); return }
+    let item = ProAssignWindow(url)
+    open.append(item)
+    NSApp.activate(ignoringOtherApps: true)
+    item.window.makeKeyAndOrderFront(nil)
+    item.window.makeFirstResponder(item.list.first)
+  }
+
+  private init(_ url: URL) {
+    file = url
     super.init()
-    queue.maxConcurrentOperationCount = 1
-    build()
+    queue.maxConcurrentOperationCount = 2
+    window = ProLook.window(NSSize(width: 640, height: 560), "Prompt und Referenzen hinzufügen", delegate: self, min: NSSize(width: 460, height: 360))
+    let drop = ProDropArea()
+    drop.dropped = { [weak self] in self?.assign($0) }
+    window.contentView?.addSubview(drop)
+    drop.frame = window.contentView?.bounds ?? .zero
+    drop.autoresizingMask = [.width, .height]
+    let stack = ProLook.fill(window)
+    ProLook.add(stack, ProLook.label(url.lastPathComponent, 15, bold: true), gap: 2)
+    ProLook.add(stack, ProLook.label("Klicke die HTML an, die dazu gehört. Leertaste zeigt sie vorher an.", 12, dim: true), gap: 12)
+    ProLook.add(stack, list, gap: 12)
+    list.setContentHuggingPriority(.init(1), for: .vertical)
+    empty.alignment = .center
+    empty.maximumNumberOfLines = 3
+    empty.lineBreakMode = .byWordWrapping
+    empty.translatesAutoresizingMaskIntoConstraints = false
+    window.contentView?.addSubview(empty)
+    NSLayoutConstraint.activate([empty.centerXAnchor.constraint(equalTo: list.centerXAnchor), empty.centerYAnchor.constraint(equalTo: list.centerYAnchor),
+                                 empty.widthAnchor.constraint(lessThanOrEqualTo: list.widthAnchor, constant: -40)])
+    ProLook.add(stack, ProLook.row([ProLook.label("Du kannst auch eine HTML hier hineinziehen.", 12, dim: true), ProLook.space(),
+                                    ProButton("Andere HTML wählen …", self, #selector(choose))]))
+    list.pick = { [weak self] i in self.map { $0.assign([$0.pages[i].url]) } }
+    list.look = { [weak self] i in self.map { ProPageViewer.toggle($0.pages[i].url, $0.pages[i].entry.title) } }
+    refresh()
+    if let folder = Self.folder {
+      let fd = Darwin.open(folder.path, O_EVTONLY)
+      if fd >= 0 {
+        let source = DispatchSource.makeFileSystemObjectSource(fileDescriptor: fd, eventMask: [.write, .rename], queue: .main)
+        source.setCancelHandler { Darwin.close(fd) }
+        source.setEventHandler { [weak self] in DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self?.refresh() } }
+        watch = source
+        source.resume()
+      }
+    }
+  }
+
+  private static var folder: URL? { FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask).first }
+
+  private func refresh() {
+    var found = [(URL, Date)](), denied = false
+    do {
+      if let folder = Self.folder {
+        for url in try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: [.contentModificationDateKey, .addedToDirectoryDateKey],
+                                                               options: .skipsHiddenFiles) where ProDrop.isPage(url) {
+          let v = try? url.resourceValues(forKeys: [.contentModificationDateKey, .addedToDirectoryDateKey])
+          found.append((url, v?.addedToDirectoryDate ?? v?.contentModificationDate ?? .distantPast))
+        }
+      }
+    } catch { denied = true }
+    found.sort { $0.1 > $1.1 }
+    let old = pages
+    pages = found.prefix(30).map { url, date in
+      old.first { $0.url == url && $0.date == date } ??
+        Page(url: url, date: date, entry: ProListView.Entry(title: url.deletingPathExtension().lastPathComponent, detail: "Wird gelesen …", note: Self.day.string(from: date)))
+    }
+    empty.stringValue = !pages.isEmpty ? "" : denied ? "IINA Pro darf deine Downloads noch nicht lesen. Erlaube es in der Abfrage von macOS oder zieh die HTML hier hinein."
+      : "In Downloads liegt keine HTML. Speichere die Seite mit SingleFile oder zieh eine HTML hier hinein."
     show()
-  }
-
-  func focus() {
-    window.makeKeyAndOrderFront(nil)
-    window.makeFirstResponder(body.documentView)
-  }
-
-  func follow(_ path: String) {
-    prompt.path = path
-    window.title = "Prompt · " + prompt.name
-  }
-
-  private static func editor() -> NSScrollView {
-    let scroll = NSTextView.scrollableTextView()
-    scroll.borderType = .bezelBorder
-    if let view = scroll.documentView as? NSTextView {
-      view.isRichText = false
-      view.importsGraphics = false
-      view.allowsUndo = true
-      view.usesFindBar = true
-      view.font = .systemFont(ofSize: 13)
-      view.textContainerInset = NSSize(width: 4, height: 6)
-      // A prompt must stay exactly as pasted.
-      view.isAutomaticQuoteSubstitutionEnabled = false
-      view.isAutomaticDashSubstitutionEnabled = false
-      view.isAutomaticTextReplacementEnabled = false
-      view.isAutomaticSpellingCorrectionEnabled = false
-      view.isContinuousSpellCheckingEnabled = false
-      view.isAutomaticLinkDetectionEnabled = false
-      view.isAutomaticDataDetectionEnabled = false
-    }
-    return scroll
-  }
-
-  private func text(_ scroll: NSScrollView) -> NSTextView { scroll.documentView as! NSTextView }
-
-  private func heading(_ title: String, _ extra: [NSView] = []) -> NSView {
-    let label = NSTextField(labelWithString: title)
-    label.font = .boldSystemFont(ofSize: 13)
-    let space = NSView()
-    space.setContentHuggingPriority(.init(1), for: .horizontal)
-    let row = NSStackView(views: [label, space] + extra)
-    row.orientation = .horizontal
-    return row
-  }
-
-  private func button(_ title: String, _ action: Selector) -> NSButton {
-    let b = NSButton(title: title, target: self, action: action)
-    b.bezelStyle = .rounded
-    b.controlSize = .small
-    b.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
-    return b
-  }
-
-  private func build() {
-    window.isReleasedWhenClosed = false
-    window.delegate = self
-    window.title = "Prompt · " + prompt.name
-    window.minSize = NSSize(width: 520, height: 600)
-    let stack = NSStackView()
-    stack.orientation = .vertical
-    stack.alignment = .leading
-    stack.spacing = 7
-    stack.edgeInsets = NSEdgeInsets(top: 14, left: 16, bottom: 12, right: 16)
-    stack.translatesAutoresizingMaskIntoConstraints = false
-    func add(_ view: NSView, gap: CGFloat = 7) {
-      stack.addArrangedSubview(view)
-      view.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -32).isActive = true
-      stack.setCustomSpacing(gap, after: view)
-    }
-    add(heading(prompt.name, [button("Vom letzten übernehmen", #selector(takeOver)), button("Vergleichen …", #selector(compare))]), gap: 12)
-
-    let kinds: [(ProKind, String, String)] = prompt.isAudio
-      ? [(.audio, "Audios", "WAV oder MP3 hier hineinziehen")]
-      : [(.image, "Bilder", "Bilder hier hineinziehen"), (.video, "Videos", "Videos hier hineinziehen")]
-    for (kind, title, hint) in kinds {
-      let count = NSTextField(labelWithString: "")
-      count.textColor = .secondaryLabelColor
-      counts[kind] = count
-      let plus = button("Hinzufügen …", #selector(choose(_:)))
-      plus.identifier = NSUserInterfaceItemIdentifier(kind.rawValue)
-      add(heading(title, [count, plus]))
-      let strip = ProStrip(hint: hint, acceptsFiles: true)
-      strips[kind] = strip
-      strip.dropped = { [weak self] urls, index in self?.importFiles(urls, kind, at: index) }
-      strip.reordered = { [weak self] from, to in self?.reorder(kind, from, to) }
-      strip.removed = { [weak self] index in self?.remove(kind, index) }
-      strip.opened = { [weak self] index in
-        guard let self = self, let url = self.file(kind, index) else { return }
-        ProPeek.show(url, kind: kind)
-      }
-      strip.fileFor = { [weak self] index in self?.file(kind, index) }
-      add(strip, gap: 12)
-    }
-
-    let copy = button("Kopieren", #selector(copyPrompt))
-    if prompt.isAudio {
-      add(heading("Text", [button("Kopieren", #selector(copySpeech))]))
-      add(speech, gap: 12)
-      speech.heightAnchor.constraint(greaterThanOrEqualToConstant: 90).isActive = true
-      addModel(add)
-      add(heading("Prompt", [copy]))
-      add(body, gap: 8)
-      speech.heightAnchor.constraint(equalTo: body.heightAnchor).isActive = true
-    } else {
-      add(heading("Prompt", [copy]))
-      add(body, gap: 12)
-      let row = NSStackView()
-      row.orientation = .horizontal
-      row.distribution = .fillEqually
-      row.spacing = 10
-      let boxes: [(String, NSComboBox, [String])] = [
-        ("Auflösung", resolution, ["480p", "720p", "1080p", "1440p", "4K"]),
-        ("Länge", length, ["4 s", "5 s", "8 s", "10 s", "12 s", "15 s", "20 s", "30 s"]),
-        ("Format", format, ["16:9", "9:16", "1:1", "4:3", "3:4", "21:9"])
-      ]
-      for (title, box, values) in boxes {
-        box.addItems(withObjectValues: values)
-        box.numberOfVisibleItems = 10
-        box.completes = false
-        box.delegate = self
-        let label = NSTextField(labelWithString: title)
-        label.font = .systemFont(ofSize: 11)
-        label.textColor = .secondaryLabelColor
-        let column = NSStackView(views: [label, box])
-        column.orientation = .vertical
-        column.alignment = .leading
-        column.spacing = 3
-        box.widthAnchor.constraint(equalTo: column.widthAnchor).isActive = true
-        row.addArrangedSubview(column)
-      }
-      add(row, gap: 12)
-      addModel(add)
-    }
-    body.heightAnchor.constraint(greaterThanOrEqualToConstant: 90).isActive = true
-    body.setContentHuggingPriority(.init(1), for: .vertical)
-    status.textColor = .secondaryLabelColor
-    status.font = .systemFont(ofSize: 11)
-    status.lineBreakMode = .byTruncatingTail
-    status.setContentCompressionResistancePriority(.init(1), for: .horizontal)
-    add(status)
-
-    let host = NSView(frame: NSRect(x: 0, y: 0, width: 640, height: 760))
-    host.addSubview(stack)
-    NSLayoutConstraint.activate([
-      stack.leadingAnchor.constraint(equalTo: host.leadingAnchor), stack.trailingAnchor.constraint(equalTo: host.trailingAnchor),
-      stack.topAnchor.constraint(equalTo: host.topAnchor), stack.bottomAnchor.constraint(equalTo: host.bottomAnchor)
-    ])
-    window.contentView = host
-    text(body).delegate = self
-    text(speech).delegate = self
-    if let area = NSScreen.main?.visibleFrame, area.height < 800 {
-      window.setContentSize(NSSize(width: 640, height: max(600, area.height - 60)))
-    }
-    window.center()
-  }
-
-  private func addModel(_ add: (NSView, CGFloat) -> Void) {
-    add(heading("Modell"), 7)
-    model.placeholderString = prompt.isAudio ? "Name des Modells" : "z. B. Seedance 2.5"
-    model.addItems(withObjectValues: store.models)
-    model.completes = true
-    model.delegate = self
-    add(model, 12)
+    for page in pages where !page.read { read(page.url) }
   }
 
   private func show() {
-    text(body).string = prompt.prompt
-    text(speech).string = prompt.text
-    model.stringValue = prompt.model
-    resolution.stringValue = prompt.resolution
-    length.stringValue = prompt.length
-    format.stringValue = prompt.format
-    ProKind.allCases.forEach(showRefs)
+    pages.sort { ($0.fits ? 1 : 0, $0.date) > ($1.fits ? 1 : 0, $1.date) }
+    list.entries = pages.map { $0.entry }
   }
 
-  private func showRefs(_ kind: ProKind) {
-    guard let strip = strips[kind] else { return }
-    strip.items = prompt[kind].enumerated().map { index, ref in
-      let symbol = kind == .audio ? "waveform" : kind == .video ? "film" : "photo"
-      return ProStrip.Item(title: label(kind, index),
-                           image: ref.thumb.flatMap { NSImage(data: $0) } ?? NSImage(systemSymbolName: symbol, accessibilityDescription: nil),
-                           tip: ref.name + "\nKlicken zum Ansehen, ziehen zum Verschieben oder in den Browser")
+  private func read(_ url: URL) {
+    let file = self.file, size = self.size
+    queue.addOperation { [weak self] in
+      guard let owner = self else { return }
+      var entry: ProListView.Entry?, fits = false
+      autoreleasepool {
+        guard let data = try? Data(contentsOf: url, options: .mappedIfSafe), let page = try? ProHTML(data, quick: true) else { return }
+        fits = page.contains(size) {
+          owner.lock.lock()
+          defer { owner.lock.unlock() }
+          if owner.hash == nil { owner.hash = ProStore.hash(file) }
+          return owner.hash
+        }
+        let used = ProKind.allCases.compactMap { k in page.hitCount(k) > 0 ? k.count(page.hitCount(k)) : nil }.joined(separator: ", ")
+        let text = (page.texts.first?.text ?? "").replacingOccurrences(of: "\n", with: " ")
+        entry = ProListView.Entry(title: page.model.isEmpty ? page.title : page.model, detail: text.isEmpty ? "Kein Text" : String(text.prefix(200)), note: used)
+        if let preview = page.preview() { entry?.image = NSImage(data: preview) }
+      }
+      DispatchQueue.main.async {
+        guard let self = self, let i = self.pages.firstIndex(where: { $0.url == url }) else { return }
+        let day = Self.day.string(from: self.pages[i].date)
+        if var entry = entry {
+          entry.note = entry.note.isEmpty ? day : day + "  ·  " + entry.note
+          if fits { entry.badge = "passt genau" }
+          self.pages[i].entry = entry
+          self.pages[i].fits = fits
+        } else { self.pages[i].entry.detail = "Ohne Prompt" }
+        self.pages[i].read = true
+        self.show()
+      }
     }
-    counts[kind]?.stringValue = "\(prompt[kind].count) von \(ProPrompt.limit)"
   }
 
-  private func label(_ kind: ProKind, _ index: Int) -> String { kind.rawValue + String(index + 1) }
+  private func assign(_ urls: [URL]) {
+    ProPageViewer.close()
+    ProPrompts.shared.assign(urls, to: [file], over: window) { [weak self] ok in if ok { self?.window.close() } }
+  }
 
-  private func file(_ kind: ProKind, _ index: Int) -> URL? {
-    guard prompt[kind].indices.contains(index) else { return nil }
-    do { return try store.export(prompt[kind][index], label: label(kind, index)) } catch {
-      DispatchQueue.main.async { NSApp.presentError(error) }
+  @objc private func choose() {
+    let panel = NSOpenPanel()
+    panel.allowedFileTypes = ["html", "htm"]
+    panel.directoryURL = Self.folder
+    panel.beginSheetModal(for: window) { [weak self] answer in
+      if answer == .OK, let url = panel.url { DispatchQueue.main.async { self?.assign([url]) } }
+    }
+  }
+
+  func windowWillClose(_ notification: Notification) {
+    ProPageViewer.close()
+    queue.cancelAllOperations()
+    watch?.cancel()
+    Self.open.removeAll { $0 === self }
+  }
+}
+
+/// Takes pages dropped anywhere on a window.
+final class ProDropArea: NSView {
+  var dropped: (([URL]) -> Void)?
+  override init(frame: NSRect) {
+    super.init(frame: frame)
+    registerForDraggedTypes([.fileURL])
+  }
+  required init?(coder: NSCoder) { return nil }
+  override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
+    guard ProDrop.pages(sender) != nil, let host = window?.contentView else { return [] }
+    ProDropHint.show(host, "Prompt zuweisen")
+    return .copy
+  }
+  override func draggingExited(_ sender: NSDraggingInfo?) { window?.contentView.map(ProDropHint.hide) }
+  override func draggingEnded(_ sender: NSDraggingInfo) { window?.contentView.map(ProDropHint.hide) }
+  override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
+    guard let urls = ProDrop.pages(sender) else { return false }
+    DispatchQueue.main.async { self.dropped?(urls) }
+    return true
+  }
+}
+
+// MARK: - The saved page itself, without any network
+
+final class ProPageViewer: NSObject, NSWindowDelegate, WKNavigationDelegate {
+  private static var current: ProPageViewer?
+  private let window: ProToolWindow
+  private let web: WKWebView
+  private let url: URL
+  private static let rules = """
+  [{"trigger":{"url-filter":"^(https?|wss?|ftp):"},"action":{"type":"block"}}]
+  """
+
+  static func toggle(_ url: URL, _ title: String) {
+    if current?.url == url { close(); return }
+    show(url, title)
+  }
+  static func show(_ url: URL, _ title: String) {
+    close()
+    let item = ProPageViewer(url, title)
+    current = item
+    item.window.makeKeyAndOrderFront(nil)
+  }
+  static func close() { current?.window.close() }
+
+  private init(_ url: URL, _ title: String) {
+    self.url = url
+    let setup = WKWebViewConfiguration()
+    setup.websiteDataStore = .nonPersistent()
+    setup.defaultWebpagePreferences.allowsContentJavaScript = false
+    web = ProWeb(frame: NSRect(x: 0, y: 0, width: 1080, height: 760), configuration: setup)
+    window = ProToolWindow(contentRect: web.frame, styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
+    super.init()
+    window.isReleasedWhenClosed = false
+    window.appearance = NSAppearance(named: .darkAqua)
+    window.title = title
+    window.contentView = web
+    window.delegate = self
+    window.center()
+    web.navigationDelegate = self
+    WKContentRuleListStore.default().compileContentRuleList(forIdentifier: "IINAProOffline", encodedContentRuleList: Self.rules) { [weak self] list, _ in
+      // Without the block nothing is shown, a saved page must not contact anyone.
+      guard let self = self, let list = list else { return }
+      self.web.configuration.userContentController.add(list)
+      self.web.loadFileURL(url, allowingReadAccessTo: url)
+      self.window.makeFirstResponder(self.web)
+    }
+  }
+
+  func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
+    let scheme = action.request.url?.scheme ?? ""
+    decisionHandler(action.navigationType == .other && ["file", "about", "data", "blob"].contains(scheme) ? .allow : .cancel)
+  }
+
+  func windowWillClose(_ notification: Notification) {
+    web.stopLoading()
+    if Self.current === self { Self.current = nil }
+  }
+}
+
+private final class ProWeb: WKWebView {
+  override func keyDown(with event: NSEvent) {
+    if event.keyCode == 49 || event.keyCode == 53 { window?.performClose(nil) } else { super.keyDown(with: event) }
+  }
+}
+
+// MARK: - Prompt and references of one file
+
+final class ProPageWindow: NSObject, NSWindowDelegate {
+  private static var open = [ProPageWindow]()
+  private let store: ProStore
+  private var page: ProPage
+  private let file: URL
+  private var window: ProToolWindow!
+  private var strips = [ProItem.Role: ProStrip]()
+  private var heads = [ProItem.Role: NSTextField]()
+  private let more = ProButton("Weitere Medien der Seite", nil, nil)
+  private var observer: NSObjectProtocol?
+
+  static func open(_ store: ProStore, _ page: ProPage, _ file: URL) {
+    if let old = open.first(where: { $0.file == file }) {
+      if old.page.id == page.id { old.window.makeKeyAndOrderFront(nil); return }
+      old.window.close()
+    }
+    let item = ProPageWindow(store, page, file)
+    open.append(item)
+    NSApp.activate(ignoringOtherApps: true)
+    item.window.makeKeyAndOrderFront(nil)
+  }
+
+  private init(_ store: ProStore, _ page: ProPage, _ file: URL) {
+    self.store = store
+    self.page = page
+    self.file = file
+    super.init()
+    let many = page.items(.used).isEmpty ? 0 : 1
+    window = ProLook.window(NSSize(width: 760, height: CGFloat(560 + many * 130)), "Prompt · " + file.lastPathComponent, delegate: self, min: NSSize(width: 640, height: 480))
+    let stack = ProLook.fill(window)
+    ProLook.add(stack, ProLook.label(file.lastPathComponent, 16, bold: true), gap: 2)
+    let line = [page.model, Self.day(page.saved)].filter { !$0.isEmpty }.joined(separator: "  ·  ")
+    ProLook.add(stack, ProLook.label(line, 12, dim: true), gap: 10)
+    var buttons: [NSView] = [ProButton("Prompt kopieren", strong: true, self, #selector(copyPrompt))]
+    if URL(string: page.url)?.scheme?.hasPrefix("http") == true { buttons.append(ProButton("Nochmal machen", self, #selector(again))) }
+    buttons += [ProButton("Originalseite", self, #selector(original)), ProButton("Vergleichen …", self, #selector(compare)),
+                ProButton("Exportieren", self, #selector(export)), ProLook.space()]
+    ProLook.add(stack, ProLook.row(buttons), gap: 12)
+    let reader = ProLook.reader()
+    let text = NSMutableAttributedString()
+    let small: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 11, weight: .semibold), .foregroundColor: NSColor(pro: 0x8FD8F5)]
+    let normal: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 14), .foregroundColor: NSColor.white]
+    for (i, t) in page.texts.enumerated() {
+      if page.texts.count > 1 { text.append(NSAttributedString(string: (i > 0 ? "\n\n" : "") + t.label.uppercased() + "\n", attributes: small)) }
+      text.append(NSAttributedString(string: t.text, attributes: normal))
+    }
+    if page.texts.isEmpty { text.append(NSAttributedString(string: "Auf dieser Seite stand kein Prompt.", attributes: normal)) }
+    (reader.documentView as? NSTextView)?.textStorage?.setAttributedString(text)
+    ProLook.add(stack, reader, gap: 10)
+    reader.heightAnchor.constraint(greaterThanOrEqualToConstant: 90).isActive = true
+    reader.setContentHuggingPriority(.init(1), for: .vertical)
+    if !page.params.isEmpty {
+      let line = ProLook.label(page.params.map { $0.label + ": " + $0.text }.joined(separator: "   ·   "), 12, dim: true)
+      line.toolTip = line.stringValue
+      ProLook.add(stack, line, gap: 10)
+    }
+    if page.missing > 0 {
+      let line = ProLook.label(page.missing == 1 ? "Eine Referenz stand auf der Seite, fehlt aber in der HTML." : "\(page.missing) Referenzen standen auf der Seite, fehlen aber in der HTML.", 12)
+      line.textColor = .systemOrange
+      ProLook.add(stack, line, gap: 10)
+    }
+    for (role, title) in [(ProItem.Role.used, "Benutzt"), (.result, "Ergebnis"), (.other, "")] {
+      if role == .other {
+        more.target = self
+        more.action = #selector(toggleMore)
+        let row = ProLook.row([more, ProLook.space()])
+        ProLook.add(stack, row, gap: 6)
+      } else {
+        let head = ProLook.label(title, 13, bold: true)
+        heads[role] = head
+        ProLook.add(stack, head, gap: 5)
+      }
+      let strip = ProStrip(hint: "", acceptsFiles: false)
+      strips[role] = strip
+      strip.opened = { [weak self] i in self?.show(role, i) }
+      strip.fileFor = { [weak self] i in self?.fileOf(role, i) }
+      strip.menuFor = { [weak self] i in self?.menu(role, i) }
+      ProLook.add(stack, strip, gap: 10)
+    }
+    strips[.other]?.isHidden = true
+    stack.detachesHiddenViews = true
+    fill()
+    observer = NotificationCenter.default.addObserver(forName: .proPromptChanged, object: nil, queue: .main) { [weak self] _ in
+      guard let self = self else { return }
+      if self.store.all[self.page.id] == nil { self.window.close() }
+    }
+  }
+
+  /// "Wed Dec 23 2026 06:04:22 GMT+0100 (…)" becomes "23.12.2026, 06:04"
+  static func day(_ text: String) -> String {
+    let f = DateFormatter()
+    f.locale = Locale(identifier: "en_US_POSIX")
+    f.dateFormat = "EEE MMM dd yyyy HH:mm:ss 'GMT'Z"
+    let head = text.components(separatedBy: " (").first ?? text
+    guard let date = f.date(from: head) else { return "" }
+    f.dateFormat = "dd.MM.yyyy, HH:mm"
+    return f.string(from: date)
+  }
+
+  private func fill() {
+    for (role, strip) in strips {
+      let items = page.items(role)
+      strip.items = items.map { item in
+        let symbol = item.kind == .audio ? "waveform" : item.kind == .video ? "film" : "photo"
+        var tip = [item.name]
+        if item.width > 0 { tip.append("\(item.width) × \(item.height)") }
+        if item.seconds > 0 { tip.append(ProGlass.time(item.seconds)) }
+        tip.append(ByteCountFormatter.string(fromByteCount: Int64(item.bytes), countStyle: .file))
+        return ProStrip.Item(title: page.label(item), image: item.thumb.flatMap { NSImage(data: $0) } ?? NSImage(systemSymbolName: symbol, accessibilityDescription: nil),
+                             tip: tip.joined(separator: " · ") + "\nKlicken zum Ansehen, in den Browser ziehen, Rechtsklick zum Sichern")
+      }
+      heads[role]?.isHidden = items.isEmpty
+      if role != .other { strip.isHidden = items.isEmpty }
+    }
+    heads[.used]?.stringValue = "Benutzt: " + page.used
+    more.title = "Weitere Medien der Seite (\(page.items(.other).count))"
+    more.superview?.isHidden = page.items(.other).isEmpty
+    if page.items(.other).isEmpty { strips[.other]?.isHidden = true }
+  }
+
+  @objc private func toggleMore() { strips[.other].map { $0.isHidden.toggle() } }
+
+  private func item(_ role: ProItem.Role, _ i: Int) -> ProItem? {
+    let items = page.items(role)
+    return items.indices.contains(i) ? items[i] : nil
+  }
+
+  private func fileOf(_ role: ProItem.Role, _ i: Int) -> URL? {
+    guard let item = item(role, i) else { return nil }
+    do { return try store.export(item, label: page.label(item)) } catch {
+      DispatchQueue.main.async { ProMedia.notify(error.localizedDescription) }
       return nil
     }
   }
 
-  // MARK: References
+  private func show(_ role: ProItem.Role, _ i: Int) {
+    if let item = item(role, i), let url = fileOf(role, i) { ProPeek.show(url, kind: item.kind) }
+  }
 
-  @objc private func choose(_ sender: NSButton) {
-    guard let kind = sender.identifier.flatMap({ ProKind(rawValue: $0.rawValue) }) else { return }
-    let panel = NSOpenPanel()
-    panel.allowsMultipleSelection = true
-    panel.canChooseDirectories = false
-    panel.beginSheetModal(for: window) { [weak self] answer in
-      guard answer == .OK, let self = self else { return }
-      self.importFiles(panel.urls, kind, at: self.prompt[kind].count)
+  private func menu(_ role: ProItem.Role, _ i: Int) -> NSMenu? {
+    guard let item = item(role, i) else { return nil }
+    let menu = NSMenu()
+    func add(_ title: String, _ work: @escaping () -> Void) {
+      let row = ProMenuItem(title: title, action: #selector(ProMenuItem.fire), keyEquivalent: "")
+      row.work = work
+      row.target = row
+      menu.addItem(row)
+    }
+    add("Ansehen") { [weak self] in self?.show(role, i) }
+    add("Sichern unter …") { [weak self] in self?.save(role, i) }
+    add("Wo habe ich das benutzt?") { ProPrompts.shared.uses(item.hash, item.look, item.kind, item.name) }
+    menu.addItem(.separator())
+    for (other, title) in [(ProItem.Role.used, "Gehört zu „Benutzt“"), (.result, "Ist das Ergebnis"), (.other, "Gehört nicht dazu")] where other != role {
+      add(title) { [weak self] in self?.move(item.id, other) }
+    }
+    return menu
+  }
+
+  private func move(_ id: String, _ role: ProItem.Role) {
+    guard let i = page.items.firstIndex(where: { $0.id == id }) else { return }
+    page.items[i].role = role
+    do { try store.write(page) } catch { ProMedia.notify(error.localizedDescription) }
+    fill()
+    if role == .other { strips[.other]?.isHidden = false }
+  }
+
+  private func save(_ role: ProItem.Role, _ i: Int) {
+    guard let item = item(role, i), let url = fileOf(role, i) else { return }
+    let panel = NSSavePanel()
+    panel.nameFieldStringValue = item.name.contains(".") ? item.name : page.label(item) + "." + item.ext
+    panel.beginSheetModal(for: window) { answer in
+      guard answer == .OK, let target = panel.url else { return }
+      do {
+        if FileManager.default.fileExists(atPath: target.path) { try FileManager.default.removeItem(at: target) }
+        try FileManager.default.copyItem(at: url, to: target)
+      } catch { ProMedia.notify(error.localizedDescription) }
     }
   }
 
-  private static func fits(_ url: URL, _ kind: ProKind) -> Bool {
-    let ext = url.pathExtension.lowercased()
-    switch kind {
-    case .image: return UTType(filenameExtension: ext)?.conforms(to: .image) == true
-    case .video: return Utility.mediaType(forExtension: ext) == .video && ext != "gif"
-    case .audio: return Utility.mediaType(forExtension: ext) == .audio
-    }
+  @objc private func copyPrompt() { ProPrompts.shared.copy(page.prompt) }
+  @objc private func again() {
+    guard let url = URL(string: page.url) else { return }
+    ProPrompts.shared.copy(page.prompt)
+    NSWorkspace.shared.open(url)
   }
-
-  private func importFiles(_ urls: [URL], _ kind: ProKind, at index: Int) {
-    let good = urls.filter { Self.fits($0, kind) }
-    guard !good.isEmpty else { say("Diese Dateiart passt hier nicht."); NSSound.beep(); return }
-    say("Wird gesichert …")
-    let store = self.store
-    var position = index
-    queue.addOperation {
-      for url in good {
-        let result = Result { try store.importFile(url, kind: kind) }
-        DispatchQueue.main.async {
-          switch result {
-          case .failure(let error): self.say(url.lastPathComponent + ": " + error.localizedDescription)
-          case .success(let ref):
-            guard self.prompt[kind].count < ProPrompt.limit else {
-              self.say("Höchstens \(ProPrompt.limit) je Art. „\(url.lastPathComponent)“ wurde nicht hinzugefügt.")
-              return
-            }
-            let shifted = position < self.prompt[kind].count ? position : nil
-            self.prompt[kind].insert(ref, at: min(position, self.prompt[kind].count))
-            position += 1
-            self.showRefs(kind)
-            self.save()
-            if let first = shifted { self.warn(kind, from: first) }
-          }
+  @objc private func original() {
+    let page = self.page, store = self.store
+    ProToast.show("Wird geöffnet …", over: window, time: 0)
+    DispatchQueue.global(qos: .userInitiated).async {
+      let result = Result { try store.pageFile(page) }
+      DispatchQueue.main.async {
+        ProToast.hide()
+        switch result {
+        case .success(let url): ProPageViewer.show(url, page.title)
+        case .failure(let error): ProMedia.notify(error.localizedDescription)
         }
       }
     }
   }
-
-  private func reorder(_ kind: ProKind, _ from: Int, _ to: Int) {
-    guard prompt[kind].indices.contains(from), prompt[kind].indices.contains(to) else { return }
-    let ref = prompt[kind].remove(at: from)
-    prompt[kind].insert(ref, at: to)
-    showRefs(kind)
-    save()
-    warn(kind, from: min(from, to), through: max(from, to))
-  }
-
-  private func remove(_ kind: ProKind, _ index: Int) {
-    guard prompt[kind].indices.contains(index) else { return }
-    let used = mentioned(kind, from: index, through: prompt[kind].count - 1)
-    if !used.isEmpty {
-      let alert = NSAlert()
-      alert.messageText = label(kind, index) + " entfernen?"
-      alert.informativeText = "Dein Prompt nennt " + used.joined(separator: ", ") + ". Die Nummern dahinter rutschen eins nach vorn, der Text ändert sich nicht."
-      alert.addButton(withTitle: "Entfernen")
-      alert.addButton(withTitle: "Abbrechen")
-      guard alert.runModal() == .alertFirstButtonReturn, prompt[kind].indices.contains(index) else { return }
-    }
-    prompt[kind].remove(at: index)
-    showRefs(kind)
-    save()
-  }
-
-  private func mentioned(_ kind: ProKind, from: Int, through: Int) -> [String] {
-    guard from <= through else { return [] }
-    let all = text(body).string + " " + text(speech).string
-    return (from...through).filter {
-      all.range(of: "\\b" + kind.rawValue + "\\s?\($0 + 1)\\b", options: [.regularExpression, .caseInsensitive]) != nil
-    }.map { label(kind, $0) }
-  }
-
-  private func warn(_ kind: ProKind, from: Int, through: Int? = nil) {
-    let used = mentioned(kind, from: from, through: through ?? prompt[kind].count - 1)
-    if !used.isEmpty { say("Achtung: Neue Reihenfolge. Prüfe im Prompt " + used.joined(separator: ", ") + ".") }
-  }
-
-  // MARK: Saving
-
-  func textDidChange(_ notification: Notification) { schedule() }
-  func controlTextDidChange(_ notification: Notification) { schedule() }
-  func comboBoxSelectionDidChange(_ notification: Notification) {
-    // The field receives the chosen value after this call.
-    DispatchQueue.main.async { [weak self] in self?.schedule() }
-  }
-
-  private func schedule() {
-    pending?.invalidate()
-    pending = Timer.scheduledTimer(withTimeInterval: 0.6, repeats: false) { [weak self] _ in self?.save() }
-  }
-
-  private func say(_ message: String) { status.stringValue = message }
-
-  func save() {
-    pending?.invalidate()
-    pending = nil
-    prompt.prompt = text(body).string
-    prompt.text = text(speech).string
-    prompt.model = model.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
-    prompt.resolution = resolution.stringValue
-    prompt.length = length.stringValue
-    prompt.format = format.stringValue
-    guard prompt != stored, !(prompt.isEmpty && store.all[prompt.id] == nil) else { return }
-    prompt.changed = Date()
-    do {
-      try store.save(prompt)
-      stored = prompt
-      say("Gesichert")
-    } catch { say("Nicht gesichert: " + error.localizedDescription) }
-  }
+  @objc private func compare() { ProCompare.open(store, right: page.id) }
+  @objc private func export() { ProPrompts.shared.export(file) }
 
   func windowWillClose(_ notification: Notification) {
-    save()
-    ProPrompts.shared.closed(self)
+    if let token = observer { NotificationCenter.default.removeObserver(token) }
+    Self.open.removeAll { $0 === self }
+  }
+}
+
+final class ProMenuItem: NSMenuItem {
+  var work: (() -> Void)?
+  @objc func fire() { work?() }
+}
+
+// MARK: - Where a file was used
+
+final class ProUsesWindow: NSObject, NSWindowDelegate {
+  private static var current: ProUsesWindow?
+  private var window: ProToolWindow!
+
+  static func open(_ name: String, _ pages: [ProPage]) {
+    current?.window.close()
+    let item = ProUsesWindow(name, pages)
+    current = item
+    item.window.makeKeyAndOrderFront(nil)
   }
 
-  // MARK: Actions
-
-  private func copy(_ value: String) {
-    NSPasteboard.general.clearContents()
-    NSPasteboard.general.setString(value, forType: .string)
-    say("Kopiert")
-  }
-
-  @objc private func copyPrompt() { copy(text(body).string) }
-  @objc private func copySpeech() { copy(text(speech).string) }
-
-  @objc private func takeOver() {
-    save()
-    guard let last = store.latest(isAudio: prompt.isAudio, except: prompt.id) else {
-      say("Es gibt noch keinen anderen gespeicherten Prompt.")
-      return
+  private init(_ name: String, _ pages: [ProPage]) {
+    super.init()
+    window = ProLook.window(NSSize(width: 580, height: 440), "Benutzt in", delegate: self, min: NSSize(width: 420, height: 260))
+    let stack = ProLook.fill(window), list = ProListView()
+    ProLook.add(stack, ProLook.label("„\(name)“ steckt in \(pages.count == 1 ? "einem Prompt" : "\(pages.count) Prompts")", 15, bold: true), gap: 12)
+    ProLook.add(stack, list)
+    let files = pages.map { page in page.links.map { URL(fileURLWithPath: $0.path) }.first { FileManager.default.fileExists(atPath: $0.path) } }
+    list.entries = pages.enumerated().map { i, page in
+      let thumb = (page.items(.result).first ?? page.items(.used).first)?.thumb.flatMap { NSImage(data: $0) }
+      return ProListView.Entry(image: thumb, title: page.name, detail: page.prompt.replacingOccurrences(of: "\n", with: " "),
+                               note: page.model + (files[i] == nil ? "  ·  Datei ist nicht mehr da" : ""))
     }
-    if !prompt.isEmpty {
-      let alert = NSAlert()
-      alert.messageText = "Prompt von „\(last.name)“ übernehmen?"
-      alert.informativeText = "Text, Dateien und Einstellungen in diesem Kasten werden ersetzt."
-      alert.addButton(withTitle: "Übernehmen")
-      alert.addButton(withTitle: "Abbrechen")
-      guard alert.runModal() == .alertFirstButtonReturn else { return }
+    list.pick = { i in
+      guard let store = ProPrompts.shared.store else { return }
+      ProPageWindow.open(store, pages[i], files[i] ?? URL(fileURLWithPath: pages[i].links.first?.path ?? "/" + pages[i].title))
     }
-    prompt.adopt(last)
-    show()
-    save()
-    say("Übernommen von " + last.name)
+    window.makeFirstResponder(list.first)
   }
 
-  @objc private func compare() {
-    save()
-    ProCompare.open(store, left: store.latest(isAudio: prompt.isAudio, except: prompt.id)?.id, right: prompt.id)
-  }
+  func windowWillClose(_ notification: Notification) { if Self.current === self { Self.current = nil } }
 }
 
 // MARK: - Looking at a reference
@@ -712,6 +1401,7 @@ final class ProPeek: NSObject, NSWindowDelegate {
     let window = ProToolWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled, .closable, .resizable],
                                backing: .buffered, defer: false)
     window.isReleasedWhenClosed = false
+    window.appearance = NSAppearance(named: .darkAqua)
     window.title = url.lastPathComponent
     window.contentView = content
     window.setContentSize(size)
@@ -734,99 +1424,139 @@ final class ProPeek: NSObject, NSWindowDelegate {
 
 final class ProCompare: NSObject, NSWindowDelegate {
   private static var open = [ProCompare]()
-  private let store: ProPromptStore
-  private let window = ProToolWindow(contentRect: NSRect(x: 0, y: 0, width: 980, height: 640),
-                                     styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
+  private var window: ProToolWindow!
   private let menus = [NSPopUpButton(), NSPopUpButton()]
-  private let sides = [NSTextView.scrollableTextView(), NSTextView.scrollableTextView()]
-  private let note = NSTextField(labelWithString: "")
-  private let list: [ProPrompt]
+  private let sides = [ProLook.reader(), ProLook.reader()]
+  private let boxes = [NSView(), NSView()]
+  private var players: [AVPlayer?] = [nil, nil]
+  private let play = ProButton("Beide abspielen", strong: true, nil, nil)
+  private let note = ProLook.label("", 12, dim: true)
+  private let list: [ProPage]
 
-  static func open(_ store: ProPromptStore, left: String?, right: String?) {
-    guard store.all.values.filter({ !$0.isEmpty }).count > 1 else {
-      ProMedia.notify("Zum Vergleichen brauchst du mindestens zwei gespeicherte Prompts.")
+  static func open(_ store: ProStore, right: String? = nil) {
+    guard store.all.count > 1 else {
+      ProToast.show("Zum Vergleichen brauchst du mindestens zwei zugewiesene Prompts.", over: NSApp.keyWindow, good: false)
       return
     }
-    let item = ProCompare(store, left, right)
+    let item = ProCompare(store, right)
     open.append(item)
+    NSApp.activate(ignoringOtherApps: true)
     item.window.makeKeyAndOrderFront(nil)
   }
 
-  private init(_ store: ProPromptStore, _ left: String?, _ right: String?) {
-    self.store = store
-    list = store.all.values.filter { !$0.isEmpty }.sorted { $0.changed > $1.changed }
+  private init(_ store: ProStore, _ right: String?) {
+    list = store.latest
     super.init()
-    window.isReleasedWhenClosed = false
-    window.delegate = self
-    window.title = "Prompts vergleichen"
-    window.minSize = NSSize(width: 620, height: 360)
+    window = ProLook.window(NSSize(width: 1040, height: 780), "Prompts vergleichen", delegate: self, min: NSSize(width: 680, height: 520))
     let date = DateFormatter()
     date.dateStyle = .short
     date.timeStyle = .short
+    let second = list.firstIndex { $0.id == right } ?? 0
+    let firstChoice = second == 0 ? 1 : 0
     let columns = (0..<2).map { side -> NSStackView in
       let menu = menus[side]
       for value in list {
         // Added directly because the pop-up button merges equal titles.
         menu.menu?.addItem(NSMenuItem(title: value.name + " · " + date.string(from: value.changed), action: nil, keyEquivalent: ""))
       }
-      let wanted = side == 0 ? left : right
-      menu.selectItem(at: list.firstIndex { $0.id == wanted } ?? min(1 - side, list.count - 1))
+      menu.selectItem(at: side == 0 ? firstChoice : second)
       menu.target = self
       menu.action = #selector(refresh)
       menu.setContentCompressionResistancePriority(.init(1), for: .horizontal)
-      let view = sides[side].documentView as! NSTextView
-      view.isEditable = false
-      view.isRichText = false
-      view.usesFindBar = true
-      view.textContainerInset = NSSize(width: 6, height: 8)
-      let column = NSStackView(views: [menu, sides[side]])
+      let box = boxes[side]
+      box.wantsLayer = true
+      box.layer?.cornerRadius = 10
+      box.layer?.masksToBounds = true
+      box.layer?.backgroundColor = CGColor(gray: 0, alpha: 1)
+      let column = NSStackView(views: [menu, box, sides[side]])
       column.orientation = .vertical
       column.spacing = 8
-      sides[side].widthAnchor.constraint(equalTo: column.widthAnchor).isActive = true
-      menu.widthAnchor.constraint(equalTo: column.widthAnchor).isActive = true
+      box.translatesAutoresizingMaskIntoConstraints = false
+      let shape = box.heightAnchor.constraint(equalTo: box.widthAnchor, multiplier: 9 / 16)
+      shape.priority = .defaultHigh
+      NSLayoutConstraint.activate([shape, box.heightAnchor.constraint(lessThanOrEqualTo: column.heightAnchor, multiplier: 0.5)])
+      for view in [menu, box, sides[side]] as [NSView] { view.widthAnchor.constraint(equalTo: column.widthAnchor).isActive = true }
+      sides[side].setContentHuggingPriority(.init(1), for: .vertical)
       return column
     }
     let row = NSStackView(views: columns)
     row.distribution = .fillEqually
     row.alignment = .top
-    row.spacing = 12
-    note.textColor = .secondaryLabelColor
-    let stack = NSStackView(views: [row, note])
-    stack.orientation = .vertical
-    stack.alignment = .leading
-    stack.translatesAutoresizingMaskIntoConstraints = false
-    let host = NSView(frame: NSRect(x: 0, y: 0, width: 980, height: 640))
-    host.addSubview(stack)
-    NSLayoutConstraint.activate([
-      stack.leadingAnchor.constraint(equalTo: host.leadingAnchor, constant: 14),
-      stack.trailingAnchor.constraint(equalTo: host.trailingAnchor, constant: -14),
-      stack.topAnchor.constraint(equalTo: host.topAnchor, constant: 14),
-      stack.bottomAnchor.constraint(equalTo: host.bottomAnchor, constant: -12),
-      row.widthAnchor.constraint(equalTo: stack.widthAnchor),
-      columns[0].heightAnchor.constraint(equalTo: row.heightAnchor),
-      columns[1].heightAnchor.constraint(equalTo: row.heightAnchor)
-    ])
-    window.contentView = host
-    window.center()
+    row.spacing = 14
+    let stack = ProLook.fill(window)
+    ProLook.add(stack, row, gap: 10)
+    for column in columns { column.heightAnchor.constraint(equalTo: row.heightAnchor).isActive = true }
+    play.target = self
+    play.action = #selector(playBoth)
+    ProLook.add(stack, ProLook.row([note, ProLook.space(), play]))
     refresh()
   }
 
-  @objc private func refresh() {
-    let texts = menus.map { list.indices.contains($0.indexOfSelectedItem) ? list[$0.indexOfSelectedItem].summary : "" }
-    let marks = ProDiff.changes(texts[0], texts[1])
-    for (side, ranges) in [marks.left, marks.right].enumerated() {
-      let value = NSMutableAttributedString(string: texts[side], attributes: [
-        .font: NSFont.systemFont(ofSize: 13), .foregroundColor: NSColor.labelColor
-      ])
-      let color = (side == 0 ? NSColor.systemRed : NSColor.systemGreen).withAlphaComponent(0.32)
-      for range in ranges where NSMaxRange(range) <= value.length { value.addAttribute(.backgroundColor, value: color, range: range) }
-      (sides[side].documentView as? NSTextView)?.textStorage?.setAttributedString(value)
-    }
-    note.stringValue = marks.left.isEmpty && marks.right.isEmpty ? "Beide Prompts sind gleich."
-      : "Rot steht nur links, grün nur rechts."
+  private func page(_ side: Int) -> ProPage? {
+    let i = menus[side].indexOfSelectedItem
+    return list.indices.contains(i) ? list[i] : nil
   }
 
-  func windowWillClose(_ notification: Notification) { Self.open.removeAll { $0 === self } }
+  @objc private func refresh() {
+    let texts = [0, 1].map { page($0)?.summary ?? "" }
+    let marks = ProDiff.changes(texts[0], texts[1])
+    for (side, ranges) in [marks.left, marks.right].enumerated() {
+      let value = NSMutableAttributedString(string: texts[side], attributes: [.font: NSFont.systemFont(ofSize: 13), .foregroundColor: NSColor.white])
+      let color = (side == 0 ? NSColor.systemRed : NSColor.systemGreen).withAlphaComponent(0.5)
+      for range in ranges where NSMaxRange(range) <= value.length { value.addAttribute(.backgroundColor, value: color, range: range) }
+      (sides[side].documentView as? NSTextView)?.textStorage?.setAttributedString(value)
+      media(side)
+    }
+    note.stringValue = marks.left.isEmpty && marks.right.isEmpty ? "Beide Prompts sind gleich." : "Rot steht nur links, grün nur rechts."
+    play.isHidden = players.compactMap { $0 }.count < 2
+  }
+
+  private func media(_ side: Int) {
+    players[side]?.pause()
+    players[side] = nil
+    let box = boxes[side]
+    box.subviews.forEach { $0.removeFromSuperview() }
+    guard let page = page(side) else { return }
+    let url = page.links.map { URL(fileURLWithPath: $0.path) }.first { FileManager.default.isReadableFile(atPath: $0.path) }
+    let content: NSView
+    if let url = url, let kind = ProKind.of(url), kind != .image, AVURLAsset(url: url).isPlayable {
+      let view = AVPlayerView(), player = AVPlayer(url: url)
+      view.player = player
+      view.controlsStyle = .inline
+      players[side] = player
+      content = view
+    } else {
+      let view = NSImageView()
+      view.imageScaling = .scaleProportionallyUpOrDown
+      view.setContentCompressionResistancePriority(.init(1), for: .horizontal)
+      view.setContentCompressionResistancePriority(.init(1), for: .vertical)
+      let own = url.flatMap { ProKind.of($0) == .image ? NSImage(contentsOf: $0) : nil }
+      view.image = own ?? (page.items(.result).first ?? page.items(.used).first)?.thumb.flatMap { NSImage(data: $0) }
+      content = view
+    }
+    content.frame = box.bounds
+    content.autoresizingMask = [.width, .height]
+    box.addSubview(content)
+  }
+
+  @objc private func playBoth() {
+    let both = players.compactMap { $0 }
+    if both.contains(where: { $0.rate > 0 }) { both.forEach { $0.pause() }; return }
+    var waiting = both.count
+    for player in both {
+      player.seek(to: .zero, toleranceBefore: .zero, toleranceAfter: .zero) { _ in
+        DispatchQueue.main.async {
+          waiting -= 1
+          if waiting == 0 { both.forEach { $0.play() } }
+        }
+      }
+    }
+  }
+
+  func windowWillClose(_ notification: Notification) {
+    players.forEach { $0?.pause() }
+    Self.open.removeAll { $0 === self }
+  }
 }
 
 // MARK: - Export progress
@@ -910,6 +1640,7 @@ final class ProProgress: NSObject, NSWindowDelegate {
 extension ProProgress {
   /// ⌘E: the part between A and B of the active video as a new file on the desktop.
   static func exportLoop() {
+    guard ProImageWindow.active == nil else { NSSound.beep(); return }
     let p = PlayerCore.active
     guard ProFiles.source(p) != nil, let url = p.info.currentURL else { NSSound.beep(); return }
     let a = p.abLoopA, b = p.abLoopB
