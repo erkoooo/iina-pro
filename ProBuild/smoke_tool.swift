@@ -35,6 +35,12 @@ case "win":
     let line = "\(Int(b["X"] ?? 0)) \(Int(b["Y"] ?? 0)) \(Int(b["Width"] ?? 0)) \(Int(b["Height"] ?? 0))"
     if a.count < 3 { print(line, w[kCGWindowLayer as String] ?? "", t) } else if t.contains(a[2]) { print(line); break }
   }
+case "wins":
+  let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+  for w in list where w[kCGWindowOwnerName as String] as? String == a[2] {
+    let b = w[kCGWindowBounds as String] as? [String: Double] ?? [:]
+    print(Int(b["X"] ?? 0), Int(b["Y"] ?? 0), Int(b["Width"] ?? 0), Int(b["Height"] ?? 0), w[kCGWindowName as String] ?? "")
+  }
 case "service":
   let board = NSPasteboard.withUniqueName()
   board.writeObjects(a[2...].map { URL(fileURLWithPath: $0) as NSURL })

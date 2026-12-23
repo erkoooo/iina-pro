@@ -561,10 +561,13 @@ final class ProBarHost: NSObject {
     shown && overlay && bar.superview != nil && bar.bounds.contains(bar.convert(event.locationInWindow, from: nil))
   }
 
+  /// The lowest part of the window that can be seen. The Dock may cover the real lower edge.
   private func lower(_ height: CGFloat) -> NSRect {
     guard let w = window else { return .zero }
     let f = w.frame
-    return NSRect(x: f.minX, y: f.minY, width: f.width, height: min(height, f.height * 0.4))
+    var base = f.minY
+    if !fullscreen(), let area = (w.screen ?? NSScreen.main)?.visibleFrame { base = max(base, min(area.minY, f.maxY - f.height * 0.4)) }
+    return NSRect(x: f.minX, y: base, width: f.width, height: min(height, f.height * 0.4))
   }
 
   /// Call for every mouse movement inside the window.

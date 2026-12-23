@@ -882,7 +882,8 @@ final class ProImageWindow: NSObject, NSWindowDelegate {
       DispatchQueue.main.async {
         guard let self = self, serial == self.refreshing, !sorted.isEmpty else { return }
         let here = self.current?.path
-        if let place = sorted.firstIndex(where: { $0.path == here }) {
+        // The same file can be written in two ways, such as /tmp and /private/tmp.
+        if let place = sorted.firstIndex(where: { $0.path == here }) ?? sorted.firstIndex(where: { $0.resolvingSymlinksInPath().path == here }) {
           self.list = sorted
           self.index = place
         } else {

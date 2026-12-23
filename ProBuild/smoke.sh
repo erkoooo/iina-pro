@@ -2,7 +2,7 @@
 # Opens the finished app on the build machine, uses it like a person would and prints small pictures into the log.
 cd "$(dirname "$0")"
 OUT="$1"; mkdir -p "$OUT"
-W="$HOME/IINATest"; D="$HOME/Downloads"; rm -rf "$W"; mkdir -p "$W" "$D"; cp -R testmedia/* "$W/"
+W="$HOME/IINATest"; D="$HOME/Downloads"; K="$HOME/Desktop"; rm -rf "$W"; mkdir -p "$W" "$D" "$K"; cp -R testmedia/* "$W/"
 python3 testpages.py testmedia "$HOME/seiten" && cp "$HOME/seiten"/*.html "$D/"
 xcrun swiftc smoke_tool.swift -o /tmp/tool 2>&1 | grep error:
 hdiutil attach -nobrowse -mountpoint /tmp/pro IINA-Pro-1.2.dmg >/dev/null
@@ -49,6 +49,12 @@ pro() { ev "click menu item \"$1\" of menu 1 of (last menu bar item of menu bar 
 skin() { ev "click menu item \"$1\" of menu 1 of menu item \"Leiste\" of menu 1 of (last menu bar item of menu bar 1 whose name is \"IINA Pro\")"; sleep 1; }
 place() { ev "set size of window 1 to {$3, $4}"; ev "set position of window 1 to {$1, $2}"; sleep 1; }
 home() { t move 30 500; sleep 1; }
+fresh() { quit_; pkill -9 -x "IINA Pro" && sleep 1; }
+good() { echo "GUT: $1"; }
+bad() { echo "FEHLER: $1"; }
+want() { [ "$2" = "$3" ] && good "$1" || bad "$1 (ist: $2, soll: $3)"; }
+finder() { osascript -e 'tell application "Finder"' -e activate -e 'close every window' -e "open (POSIX file \"$1\" as alias)" -e 'set current view of front window to list view' -e "set bounds of front window to {40, 60, 840, 560}" -e 'end tell' >/dev/null 2>&1; sleep 3; }
+warm() { ps -o %cpu=,rss= -p "$(pgrep -x "IINA Pro" | head -1)" | awk '{printf "Last '"$1"': %s %% CPU, %d MB\n", $1, $2/1024}'; }
 box() { read -r X Y WW HH <<< "$(t win "$1")"; echo "Fenster $1: $X $Y $WW $HH"; }
 low() { t move $((X+WW/2)) $((Y+HH-24)); sleep 1; }
 # The icon service of the test machines often hangs from the start, then every program with an icon waits for it, even Safari.
@@ -77,75 +83,122 @@ M
   xcrun clang -arch "$(uname -m)" -dynamiclib -fobjc-arc /tmp/shim.m -framework Foundation -o "$F/$L" -install_name "$ID_" -compatibility_version "$C" -current_version "$N" -Wl,-reexport_library,"$F/real-$L" -Wl,-rpath,@loader_path 2>&1 | grep -i error
   codesign --force --deep --sign - "$APP" 2>&1 | tail -1; codesign --verify --deep "$APP" && echo "copy signed"
 fi
-echo "== System"; sw_vers -productVersion; t sounds; system_profiler SPDisplaysDataType | grep Resolution
+echo "== System"; sw_vers -productVersion; uname -m; t sounds; system_profiler SPDisplaysDataType 2>/dev/null | grep Resolution
+START=$(date '+%Y-%m-%d %H:%M:%S')
 
 echo "== Prompts"
-open "iinapro://prompt?path=$W/one.mp4"; sleep 9; shot 01-zuweisen; ev 'get name of every window'
+open "iinapro://prompt?path=$W/one.mp4"; sleep 9; shot 01-zuweisen
 key 49 "" 6; shot 02-vorschau 900; key 49 "" 1
-key 36 "" 1.2; shot 03-zugewiesen 900; sleep 3; echo "Downloads:"; ls "$D"; echo "Papierkorb:"; ls "$HOME/.Trash"
-[ -f "$D/1 Video.html" ] && echo "FEHLER: HTML noch da" || echo "GUT: HTML im Papierkorb"
+key 36 "" 1.2; shot 03-zugewiesen 700; sleep 3
+[ -f "$D/1 Video.html" ] && bad "HTML noch da" || good "HTML im Papierkorb"
 open "iinapro://prompt?path=$W/one.mp4"; sleep 3; shot 04-prompt
+ev 'click button "Prompt kopieren" of window 1'; sleep 1; pbpaste | grep -q "geht mit image2" && good "Prompt in der Zwischenablage" || bad "Prompt kopieren"
+ev 'click button "Exportieren" of window 1'; sleep 3; ls "$K"; grep -q "geht mit image2" "$K/one.html" && good "HTML auf dem Schreibtisch" || bad "Export"
+grep -c "erika.beispiel" "$K/one.html" | sed 's/^/Stellen mit der erfundenen Mail im Export: /'
+ev 'click button "Originalseite" of window 1'; sleep 5; shot 05-originalseite 700; type_ w "command down"
 type_ w "command down"
-t service "$W/three.mp4" "$D/3 Anderes Video.html"; sleep 3; [ -f "$D/3 Anderes Video.html" ] && echo "FEHLER: Verbinden ging nicht" || echo "GUT: Verbinden ohne Fenster"
-t service "$W/ton2.wav" "$W/two.mp4" "$D/4 Ton.html" "$D/2 Ohne Ergebnis.html"; sleep 4; shot 05-mehrere 900; key 36; ls "$D"
-pro "Prompts vergleichen …"; sleep 2; shot 06-vergleich; type_ w "command down"
+t service "$W/three.mp4" "$D/3 Anderes Video.html"; sleep 3; [ -f "$D/3 Anderes Video.html" ] && bad "Verbinden" || good "Verbinden ohne Fenster"
+t service "$W/ton2.wav" "$W/two.mp4" "$D/4 Ton.html" "$D/2 Ohne Ergebnis.html"; sleep 4; shot 06-mehrere 700; key 36
+want "nur die passende HTML ist weg" "$(ls "$D" | tr '\n' '|')" "2 Ohne Ergebnis.html|5 Andere Seite.html|6 Leer.html|"
+# A file that already has a prompt: first no, then yes.
+t service "$W/one.mp4" "$D/5 Andere Seite.html"; sleep 3; shot 07-ersetzen 700; key 53 "" 2; [ -f "$D/5 Andere Seite.html" ] && good "Abbrechen lässt alles" || bad "Abbrechen"
+t service "$W/one.mp4" "$D/5 Andere Seite.html"; sleep 3; key 36 "" 4; [ -f "$D/5 Andere Seite.html" ] && bad "Ersetzen" || good "Ersetzen"
+open "iinapro://prompt?path=$W/one.mp4"; sleep 3; shot 08-ersetzt 700; type_ w "command down"
+# Strange names
+S="$W/Ä ö #1 100% ✨ (neu).mp4"; cp "$W/two.mp4" "$S"; t service "$S" "$D/2 Ohne Ergebnis.html"; sleep 4; key 36 "" 1
+[ -f "$D/2 Ohne Ergebnis.html" ] && bad "Name mit Sonderzeichen" || good "Name mit Sonderzeichen"
+t service "$S"; sleep 3; shot 09-sonderzeichen 700; type_ w "command down"
+pro "Prompts vergleichen …"; sleep 2; shot 10-vergleich 900; type_ w "command down"
 
 echo "== Leiste"
-open -a "$APP" "$W/muster.mp4"; sleep 7; ev 'get {name, position, size} of every window'
-place 180 90 960 540; home; box muster; shot 10-ruhig
-low; shot 11-leiste; t win
-t move $((X+WW*2/3)) $((Y+HH+22)); sleep 0.7; part 12-tropfen-zeit "$X,$((Y+HH-60)),$WW,110" 960
-t move $((X+165)) $((Y+HH+22)); sleep 0.5; part 13-tropfen-ton "$X,$((Y+HH-60)),$WW,110" 960
-(sleep 1.8; part 14-ziehen "$X,$((Y+HH-60)),$WW,110" 960) & t hold $((X+350)) $((Y+HH+22)) $((X+700)) $((Y+HH+22)); wait
-type_ l "" 1; t click $((X+800)) $((Y+HH+22)); sleep 1; type_ l "" 1; low; t move $((X+500)) $((Y+HH+22)); sleep 0.5; part 15-ab "$X,$((Y+HH-60)),$WW,110" 960
-t right $((X+500)) $((Y+HH+22)); sleep 1; shot 16-leistenmenue 900; key 53; sleep 1
-skin "IINA Pro Dunkel"; home; low; t move $((X+600)) $((Y+HH+22)); sleep 0.6; shot 17-dunkel
-home; place 180 200 960 540; box muster; BEFORE="$X $Y $WW $HH"; ev 'get {position, size} of window 1'
-ev 'set position of window 1 to {180, 520}'; sleep 1; box muster; BEFORE="$X $Y $WW $HH"; low; sleep 0.5; shot 18-hochgerutscht 900; box muster; home; sleep 1; box muster
-[ "$BEFORE" = "$X $Y $WW $HH" ] && echo "GUT: Fenster wieder am alten Platz" || echo "FEHLER: Platz vorher $BEFORE"
-skin "IINA Pro Hell"; type_ f "control down, command down" 4; t move 700 400; sleep 3.5; shot 19-vollbild
-SH=$(osascript -e 'tell application "Finder" to get bounds of window of desktop' | awk -F', ' '{print $4}'); t move 700 $((SH-12)); sleep 1.2; shot 20-vollbild-leiste; t move 700 300; sleep 1.5
-type_ f "control down, command down" 4
-skin "IINA Original"; place 180 90 960 540; box muster; t move $((X+400)) $((Y+300)); sleep 1; shot 21-original 900
-skin "IINA Pro Hell"; t right $((X+400)) $((Y+300)); sleep 1; shot 22-rechtsklick 900; key 53
-t move $((X+400)) $((Y+20)); sleep 1; shot 23-oben 900
+open -a "$APP" "$W/muster.mp4"; sleep 7
+place 180 90 960 540; home; box muster; low; shot 11-leiste 900
+Q="$X,$((Y+HH-60)),$WW,110"; B=$((Y+HH+22))
+t move $((X+WW*2/3)) $B; sleep 0.7; part 12-tropfen-zeit "$Q" 960
+t move $((X+165)) $B; sleep 0.5; part 13-tropfen-ton "$Q" 960
+(sleep 2.6; part 14-ziehen "$Q" 960) & t hold $((X+350)) $B $((X+700)) $B; wait
+type_ l "" 1; t click $((X+800)) $B; sleep 1; type_ l "" 1; low; t move $((X+500)) $B; sleep 0.5; part 15-ab "$Q" 960
+t click $((X+107)) $B; sleep 0.7; part 16-stumm "$Q" 960; t click $((X+107)) $B; sleep 0.4
+t click $((X+52)) $B; sleep 0.7; part 17-pause "$Q" 960; warm "Video in Pause"; t click $((X+52)) $B
+t right $((X+500)) $B; sleep 1; shot 18-leistenmenue 700; key 53; sleep 1
+skin "IINA Pro Dunkel"; home; low; t move $((X+600)) $B; sleep 0.6; shot 19-dunkel 900; home
+# Just above the Dock, then half behind it: the window makes room and goes back.
+for y in 440 700; do
+  ev "set position of window 1 to {180, $y}"; sleep 1; box muster; OLD="$X $Y $WW $HH"; t move $((X+WW/2)) 960; sleep 1.2; shot "20-platz-$y" 700; box muster; NEW="$Y"; home; sleep 1; box muster
+  want "Fenster wieder am alten Platz ($y)" "$X $Y $WW $HH" "$OLD"; [ "$NEW" -lt "$Y" ] && good "ist hochgerutscht" || bad "nicht hochgerutscht"
+done
+place 180 90 960 540; box muster
+t move $((X+400)) $((Y+20)); sleep 1; shot 21-oben 700
+skin "IINA Original"; t move $((X+400)) $((Y+300)); sleep 1; t move $((X+440)) $((Y+320)); sleep 0.5; shot 22-original 700
+skin "IINA Pro Hell"; t right $((X+400)) $((Y+300)); sleep 1; shot 23-rechtsklick 700; key 53
+type_ e "command down" 4; ls "$K"; ls "$W" | grep -i "a-b\|muster" ; shot 24-ab-export 700; key 53
 type_ w "command down" 1
-open -a "$APP" "$W/ton.wav"; sleep 5; box ton; low; shot 24-ton 900; type_ w "command down" 1
+open -a "$APP" "$W/ton.wav"; sleep 5; box ton; low; shot 25-ton 700; type_ w "command down" 1
+
+echo "== Ziehen"
+mkdir -p "$W/zieh1" "$W/zieh2" "$W/zieh3"; cp "$HOME/seiten/1 Video.html" "$W/zieh1/a.html"; cp "$W/ton2.wav" "$W/zieh2/a.wav"; cp "$HOME/seiten/5 Andere Seite.html" "$W/zieh3/a.html"
+open -a "$APP" "$W/muster.mp4"; sleep 6; place 900 120 900 506; finder "$W/zieh1"
+(sleep 2.4; shot 26-ziehen-html 900) & t hold 245 156 1300 380; wait; sleep 2; shot 27-nach-ziehen 700; [ -f "$W/zieh1/a.html" ] && bad "HTML aufs Video ziehen" || good "HTML aufs Video ziehen"
+fresh; open -a "$APP" "$W/bilder/bild 1.jpg"; sleep 6; ev 'set position of window 1 to {900, 120}'; finder "$W/zieh2"
+t hold 245 156 1300 380; sleep 2; defaults read $ID ProShowSongs | head -3; box bild; low; t click $((X+WW-28)) $((Y+HH+22)); sleep 0.8; shot 28-lied-gezogen 700; key 53; finder "$W/zieh3"
+t hold 245 156 1300 380; sleep 3; shot 29-html-auf-bild 700; [ -f "$W/zieh3/a.html" ] && bad "HTML aufs Bild ziehen" || good "HTML aufs Bild ziehen"
+fresh; defaults delete $ID ProShowSongs
 
 echo "== Bilder"
-open -a "$APP" "$W/bilder/bild 1.jpg"; sleep 5; home; box bild; shot 30-bild 900
-for i in 1 2 3 4 5 6 7 8; do key 124 "" 1; echo "Bild $i: $(t win | head -1)"; part "31-weiter-$i" "$(t win | head -1 | awk '{print $1","$2","$3","$4}')" 300; done
-open -a "$APP" "$W/bilder/bild 3.png"; sleep 3; box "bild 3"; t scroll $((X+WW/4)) $((Y+HH/3)) 8; sleep 1; shot 32-zoom 700; t double $((X+WW/2)) $((Y+HH/2)); sleep 1; box "bild 3"
+open -a "$APP" "$W/bilder/bild 1.jpg"; sleep 5; home; box bild; shot 30-bild 700
+for i in 1 2 3 4 5 6 7 8; do key 124 "" 0.9; L=$(t win | head -1); echo "Bild $i: $L"; done; warm "nach 8 Bildern"
+open -a "$APP" "$W/bilder/bild 3.png"; sleep 3; box "bild 3"; t scroll $((X+WW/4)) $((Y+HH/3)) 8; sleep 1; shot 32-zoom 700; t double $((X+WW/2)) $((Y+HH/2)); sleep 1
 t move $((X+WW/2)) $((Y+18)); sleep 1; shot 33-name 700
-low; shot 34-bildleiste 900
-R=$((X+WW)); B=$((Y+HH+22))
+low; R=$((X+WW)); B=$((Y+HH+22))
 t click $((R-128)) $B; sleep 0.8; shot 35-effekt 900; key 53
-low; t click $((R-76)) $B; sleep 0.8; shot 36-dauer 900; key 53
-low; t click $((R-28)) $B; sleep 0.8; shot 37-musik 900; key 53
+low; t click $((R-76)) $B; sleep 0.8; shot 36-dauer 700; key 53
+home; warm "Bild steht still"
+fresh
 SONGS=$(python3 -c "import json,binascii;print(binascii.hexlify(json.dumps([{'path':'$W/ton.wav','on':True},{'path':'$W/ton2.wav','on':True}]).encode()).decode())")
-quit_
 defaults write $ID ProShowSongs -data "$SONGS"; defaults write $ID ProShowSeconds -float 2; defaults write $ID ProShowEffects -array cube
 open -a "$APP" "$W/bilder/bild 1.jpg"; sleep 6; box bild; low; t click $((X+WW-28)) $((Y+HH+22)); sleep 0.8; shot 38-lieder 700; key 53; home
 for e in cube star spiral page blinds board pixel fly heart waves flash blend; do
-  defaults write $ID ProShowEffects -array $e; sleep 0.4; key 49 "" 0.1; sleep 2.15; box . >/dev/null; read -r X Y WW HH <<< "$(t win | head -1 | cut -d' ' -f1-4)"; part "39-$e" "$X,$Y,$WW,$HH" 300; key 49 "" 0.4
+  defaults write $ID ProShowEffects -array $e; sleep 0.4; key 49 "" 0.1; sleep 2.15; read -r X Y WW HH <<< "$(t win | head -1 | cut -d' ' -f1-4)"; part "39-$e" "$X,$Y,$WW,$HH" 300; key 49 "" 0.4
 done
-defaults write $ID ProShowEffects -array; defaults write $ID ProShowSeconds -float 0; type_ f "control down, command down" 4; t win; where_ | tail -12; key 49 "" 6; t move 700 $((SH-12)); sleep 1.5; shot 40-diashow-vollbild 900; t win; key 53; key 53 "" 4; t win; where_ | tail -12
-key 51 "command down" 2; ls "$W/bilder"; shot 41-nach-papierkorb 700
-type_ g "command down" 4; shot 42-galerie-bilder 900; type_ w "command down"
+defaults write $ID ProShowEffects -array; defaults write $ID ProShowSeconds -float 0; key 49 "" 9; warm "Diashow"; shot 40-diashow 700; key 49 "" 1
+A=$(t win | head -1 | cut -d' ' -f6-); key 51 "command down" 3; [ -n "$A" ] && [ -f "$W/bilder/$A" ] && bad "In den Papierkorb: $A" || good "In den Papierkorb: $A"; shot 41-nach-papierkorb 700
+L=$(t win | head -1); read -r X Y WW HH REST <<< "$L"; t right $((X+WW/2)) $((Y+HH/2)); sleep 1; shot 42-bildmenue 700; key 53
+type_ g "command down" 4; shot 43-galerie-bilder 900; type_ w "command down"
+# A folder with many pictures and one very large picture
+mkdir -p "$W/viele"; for i in $(seq 1 3000); do cp -c "$W/bild2.png" "$W/viele/b$i.png"; done; sips -z 9000 12000 "$W/bild.png" --out "$W/viele/riesig.png" >/dev/null
+open -a "$APP" "$W/viele/b1500.png"; sleep 5; box b1500; low; sleep 0.5; shot 44-viele 700; key 124 "" 1; t win | head -2
+A=$(date +%s); open -a "$APP" "$W/viele/riesig.png"; for i in $(seq 1 30); do t win riesig | grep -q . && break; sleep 1; done; echo "12000 × 9000 nach $(( $(date +%s) - A )) s"; sleep 2; shot 45-riesig 700; warm "Riesenbild"
+type_ g "command down" 9; shot 46-galerie-viele 900; warm "Galerie mit 3000"
+fresh; pgrep -x "IINA Pro" && bad "beendet sich nicht" || good "beendet sich"
 
 echo "== Einstellungen"
-type_ , "command down" 3; shot 50-einstellungen 900
-ev 'click button "Alle Bilder mit IINA Pro öffnen" of window 1'; ev 'click (first button of entire contents of window 1 whose name is "Alle Bilder mit IINA Pro öffnen")'; sleep 5; shot 51-standard 900; t opens jpg png webp heic gif tiff svg psd mp4
-for r in 2 3; do ev "select row $r of table 1 of scroll area 1 of window 1"; sleep 1; shot "52-seite-$r" 700; done
-ev 'get name of every menu bar item of menu bar 1'; ev 'get name of every menu item of menu 1 of menu bar item 3 of menu bar 1'
-type_ w "command down"
-open "$W/bilder/bild 2.webp"; sleep 3; shot 53-doppelklick 700
-quit_; pgrep -x "IINA Pro" && echo "still running"
-screencapture -x "$OUT/54-dock.png"; sips -c 130 1100 --cropOffset 940 410 "$OUT/54-dock.png" >/dev/null; pic 54-dock 1100 70
+open -a "$APP"; sleep 5; type_ , "command down" 3; shot 50-einstellungen 900
+ev 'get {role, name} of every UI element of window 1'; ev 'get name of every row of table 1 of scroll area 1 of window 1'
+for r in 1 2 3 4 5 6 7 8 9; do ev "set selected of row $r of (first table of entire contents of window 1) to true" | head -1 | cut -c1-120; sleep 0.8; shot "51-seite-$r" 700; done
+ev 'click (first button of (entire contents of window 1) whose name is "Alle Bilder mit IINA Pro öffnen")' | cut -c1-160; sleep 6; shot 52-standard 700; t opens jpg png webp heic gif tiff svg psd mp4
+type_ w "command down"; open "$W/bilder/bild 2.webp"; sleep 4; shot 53-doppelklick 700
+for m in 3 4 5 6 7 8 9 10 11 12; do ev "get name of every menu item of menu 1 of menu bar item $m of menu bar 1" | cut -c1-900; done
+fresh
+
 echo "== Finder"
-osascript -e 'tell application "Finder"' -e activate -e "open (POSIX file \"$W\" as alias)" -e 'set current view of front window to list view' -e 'set bounds of front window to {40, 60, 840, 560}' -e 'end tell'; sleep 4
-t click 330 215; sleep 1; t right 330 215; sleep 4; shot 60-finder 900
-lim 30 /tmp/tool icon "$APP" "$OUT/61-icon.png" 2>/dev/null; [ -f "$OUT/61-icon.png" ] && pic 61-icon 256 80
+finder "$W"; t click 245 216; sleep 1; t right 245 216; sleep 4; shot 60-finder 900; key 53; key 53
+[ -f "$OUT/00-safari.png" ] && { t icon "$APP" "$OUT/61-icon.png"; pic 61-icon 256 80; }
+
+echo "== Vollbild"
+# IINA's own way first. The way of macOS needs the Dock, which does not work on every test machine, so TextEdit has to try it as well.
+defaults write $ID useLegacyFullScreen -bool true; open -a "$APP" "$W/muster.mp4"; sleep 6; place 180 90 960 540; box muster; OLD="$X $Y $WW $HH"
+type_ f "control down, command down" 3; t move 700 400; sleep 3.5; shot 70-voll 900; SH=$(t win muster | awk '{print $4}'); echo "Höhe $SH"
+t move 700 $((SH-14)); sleep 1.2; shot 71-voll-leiste 900; t move 760 $((SH-30)); sleep 0.6; shot 72-voll-tropfen 900; t move 700 300; sleep 1.5; shot 73-voll-ohne 700
+type_ f "control down, command down" 3; box muster; want "Fenster nach dem Vollbild" "$X $Y $WW $HH" "$OLD"; fresh; defaults delete $ID useLegacyFullScreen
+open -a TextEdit "$W/../seiten/6 Leer.html" 2>/dev/null; sleep 4
+lim 15 osascript -e 'tell application "System Events" to tell process "TextEdit" to set value of attribute "AXFullScreen" of window 1 to true' 2>&1; sleep 5; shot 74-textedit 700; t wins TextEdit
+lim 15 osascript -e 'tell application "System Events" to tell process "TextEdit" to get value of attribute "AXFullScreen" of window 1' 2>&1; pkill -x TextEdit; sleep 3
+open -a "$APP" "$W/muster.mp4"; sleep 6; box muster; OLD="$X $Y $WW $HH"; type_ f "control down, command down" 5; t move 700 $((SH-14)); sleep 1.2; shot 75-voll-macos 900; t win
+type_ f "control down, command down" 4; box muster; want "Fenster nach dem Vollbild von macOS" "$X $Y $WW $HH" "$OLD"; fresh
+open -a "$APP" "$W/bilder/bild 3.png"; sleep 5; box "bild 3"; OLD="$X $Y $WW $HH"; type_ f "" 5; t move 700 $((SH-14)); sleep 1.2; shot 76-bild-voll 900; key 49 "" 5; shot 77-diashow-voll 700; key 53; key 53 "" 4; t win | head -3; shot 78-bild-danach 700
+fresh
+echo "== Zum Schluss"
 ls -la "$HOME/Library/Application Support/$ID" "$HOME/Library/Application Support/$ID/Seiten"
+log show --start "$START" --predicate 'process == "IINA Pro" AND (eventMessage CONTAINS[c] "constraint" OR eventMessage CONTAINS[c] "exception" OR eventMessage CONTAINS[c] "layoutSubtree" OR eventMessage CONTAINS[c] "re-entrant" OR eventMessage CONTAINS[c] "main thread")' --style compact 2>/dev/null | cut -c1-300 | sort -u -k5 | head -40
 crash_
 exit 0

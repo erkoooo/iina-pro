@@ -1421,18 +1421,19 @@ index b391c1f..b739870 100644
 +  }
 +}
 diff --git a/iina/AutoFileMatcher.swift b/iina/AutoFileMatcher.swift
-index 0ee8626..c953d82 100644
+index 0ee8626..ad3aae8 100644
 --- a/iina/AutoFileMatcher.swift
 +++ b/iina/AutoFileMatcher.swift
-@@ -7,6 +7,7 @@
+@@ -7,6 +7,8 @@
  //
  
  import Foundation
 +import AVFoundation
++import ImageIO
  
  class AutoFileMatcher {
  
-@@ -60,9 +61,17 @@ class AutoFileMatcher {
+@@ -60,9 +62,17 @@ class AutoFileMatcher {
  
      log("Got all media files, video=\(filesGroupedByMediaType[.video]!.count), audio=\(filesGroupedByMediaType[.audio]!.count)")
  
@@ -1453,7 +1454,7 @@ index 0ee8626..c953d82 100644
    }
  
    private func getAllPossibleSubs() throws -> [FileInfo] {
-@@ -120,7 +129,11 @@ class AutoFileMatcher {
+@@ -120,7 +130,11 @@ class AutoFileMatcher {
  
      log("Adding files to playlist")
      // add videos
@@ -1466,7 +1467,7 @@ index 0ee8626..c953d82 100644
        // add to playlist
        if video.url.path == player.info.currentURL?.path {
          addedCurrentVideo = true
-@@ -343,15 +356,22 @@ class AutoFileMatcher {
+@@ -343,15 +357,22 @@ class AutoFileMatcher {
        player.info.isMatchingSubtitles = true
        try getAllMediaFiles()
  
@@ -1493,7 +1494,7 @@ index 0ee8626..c953d82 100644
  
        // group video and sub files
        log("Grouping video files...")
-@@ -385,3 +405,73 @@ class AutoFileMatcher {
+@@ -385,3 +406,85 @@ class AutoFileMatcher {
      }
    }
  }
@@ -1532,6 +1533,9 @@ index 0ee8626..c953d82 100644
 +    let mode = mode(root)
 +    let reverse = UserDefaults.standard.bool(forKey:k + ":reverse")
 +    var ranks = [URL:Double]()
++    let exif = DateFormatter()
++    exif.locale = Locale(identifier:"en_US_POSIX")
++    exif.dateFormat = "yyyy:MM:dd HH:mm:ss"
 +    for url in urls {
 +      try check()
 +      if mode == 3 { continue }
@@ -1545,6 +1549,15 @@ index 0ee8626..c953d82 100644
 +      case 4: rank = (values?.fileSize).map { Double($0) } ?? .nan
 +      case 5,6,7:
 +        rank = autoreleasepool {
++          if ProKind.of(url) == .image {
++            guard let info = CGImageSourceCreateWithURL(url as CFURL,nil).flatMap({ CGImageSourceCopyPropertiesAtIndex($0,0,nil) as? [CFString:Any] }) else { return Double.nan }
++            if mode == 7 {
++              let text = (info[kCGImagePropertyExifDictionary] as? [CFString:Any])?[kCGImagePropertyExifDateTimeOriginal] as? String
++              return text.flatMap { exif.date(from:$0)?.timeIntervalSince1970 } ?? created
++            }
++            guard mode == 6, let w = info[kCGImagePropertyPixelWidth] as? NSNumber, let h = info[kCGImagePropertyPixelHeight] as? NSNumber else { return Double.nan }
++            return w.doubleValue * h.doubleValue
++          }
 +          let movie = AVURLAsset(url:url)
 +          if mode == 5 {
 +            let t = movie.duration.seconds
