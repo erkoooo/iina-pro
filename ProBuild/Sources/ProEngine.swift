@@ -394,7 +394,11 @@ final class ProEngine: NSObject {
     ended = false
     quiet = false
     goal = min(max(0, second), max(0, reel.length - frame / 2))
-    guard shown else { return }
+    guard shown else {
+      // The first picture may be on its way already.
+      if primed { pump() }
+      return
+    }
     before = from
     mpv.seekStarted()
     pump()
