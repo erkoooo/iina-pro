@@ -2,6 +2,15 @@
 
 Basis: IINA 1.4.1 mit dem Patch `IINA-Pro-12.patch` und den Dateien in `Sources`. Gebaut wird automatisch bei jedem Upload in den Zweig `iina-pro-1.2`. Die Zweige `iina-pro-1.0` und `iina-pro-1.1` bleiben unverändert.
 
+## Zwei Abspieler
+
+- Alles, was der QuickTime Player kann, läuft über Apples Engine (AVFoundation), der Rest über mpv. Am Bild von Apple wird nichts verändert, es wird nur an seinen Platz gesetzt.
+- Entschieden wird am Inhalt, nicht an der Endung (`ProFormat.swift`). MKV, WebM, WMV, ASF und FLV gehen direkt zu mpv. Bei allem anderen müssen `isPlayable` und bei jeder Spur `isDecodable` stimmen. Zu mpv gehen außerdem HEVC mit der Kennung `hev1`, AV1 und VP9 ohne passenden Decoder, MP2-Ton und jede Datei, bei der mpv mehr Tonspuren findet als Apple.
+- Während Apple spielt, hält mpv die Datei ohne Spuren offen (`ProEngine.swift`). mpv bleibt so zuständig für Liste, Kapitel, A/B, Tempo, Lautstärke und Einstellungen und kann jederzeit an derselben Stelle übernehmen: bei einem Fehler, einem schwarzen Bild oder einer Funktion, die Apple nicht hat (Bildregler, Filter, Zeilensprung, Tonversatz, Equalizer). Danach macht Apple weiter.
+- Welche Engine läuft, steht klein im Fenster „Inspektor“ und in den Dateiinformationen, bei mpv mit dem Grund.
+- `defaults write local.iinapro.player ProOnlyMpv -bool true` schaltet Apples Engine zum Vergleichen ab.
+- Testdateien: `formate`, erzeugt von `testformats.py`. `engine.sh` prüft Formate, Bedienung und den Vergleich mit dem QuickTime Player in der fertigen App.
+
 ## Leiste
 
 - Erscheint nur mit der Maus am unteren Rand. Im Fenster schwebt sie 8 Punkte unter dem Bild. Ist dort kein Platz, rutscht das Fenster hoch oder wird kleiner und geht danach zurück.

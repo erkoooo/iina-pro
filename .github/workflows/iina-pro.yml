@@ -12,7 +12,12 @@ concurrency:
 jobs:
   dmg:
     if: github.repository == 'erkoooo/iina-pro'
-    runs-on: macos-26-intel
+    strategy:
+      fail-fast: false
+      matrix:
+        # A quick build is made and tried on both kinds of Mac, the finished one only once because it holds both.
+        os: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["macos-26"]' || '["macos-26", "macos-26-intel"]') }}
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 95
     steps:
       - uses: actions/checkout@v5
@@ -31,13 +36,13 @@ jobs:
           bash ProBuild/build.sh 2>&1 | tee "$RUNNER_TEMP/build.log" | grep --line-buffered -E 'error:|fatal:|^OK|^Engine|BUILD |^Xcode|^Missing|dmg|failed|^curl:|^error|[Ii]con' || { tail -80 "$RUNNER_TEMP/build.log"; exit 1; }
       - uses: actions/upload-artifact@v6
         with:
-          name: IINA-Pro-1.2
+          name: IINA-Pro-1.2${{ github.event_name != 'workflow_dispatch' && matrix.os == 'macos-26' && '-arm' || '' }}
           path: ProBuild/IINA-Pro-1.2.dmg
           if-no-files-found: error
       - uses: actions/upload-artifact@v6
         if: always()
         with:
-          name: build-log
+          name: build-log-${{ matrix.os }}
           path: ${{ runner.temp }}/build.log
       - name: Try the app
         continue-on-error: true
