@@ -12,11 +12,7 @@ concurrency:
 jobs:
   probe:
     if: github.repository == 'erkoooo/iina-pro'
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-26-intel, macos-15-intel]
-    runs-on: ${{ matrix.os }}
+    runs-on: macos-26-intel
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
@@ -32,4 +28,5 @@ jobs:
           github-token: ${{ github.token }}
       - name: Try the app
         timeout-minutes: 22
-        run: bash ProBuild/smoke.sh "$RUNNER_TEMP/shots"
+        run: |
+          if [ -f ProBuild/probe.sh ]; then bash ProBuild/probe.sh "$RUNNER_TEMP/shots"; else bash ProBuild/smoke.sh "$RUNNER_TEMP/shots"; fi

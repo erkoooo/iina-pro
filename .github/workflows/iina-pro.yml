@@ -2,7 +2,7 @@ name: IINA Pro DMG
 on:
   push:
     branches: [iina-pro-1.2]
-    paths: ['ProBuild/**', '!ProBuild/probe.sh', '!ProBuild/smoke.sh', '!ProBuild/smoke_tool.swift', '!ProBuild/run.txt', '.github/workflows/iina-pro.yml']
+    paths: ['ProBuild/**', '!ProBuild/probe.sh', '!ProBuild/smoke.sh', '!ProBuild/smoke_tool.swift', '!ProBuild/run.txt']
   workflow_dispatch:
 permissions:
   contents: read
