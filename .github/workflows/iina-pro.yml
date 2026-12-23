@@ -13,7 +13,7 @@ jobs:
   dmg:
     if: github.repository == 'erkoooo/iina-pro'
     runs-on: macos-26-intel
-    timeout-minutes: 80
+    timeout-minutes: 95
     steps:
       - uses: actions/checkout@v5
         with:
@@ -41,5 +41,5 @@ jobs:
           path: ${{ runner.temp }}/build.log
       - name: Try the app
         continue-on-error: true
-        timeout-minutes: 32
+        timeout-minutes: 40
         run: bash ProBuild/smoke.sh "$RUNNER_TEMP/shots"

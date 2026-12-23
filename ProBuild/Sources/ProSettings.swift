@@ -74,32 +74,46 @@ enum ProTrim {
 // MARK: - Opening pictures by double click
 
 enum ProDefaults {
-  static var pictures: [UTType] {
-    var types = [UTType]()
-    for ext in ProKind.images.sorted() {
-      if let type = UTType(filenameExtension: ext), type.conforms(to: .image), !type.isDynamic, !types.contains(type) { types.append(type) }
+  /// Since macOS 26.4 the system asks before every single format is changed.
+  static var asks: Bool {
+    if #available(macOS 26.4, *) { return true }
+    return false
+  }
+
+  /// The formats that matter every day.
+  static var common: [UTType] { types(["jpg", "png", "webp", "heic", "gif"]) }
+  static var rare: [UTType] {
+    let first = common
+    return types(ProKind.images.sorted()).filter { !first.contains($0) }
+  }
+
+  private static func types(_ names: [String]) -> [UTType] {
+    var result = [UTType]()
+    for ext in names {
+      if let type = UTType(filenameExtension: ext), type.conforms(to: .image), !type.isDynamic, !result.contains(type) { result.append(type) }
     }
-    return types
+    return result
   }
 
-  static var active: Bool {
-    let own = Bundle.main.bundleURL.standardizedFileURL
-    return [UTType.jpeg, .png, .webP].allSatisfy { NSWorkspace.shared.urlForApplication(toOpen: $0)?.standardizedFileURL == own }
+  static func own(_ type: UTType) -> Bool {
+    NSWorkspace.shared.urlForApplication(toOpen: type)?.standardizedFileURL == Bundle.main.bundleURL.standardizedFileURL
   }
+  static var active: Bool { common.allSatisfy(own) }
 
-  /// One type after the other, because macOS may ask.
-  static func take(_ done: @escaping (Int) -> Void) {
-    var rest = pictures, failed = 0
-    func next() {
-      guard let type = rest.popLast() else { done(failed); return }
-      NSWorkspace.shared.setDefaultApplication(at: Bundle.main.bundleURL, toOpen: type) { error in
+  /// One format after the other. `done` tells how many macOS refused; where it asks, a "no" ends the whole thing.
+  static func take(_ types: [UTType], step: @escaping (Int, UTType) -> Void, done: @escaping (Int) -> Void) {
+    var refused = 0
+    func next(_ i: Int) {
+      guard types.indices.contains(i), refused == 0 || !asks else { done(refused); return }
+      step(i, types[i])
+      NSWorkspace.shared.setDefaultApplication(at: Bundle.main.bundleURL, toOpen: types[i]) { error in
         DispatchQueue.main.async {
-          if error != nil { failed += 1 }
-          next()
+          if error != nil { refused += 1 }
+          next(i + 1)
         }
       }
     }
-    next()
+    next(0)
   }
 }
 
@@ -223,8 +237,9 @@ final class ProSettingsController: NSViewController, PreferenceWindowEmbeddable 
   }
 
   private func refresh() {
+    let asks = ProDefaults.asks ? " macOS fragt bei jedem Format einmal nach. Klicke dann jedes Mal auf den Knopf mit „IINA Pro“." : ""
     state.stringValue = ProDefaults.active ? "Doppelklick auf ein Bild öffnet IINA Pro."
-      : "JPG, PNG, WebP, HEIC, GIF und alle anderen Bildformate öffnen sich danach per Doppelklick mit IINA Pro. macOS fragt dabei vielleicht nach."
+      : "JPG, PNG, WebP, HEIC und GIF öffnen sich danach per Doppelklick mit IINA Pro, auf Wunsch auch alle seltenen Formate." + asks
     if let store = ProPrompts.shared.store {
       space.stringValue = "\(store.all.count) Prompts, " + ByteCountFormatter.string(fromByteCount: store.bytes, countStyle: .file)
         + ". Sie liegen verschlüsselt im Datenordner von IINA Pro auf diesem Mac."
@@ -232,12 +247,47 @@ final class ProSettingsController: NSViewController, PreferenceWindowEmbeddable 
   }
 
   @objc private func takePictures() {
+    // Where macOS stays silent everything goes at once.
+    let first = (ProDefaults.asks ? ProDefaults.common : ProDefaults.common + ProDefaults.rare).filter { !ProDefaults.own($0) }
+    take(first) { [weak self] in self?.offerRare() }
+  }
+
+  private func take(_ types: [UTType], then: @escaping () -> Void) {
+    guard !types.isEmpty else { then(); return }
     button.isEnabled = false
-    ProDefaults.take { [weak self] failed in
-      self?.button.isEnabled = true
-      self?.refresh()
-      ProToast.show(ProDefaults.active ? "Bilder öffnen sich jetzt mit IINA Pro" : "macOS hat es nicht erlaubt (\(failed) Formate)", over: self?.view.window,
-                    good: ProDefaults.active, check: ProDefaults.active)
+    ProDefaults.take(types, step: { [weak self] i, type in
+      guard ProDefaults.asks else { return }
+      let name = type.preferredFilenameExtension?.uppercased() ?? type.identifier
+      self?.state.stringValue = "\(name), \(i + 1) von \(types.count): Klicke in der Frage von macOS auf den Knopf mit „IINA Pro“."
+    }) { [weak self] refused in
+      guard let self = self else { return }
+      self.button.isEnabled = true
+      self.refresh()
+      // A few rare formats belong to macOS itself, they do not spoil the rest.
+      if refused == 0 || !ProDefaults.asks && ProDefaults.active { then() } else {
+        ProToast.show(ProDefaults.asks ? "Abgebrochen. Du kannst jederzeit weitermachen." : "macOS hat es nicht erlaubt", over: self.view.window, good: false)
+      }
+    }
+  }
+
+  private func offerRare() {
+    guard ProDefaults.active else {
+      ProToast.show("Nicht alle Formate wurden umgestellt", over: view.window, good: false)
+      return
+    }
+    let rest = ProDefaults.rare.filter { !ProDefaults.own($0) }
+    guard ProDefaults.asks, !rest.isEmpty else {
+      ProToast.show("Bilder öffnen sich jetzt mit IINA Pro", over: view.window, check: true)
+      return
+    }
+    ProMain.later { [weak self] in
+      let alert = NSAlert()
+      alert.messageText = "JPG, PNG, WebP, HEIC und GIF öffnen sich jetzt mit IINA Pro."
+      alert.informativeText = "Es gibt noch \(rest.count) seltene Formate, zum Beispiel TIFF, BMP oder PSD. macOS fragt auch dort jedes Mal nach."
+      alert.addButton(withTitle: "Fertig").keyEquivalent = "\u{1b}"
+      alert.addButton(withTitle: "Auch die seltenen")
+      guard alert.runModal() == .alertSecondButtonReturn else { return }
+      self?.take(rest) { ProToast.show("Alle Bildformate öffnen sich mit IINA Pro", over: self?.view.window, check: true) }
     }
   }
 }

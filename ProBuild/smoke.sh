@@ -203,12 +203,15 @@ def walk(x):
 walk(json.load(open(sys.argv[1])).get('last'))
 P
 }
-finder "$W/wahl"; t click 285 196; sleep 0.6; t add 285 156; sleep 0.6; t add 285 236; sleep 0.8; osascript -e 'tell application "Finder" to get name of every item of (get selection)' 2>&1; shot 47-auswahl 700
-lim 10 osascript -e 'tell application "System Events" to keystroke "o" using command down'; sleep 7; t win; shot 48-liste 700; fresh; list | sort -u
+# Command O where the app could be made the default, otherwise the way of "Open with".
+open_() { if t opens "$1" | grep -q "IINA Pro"; then echo "mit Befehl O"; lim 10 osascript -e 'tell application "System Events" to keystroke "o" using command down'; else echo "mit Öffnen mit"; lim 20 osascript -e 'tell application "Finder" to open (get selection) using (POSIX file "/Applications/IINA Pro.app" as alias)' 2>&1; fi; }
+finder "$W/wahl"; t click 285 196; sleep 0.6; t add 285 156; sleep 0.6; t add 285 236; sleep 0.8; osascript -e 'tell application "Finder" to get selection as alias list' 2>&1 | tr ',' '\n' | sed 's/.*://' | tr '\n' ' '; echo; shot 47-auswahl 700
+open_ mp4; sleep 7; t win; shot 48-liste 700; fresh; list | sort -u
 want "Liste in der Reihenfolge der Klicks" "$(list | sort -u)" "Liste: c.mp4 a.mp4 e.mp4"
 finder "$W/wahl2"; t click 285 216; sleep 0.6; t add 285 176; sleep 0.6; t add 285 156; sleep 0.8
-lim 10 osascript -e 'tell application "System Events" to keystroke "o" using command down'; sleep 6; N=""; for i in 1 2 3; do N="$N $(t win | head -1 | cut -d' ' -f6-)"; key 124 "" 1; done; want "Bilder in der Reihenfolge der Klicks" "$N" " d.jpg b.webp a.jpg"
+open_ jpg; sleep 6; N=""; for i in 1 2 3; do N="$N $(t win | head -1 | cut -d' ' -f6-)"; key 124 "" 1; done; want "Bilder in der Reihenfolge der Klicks" "$N" " d.jpg b.webp a.jpg"
 fresh
+open -a "$APP" "$W/wahl/d.mp4" "$W/ton.wav" "$W/wahl/b.mp4"; sleep 6; key 36 "" 2; t win; fresh; want "Video, Ton, Video" "$(list | sort -u)" "Liste: d.mp4 ton.wav b.mp4"
 
 echo "== Einstellungen"
 open -a "$APP"; sleep 5; shot 49-start 700; ev 'click menu item 1 of menu 1 of menu bar item 2 of menu bar 1'; sleep 2; shot 49b-ueber 700; type_ w "command down"

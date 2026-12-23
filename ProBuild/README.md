@@ -23,7 +23,14 @@ Basis: IINA 1.4.1 mit dem Patch `IINA-Pro-12.patch` und den Dateien in `Sources`
 
 - Alle Formate, die macOS lesen kann, dazu bewegte GIF und WebP. Ein Bild bringt seinen Ordner mit, mehrere markierte Bilder bleiben unter sich.
 - ← → blättern, Mausrad zoomt, Ziehen verschiebt, Doppelklick setzt zurück oder schaltet Vollbild. Leertaste startet die Diashow.
+- Einstellungen → IINA Pro → „Alle Bilder mit IINA Pro öffnen“ macht die App zum Standard. Ab macOS 26.4 fragt das System bei jedem Format nach, darum kommen dort erst JPG, PNG, WebP, HEIC und GIF und die seltenen nur auf Wunsch.
 - 12 Übergänge, Dauer oder „So lang wie das Lied“, mehrere Lieder nacheinander.
+
+## Mehrere Dateien zusammen öffnen
+
+- Zwei oder mehr markierte Dateien öffnen sich in einem Fenster als eine Wiedergabeliste. Der Ordner zählt dann nicht. Gemischte Auswahl: Videos und Töne kommen in die Liste, Bilder in ihr eigenes Fenster.
+- Die Reihenfolge ist die der Auswahl, die zuerst markierte Datei läuft zuerst. Das gilt für den Finder, das Ziehen auf die App und den eigenen Öffnen-Dialog.
+- Die Liste bleibt beim Beenden erhalten und kommt mit der letzten Sitzung zurück.
 
 ## Entfallen
 
