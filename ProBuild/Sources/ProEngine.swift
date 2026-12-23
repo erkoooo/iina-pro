@@ -56,7 +56,8 @@ final class ProEngine: NSObject {
   }
   /// Copies of the film that already wait at the start of the loop. If the film had to jump back itself, every round would begin with a pause.
   private var twins = [(item: AVPlayerItem, watch: NSKeyValueObservation)]()
-  private var lapOfTwins: Lap?, alone = false, waiting = false, calm = 0.0
+  private var lapOfTwins: Lap?, alone = false, calm = 0.0
+  private var wake: Timer?
   /// mpv has only taken over for a function that Apple lacks.
   private var borrowed = false, returning = false
   /// Another file was chosen, so this one must not make a sound any more.
@@ -180,7 +181,8 @@ final class ProEngine: NSObject {
     serial &+= 1
     limit?.invalidate()
     dropTwins()
-    (watch, watches, alone, waiting) = (nil, [], false, false)
+    wake?.invalidate()
+    (watch, watches, alone, wake) = (nil, [], false, nil)
     notes.forEach { NotificationCenter.default.removeObserver($0) }
     notes = []
     (loaded, primed, shown, ended, moving, inside) = (false, false, false, false, false, true)
@@ -494,6 +496,7 @@ final class ProEngine: NSObject {
 
   private func prepareTwins() {
     guard let av = av, let reel = reel, !alone else { return }
+    defer { av.actionAtItemEnd = twins.isEmpty ? .pause : .advance }
     let lap = self.lap, now = ProcessInfo.processInfo.systemUptime
     if lap != lapOfTwins {
       dropTwins()
@@ -501,26 +504,27 @@ final class ProEngine: NSObject {
     }
     guard let wanted = lap else { return }
     // A or B may still be moving under the mouse.
-    guard now >= calm else {
-      if !waiting {
-        waiting = true
-        let id = serial
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.17) { [weak self] in
-          if let self = self, self.serial == id { self.waiting = false; self.run() }
-        }
-      }
-      return
-    }
+    guard now >= calm else { later(0.17); return }
+    let speed = max(0.01, mpv.getDouble(MPVOption.PlaybackControl.speed)), left = (wanted.end - time) / speed
+    // A long film needs its copy only shortly before the end.
+    if twins.isEmpty, left > 12 { later(left - 8); return }
     // Short rounds need more copies, because each one takes a moment to get ready.
-    let length = (wanted.end - wanted.start) / max(0.01, mpv.getDouble(MPVOption.PlaybackControl.speed))
-    let number = min(4, max(1, Int((1.2 / max(0.05, length)).rounded(.up))))
+    let number = min(4, max(1, Int((1.2 * speed / max(0.05, wanted.end - wanted.start)).rounded(.up))))
     while twins.count < number {
       let one = copy(wanted, reel)
       guard av.canInsert(one, after: nil) else { break }
       twins.append((one, observe(one)))
       av.insert(one, after: nil)
     }
-    av.actionAtItemEnd = twins.isEmpty ? .pause : .advance
+  }
+
+  private func later(_ seconds: Double) {
+    wake?.invalidate()
+    let id = serial, timer = Timer(timeInterval: seconds, repeats: false) { [weak self] _ in
+      if let self = self, self.serial == id { self.run() }
+    }
+    RunLoop.main.add(timer, forMode: .common)
+    wake = timer
   }
 
   private func copy(_ lap: Lap, _ reel: ProReel) -> AVPlayerItem {
