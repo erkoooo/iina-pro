@@ -1763,7 +1763,7 @@ index cfe2936..93b87d2 100644
      case MPV_EVENT_COMMAND_REPLY:
        let reply = event.pointee.reply_userdata
 diff --git a/iina/MainMenuActions.swift b/iina/MainMenuActions.swift
-index 2f2383a..d1ee196 100644
+index 2f2383a..57640a0 100644
 --- a/iina/MainMenuActions.swift
 +++ b/iina/MainMenuActions.swift
 @@ -52,26 +52,11 @@ class MainMenuActionHandler: NSResponder, NSMenuItemValidation {
@@ -2218,7 +2218,7 @@ index 2f2383a..d1ee196 100644
 +    } catch { NSApp.presentError(error) }
 +  }
 +
-+  private func rename(_ pictures: ProImageWindow) {
++  private func renamePicture(_ pictures: ProImageWindow) {
 +    guard let url = pictures.current, let name = ProSessions.shared.ask("Neuer Dateiname ohne Endung",initial:url.deletingPathExtension().lastPathComponent),
 +          !name.contains("/"), !name.contains(":"), name != ".", name != ".." else { return }
 +    let dest = url.deletingLastPathComponent().appendingPathComponent(name).appendingPathExtension(url.pathExtension)
@@ -2231,7 +2231,7 @@ index 2f2383a..d1ee196 100644
 +  }
 +
 +  @objc private func rename() {
-+    if let pictures = ProImageWindow.active { rename(pictures); return }
++    if let pictures = ProImageWindow.active { renamePicture(pictures); return }
 +    let p = PlayerCore.active
 +    guard let url = Self.source(p), !busy.contains(url.path),
 +          let name = ProSessions.shared.ask("Neuer Dateiname ohne Endung",initial:url.deletingPathExtension().lastPathComponent),

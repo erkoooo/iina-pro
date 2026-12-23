@@ -886,7 +886,7 @@ final class ProAssignWindow: NSObject, NSWindowDelegate {
   private let queue = OperationQueue()
   private var watch: DispatchSourceFileSystemObject?
   private lazy var size = Int(ProStore.size(file.path))
-  private var hash: String?
+  private var sum: String?
   private let lock = NSLock()
   private static let day: DateFormatter = {
     let f = DateFormatter()
@@ -985,8 +985,8 @@ final class ProAssignWindow: NSObject, NSWindowDelegate {
         fits = page.contains(size) {
           owner.lock.lock()
           defer { owner.lock.unlock() }
-          if owner.hash == nil { owner.hash = ProStore.hash(file) }
-          return owner.hash
+          if owner.sum == nil { owner.sum = ProStore.hash(file) }
+          return owner.sum
         }
         let used = ProKind.allCases.compactMap { k in page.hitCount(k) > 0 ? k.count(page.hitCount(k)) : nil }.joined(separator: ", ")
         let text = (page.texts.first?.text ?? "").replacingOccurrences(of: "\n", with: " ")

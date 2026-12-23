@@ -79,7 +79,9 @@ func wait(_ job: ProJob) -> Result<URL, Error> {
     check(store.find(clip)?.id == built.id && store.find(clip)?.used == "2 Bilder, 1 Video", "zugewiesen: \(store.find(clip)?.used ?? "")")
     store = try ProStore(root: root, temp: temp)
     guard let page = store.find(clip) else { check(false, "nach Neustart noch da"); return }
-    check(page.prompt == wanted && page.items.count == 4, "nach Neustart unverändert")
+    check(page.prompt == wanted && page.items.count == html.media.count && html.media.count == 5, "nach Neustart unverändert \(page.items.count) \(html.media.count)")
+    try store.link(page, to: [clip])
+    check(store.find(clip)?.links.count == 1 && (try? store.page(page)) != nil, "dieselbe Seite noch einmal zugewiesen, nichts geht verloren")
     check(page.items.filter { $0.role == .used }.map { page.label($0) } == ["video1", "image1", "image2"], "Nummern wie im Prompt")
     check(page.items.allSatisfy { $0.kind == .audio || ($0.thumb != nil && $0.width > 0) }, "Vorschaubilder und Maße")
     let again = try store.page(page)

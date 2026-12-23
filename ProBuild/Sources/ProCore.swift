@@ -823,7 +823,8 @@ final class ProStore {
     var value = page
     for url in files {
       let path = url.standardizedFileURL.path
-      unlink(url)
+      // The same page once more must not be thrown away in between.
+      if value.links.contains(where: { $0.path == path }) { value.links.removeAll { $0.path == path } } else { unlink(url, keep: value.id) }
       value.links.append(ProLink(path: path, size: Self.size(path)))
     }
     value.changed = Date()
@@ -832,12 +833,12 @@ final class ProStore {
   }
 
   /// The page goes as soon as no known file uses it any more.
-  func unlink(_ url: URL) {
+  func unlink(_ url: URL, keep: String? = nil) {
     let path = url.standardizedFileURL.path
     let old = Self.tag(url)
     if old != nil { Self.setTag(url, nil) }
     let size = Self.size(path)
-    for var page in all.values where page.id == old || page.links.contains(where: { $0.path == path }) {
+    for var page in all.values where page.id != keep && (page.id == old || page.links.contains(where: { $0.path == path })) {
       if page.links.contains(where: { $0.path == path }) { page.links.removeAll { $0.path == path } }
       else if let gone = page.links.firstIndex(where: { $0.size == size && !fm.fileExists(atPath: $0.path) }) { page.links.remove(at: gone) }
       if page.links.isEmpty { remove(page) } else { try? write(page) }

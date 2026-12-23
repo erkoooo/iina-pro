@@ -47,11 +47,14 @@ while read -r required; do
 done < "$TMP/required"
 test -f deps/executable/youtube-dl || curl -fsSL --retry 3 https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_macos -o deps/executable/youtube-dl
 chmod +x deps/executable/youtube-dl
-xcodebuild -project iina.xcodeproj -scheme iina -configuration Release -derivedDataPath "$TMP/out" MARKETING_VERSION=1.2 MACOSX_DEPLOYMENT_TARGET=12.0 CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=NO 'ARCHS=arm64 x86_64' build
+ARCHS="arm64 x86_64" MORE=""
+# A quick build for one kind of Mac while testing.
+if [[ -n "${QUICK:-}" ]]; then ARCHS="$(uname -m)"; MORE="SWIFT_OPTIMIZATION_LEVEL=-Onone SWIFT_COMPILATION_MODE=singlefile"; fi
+xcodebuild -project iina.xcodeproj -scheme iina -configuration Release -derivedDataPath "$TMP/out" MARKETING_VERSION=1.2 MACOSX_DEPLOYMENT_TARGET=12.0 CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=NO "ARCHS=$ARCHS" $MORE build
 APP="$TMP/out/Build/Products/Release/IINA Pro.app"
 test "$CORE" = ok || { echo "error: Kerntests nicht bestanden"; exit 1; }
 test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Contents/Info.plist")" = local.iinapro.player
-lipo "$APP/Contents/MacOS/IINA Pro" -verify_arch arm64 x86_64
+lipo "$APP/Contents/MacOS/IINA Pro" -verify_arch $ARCHS
 lipo -archs "$APP/Contents/MacOS/IINA Pro"
 plutil -p "$APP/Contents/Info.plist" | grep -i icon
 ls -la "$APP/Contents/Resources" | grep -iE "icns|Assets.car"

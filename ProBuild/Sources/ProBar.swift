@@ -27,7 +27,7 @@ enum ProSkin: Int, CaseIterable {
     }
   }
   /// Pictures always use the slim bar.
-  static var dark: Bool { current == .dark }
+  static var isDark: Bool { current == .dark }
 
   static func menu(_ parent: NSMenu) {
     for skin in allCases {
@@ -305,7 +305,7 @@ final class ProBarView: NSView {
   private var shownPosition: Double { dragged == .time || Date() < hold ? target : state.position }
 
   override func draw(_ dirtyRect: NSRect) {
-    let dark = ProSkin.dark
+    let dark = ProSkin.isDark
     ProGlass.capsule(bounds, dark: dark, blurred: blurred)
     let white = NSColor(white: 1, alpha: 0.96), y = bounds.midY
     func center(_ part: Part) -> NSPoint? { rect(of: part).map { NSPoint(x: $0.midX, y: y) } }
@@ -395,10 +395,14 @@ final class ProBarView: NSView {
   private func hit(_ point: NSPoint) -> Part? {
     guard bounds.insetBy(dx: 0, dy: -6).contains(point) else { return nil }
     if !images, state.length > 0, let r = track(.time) {
-      let near = [(Part.pointA, state.a), (.pointB, state.b)].filter { $0.1 > 0 }
-        .map { ($0.0, abs(r.minX + r.width * CGFloat($0.1 / state.length) - point.x)) }.filter { $0.1 < 7 }.min { $0.1 < $1.1 }
       // The flags sit in the upper half, below them the time can still be dragged.
-      if let near = near, point.y < bounds.midY { return near.0 }
+      var near: Part?, best: CGFloat = 7
+      for (flag, value) in [(Part.pointA, state.a), (Part.pointB, state.b)] where value > 0 {
+        let x: CGFloat = r.minX + r.width * CGFloat(value / state.length)
+        let far = abs(x - point.x)
+        if far < best { near = flag; best = far }
+      }
+      if let near = near, point.y < bounds.midY { return near }
     }
     return places().first { $0.rect.minX <= point.x && point.x < $0.rect.maxX }?.part
   }
@@ -623,7 +627,7 @@ final class ProBarHost: NSObject {
     bar.removeFromSuperview()
     bar.blurred = true
     let host = NSView(frame: NSRect(x: 0, y: 0, width: 400, height: ProBarView.height))
-    if !ProSkin.dark {
+    if !ProSkin.isDark {
       let frost = ProGlass.frost(host.bounds.size, ProBarView.height / 2)
       frost.autoresizingMask = [.width, .height]
       host.addSubview(frost)
@@ -881,7 +885,7 @@ private final class ProPopupView: NSView {
   private func rect(_ line: Int) -> NSRect { NSRect(x: 6, y: 6 + CGFloat(line) * Self.row, width: bounds.width - 12, height: Self.row) }
 
   override func draw(_ dirtyRect: NSRect) {
-    let dark = ProSkin.dark
+    let dark = ProSkin.isDark
     let shape = NSBezierPath(roundedRect: bounds, xRadius: 16, yRadius: 16)
     if dark { ProGlass.gradient([(NSColor(pro: 0x0C1236, 0.94), 0), (NSColor(pro: 0x04071D, 0.95), 0.55), (NSColor(pro: 0x0A1A5A, 0.94), 1)], shape, 90) }
     else { ProGlass.gradient([(NSColor(pro: 0x9299B4, 0.82), 0), (NSColor(pro: 0x6B738F, 0.86), 1)], shape, 90) }

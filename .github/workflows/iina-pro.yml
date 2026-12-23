@@ -23,13 +23,16 @@ jobs:
         with:
           persist-credentials: false
       - name: Build universal app and verify disk image
+        env:
+          TITLE: ${{ github.event.head_commit.message }}
         run: |
           set -eo pipefail
           ls -d /Applications/Xcode*.app
           SDK=$( (ls -d /Applications/Xcode_26*.app 2>/dev/null || ls -d /Applications/Xcode*.app) | sort -V | tail -1)
           export DEVELOPER_DIR="$SDK/Contents/Developer"
           xcodebuild -version
-          bash ProBuild/build.sh 2>&1 | tee "$RUNNER_TEMP/build.log" | grep -E 'error:|fatal:|^OK|BUILD |^Xcode|^Missing|dmg|failed|^curl:|^error|[Ii]con' || { tail -80 "$RUNNER_TEMP/build.log"; exit 1; }
+          if [[ "$TITLE" == *"[kurz]"* ]]; then export QUICK=1; fi
+          bash ProBuild/build.sh 2>&1 | tee "$RUNNER_TEMP/build.log" | grep --line-buffered -E 'error:|fatal:|^OK|BUILD |^Xcode|^Missing|dmg|failed|^curl:|^error|[Ii]con' || { tail -80 "$RUNNER_TEMP/build.log"; exit 1; }
       - uses: actions/upload-artifact@v6
         with:
           name: IINA-Pro-1.2-${{ matrix.os }}
