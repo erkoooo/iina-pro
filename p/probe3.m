@@ -19,7 +19,7 @@ static void tapProcess(MTAudioProcessingTapRef t, CMItemCount n, MTAudioProcessi
   if (MTAudioProcessingTapGetSourceAudio(t, n, b, fo, NULL, no) != noErr) return; Level *l = MTAudioProcessingTapGetStorage(t); l->calls++;
   for (UInt32 i = 0; i < b->mNumberBuffers; i++) { float *d = b->mBuffers[i].mData; if (d) for (UInt32 k = 0; k < b->mBuffers[i].mDataByteSize / 4; k++) { d[k] *= l->factor; if (fabsf(d[k]) > l->peak) l->peak = fabsf(d[k]); } }
 }
-static void listen(AVPlayerItem *it) {
+static void hearing(AVPlayerItem *it) {
   memset(L, 0, sizeof L); NSMutableArray *a = [NSMutableArray array];
   for (AVAssetTrack *t in [it.asset tracksWithMediaType:AVMediaTypeAudio]) {
     Level *l = &L[t.trackID % 8]; l->factor = 1; MTAudioProcessingTapCallbacks cb = { kMTAudioProcessingTapCallbacksVersion_0, l, tapInit, NULL, NULL, NULL, tapProcess }; MTAudioProcessingTapRef tap = NULL;
@@ -37,7 +37,7 @@ static void flags(AVPlayerItem *it, int id) { for (AVPlayerItemTrack *t in it.tr
 int main(int argc, char **argv) { @autoreleasepool {
   setvbuf(stdout, NULL, _IOLBF, 0); [NSApplication sharedApplication]; [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular]; [NSApp finishLaunching]; NSString *dir = [NSString stringWithUTF8String:argv[1]];
   for (NSString *n in @[@"h264-zwei-ton.mp4", @"h264-zwei-ton.mov", @"h264-dts-aac.mp4", @"h264-aac.mp4"]) for (int automatic = 0; automatic < 2; automatic++) @autoreleasepool {
-    AVURLAsset *a = [AVURLAsset assetWithURL:[NSURL fileURLWithPath:[dir stringByAppendingPathComponent:n]]]; AVPlayerItem *it = [AVPlayerItem playerItemWithAsset:a]; listen(it);
+    AVURLAsset *a = [AVURLAsset assetWithURL:[NSURL fileURLWithPath:[dir stringByAppendingPathComponent:n]]]; AVPlayerItem *it = [AVPlayerItem playerItemWithAsset:a]; hearing(it);
     AVPlayer *p = [AVPlayer new]; p.appliesMediaSelectionCriteriaAutomatically = automatic; [p replaceCurrentItemWithPlayerItem:it]; p.volume = 0.1; p.actionAtItemEnd = AVPlayerActionAtItemEndNone;
     printf("== %s automatisch=%d\n", n.UTF8String, automatic); spin(3, ^{ return (BOOL)(it.status == AVPlayerItemStatusReadyToPlay); }); [p play]; printf("Anfang:%s\n", heard(it).UTF8String);
     AVMediaSelectionGroup *g = [a mediaSelectionGroupForMediaCharacteristic:AVMediaCharacteristicAudible]; NSArray *ids = [[a tracksWithMediaType:AVMediaTypeAudio] valueForKey:@"trackID"];
@@ -45,6 +45,6 @@ int main(int argc, char **argv) { @autoreleasepool {
     [p seekToTime:kCMTimeZero]; for (NSNumber *x in ids) { AVMediaSelectionOption *o = option(a, x.intValue); if (o) [it selectMediaOption:o inMediaSelectionGroup:g]; flags(it, x.intValue); printf("Auswahl und Schalter %d (%d):%s\n", x.intValue, o != nil, heard(it).UTF8String); }
     flags(it, 0); printf("alles aus:%s\n", heard(it).UTF8String); [p seekToTime:kCMTimeZero]; flags(it, [ids[0] intValue]); printf("wieder an:%s\n", heard(it).UTF8String); [p pause];
   }
-  AVPlayerItem *it = [AVPlayerItem playerItemWithURL:[NSURL fileURLWithPath:[dir stringByAppendingPathComponent:@"h264-aac.mp4"]]]; AVPlayer *p = [AVPlayer playerWithPlayerItem:it]; p.volume = 1; [p play]; spin(0.8, nil); listen(it); int k = [it.asset tracksWithMediaType:AVMediaTypeAudio][0].trackID % 8;
+  AVPlayerItem *it = [AVPlayerItem playerItemWithURL:[NSURL fileURLWithPath:[dir stringByAppendingPathComponent:@"h264-aac.mp4"]]]; AVPlayer *p = [AVPlayer playerWithPlayerItem:it]; p.volume = 1; [p play]; spin(0.8, nil); hearing(it); int k = [it.asset tracksWithMediaType:AVMediaTypeAudio][0].trackID % 8;
   L[k].factor = 1; printf("Faktor 1:%s\n", heard(it).UTF8String); L[k].factor = 2.5; printf("Faktor 2.5 im Lauf:%s\n", heard(it).UTF8String);
 } return 0; }
