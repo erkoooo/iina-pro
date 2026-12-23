@@ -18,6 +18,8 @@ new() { mkdir -p "$F/$2"; cp "$(clip $1)" "$F/$2/$2"; echo "$F/$2/$2"; }
 opened() { mark; local n i; n=$(basename "$1" | sed 's/\.[^.]*$//'); open -a "$APP" "$@"; for i in $(seq 1 24); do sleep 0.2; t win "$n" | grep -q . && break; done; box "$n" >/dev/null; }
 closed() { type_ w "command down" 0.5; local L; L=$(t win | awk '$3>200' | head -2); [ -z "$L" ] || { sleep 1; L=$(t win | awk '$3>200' | head -2); [ -z "$L" ] || { echo "noch offen: $L"; type_ w "command down" 0.8; }; }; }
 
+# Questions of the system about default apps would take the keyboard away.
+killall CoreServicesUIAgent 2>/dev/null
 echo "== Engine: Formate"
 open -a "$APP"; sleep 5
 while read -r NAME WANT <&3; do
