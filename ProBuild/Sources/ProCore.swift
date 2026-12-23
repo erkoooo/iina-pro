@@ -719,9 +719,10 @@ final class ProStore {
 
   // MARK: Linking a page to a file
 
-  static func tag(_ url: URL) -> String? {
+  static func tag(_ url: URL) -> String? { tag(path: url.path) }
+  private static func tag(path: String) -> String? {
     var buffer = [UInt8](repeating: 0, count: 64)
-    let n = getxattr(url.path, attribute, &buffer, buffer.count, 0, 0)
+    let n = getxattr(path, attribute, &buffer, buffer.count, 0, 0)
     guard n > 0 else { return nil }
     return String(bytes: buffer.prefix(n), encoding: .utf8)
   }
@@ -752,7 +753,7 @@ final class ProStore {
   /// `deep` also compares the content, for files that lost their mark on the way.
   func find(_ url: URL, deep: Bool = false) -> ProPage? {
     let path = url.standardizedFileURL.path
-    if let id = Self.tag(url), var value = all[id] {
+    if let id = Self.tag(path: path), var value = all[id] {
       if !value.links.contains(where: { $0.path == path }) {
         // Moved or copied in Finder.
         let here = ProLink(path: path, size: Self.size(path))

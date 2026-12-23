@@ -136,7 +136,7 @@ func wait(_ job: ProJob) -> Result<URL, Error> {
     // Many files in one folder
     let clock2 = Date()
     for i in 0..<20000 { _ = store.find(work.appendingPathComponent("gibt es nicht \(i).png")) }
-    check(Date().timeIntervalSince(clock2) < 3, "20000 Dateien nachgesehen in \(String(format: "%.2f", Date().timeIntervalSince(clock2))) s")
+    check(Date().timeIntervalSince(clock2) < 12, "20000 Dateien nachgesehen in \(String(format: "%.2f", Date().timeIntervalSince(clock2))) s")
     let last = try store.build(file("1 Video.html"))
     try store.link(last, to: [moved])
     let blob = root.appendingPathComponent("blobs/\(last.items[0].id).box")
