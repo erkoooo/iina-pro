@@ -4,10 +4,17 @@ on:
     branches: [iina-pro-1.2]
     paths: ['ProBuild/**', '!ProBuild/probe.sh', '!ProBuild/smoke.sh', '!ProBuild/engine.sh', '!ProBuild/smoke_tool.swift', '!ProBuild/run.txt', '!ProBuild/draft.txt', '!ProBuild/formate/**', '!ProBuild/testformats.py']
   workflow_dispatch:
+    inputs:
+      os:
+        description: Which machine
+        default: macos-26
+      title:
+        description: "[kurz] builds for one kind of Mac, [engine] tries only the two engines"
+        default: ''
 permissions:
   contents: read
 concurrency:
-  group: iina-pro-dmg-${{ github.event_name }}
+  group: iina-pro-dmg-${{ github.event_name }}-${{ inputs.os }}-${{ inputs.title }}
   cancel-in-progress: true
 jobs:
   dmg:
@@ -16,7 +23,7 @@ jobs:
       fail-fast: false
       matrix:
         # A quick build is made and tried on both kinds of Mac, the finished one only once because it holds both.
-        os: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["macos-26"]' || '["macos-26", "macos-26-intel"]') }}
+        os: ${{ fromJSON(github.event_name == 'workflow_dispatch' && format('["{0}"]', inputs.os) || '["macos-26", "macos-26-intel"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 95
     steps:
@@ -25,7 +32,7 @@ jobs:
           persist-credentials: false
       - name: Build universal app and verify disk image
         env:
-          TITLE: ${{ github.event.head_commit.message }}
+          TITLE: ${{ github.event.head_commit.message || inputs.title }}
         run: |
           set -eo pipefail
           ls -d /Applications/Xcode*.app
@@ -60,5 +67,5 @@ jobs:
         continue-on-error: true
         timeout-minutes: 45
         env:
-          TITLE: ${{ github.event.head_commit.message }}
+          TITLE: ${{ github.event.head_commit.message || inputs.title }}
         run: bash ProBuild/smoke.sh "$RUNNER_TEMP/shots"
