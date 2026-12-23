@@ -180,10 +180,10 @@ enum ProGlass {
     c.restoreGraphicsState()
   }
 
-  static func text(_ s: String, _ r: NSRect, _ font: NSFont, _ color: NSColor, _ align: NSTextAlignment = .left) {
+  static func text(_ s: String, _ r: NSRect, _ font: NSFont, _ color: NSColor, _ align: NSTextAlignment = .left, _ cut: NSLineBreakMode = .byTruncatingMiddle) {
     let style = NSMutableParagraphStyle()
     style.alignment = align
-    style.lineBreakMode = .byTruncatingMiddle
+    style.lineBreakMode = cut
     let value = NSAttributedString(string: s, attributes: [.font: font, .foregroundColor: color, .paragraphStyle: style])
     let h = ceil(value.size().height)
     value.draw(in: NSRect(x: r.minX, y: r.midY - h / 2, width: r.width, height: h))

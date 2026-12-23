@@ -431,7 +431,7 @@ final class ProTile: NSView {
     ProDropHint.hide(self)
     guard let pages = ProDrop.pages(sender) else { return false }
     let file = url, host = window
-    DispatchQueue.main.async { ProPrompts.shared.assign(pages, to: [file], over: host) }
+    ProMain.later { ProPrompts.shared.assign(pages, to: [file], over: host) }
     return true
   }
 

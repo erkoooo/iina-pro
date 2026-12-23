@@ -12,11 +12,22 @@ APP="/Applications/IINA Pro.app"; ID=local.iinapro.player
 sleep 2
 t() { /tmp/tool "$@"; }
 pic() { sips -s format jpeg -s formatOptions "${3:-45}" -Z "${2:-1150}" "$OUT/$1.png" --out "$OUT/$1.jpg" >/dev/null; echo "@@IMG $1"; base64 -b 4000 -i "$OUT/$1.jpg"; echo "@@END"; }
-shot() { screencapture -x "$OUT/$1.png"; pgrep -x "IINA Pro" >/dev/null && echo "shot $1 alive" || echo "shot $1 APP NOT RUNNING"; pic "$1" "$2"; }
+shot() { screencapture -x "$OUT/$1.png"; pgrep -x "IINA Pro" >/dev/null && echo "shot $1 alive" || echo "shot $1 APP NOT RUNNING"; pic "$1" "$2"; check "$1"; }
 part() { screencapture -x -R"$2" "$OUT/$1.png"; pic "$1" "${3:-520}" 55; }
-ev() { osascript -e "tell application \"System Events\" to tell process \"IINA Pro\" to $1" 2>&1 | sed 's/^/ev: /'; }
-key() { ev "key code $1${2:+ using {$2}}" ; sleep "${3:-0.6}"; }
-type_() { ev "keystroke \"$1\"${2:+ using {$2}}"; sleep "${3:-0.6}"; }
+lim() { perl -e 'alarm shift; exec @ARGV' "$@"; }
+ev() { lim 12 osascript -e "tell application \"System Events\" to tell process \"IINA Pro\" to $1" 2>&1 | sed 's/^/ev: /'; }
+with() { [ -n "$1" ] && echo " using {$1}"; }
+key() { ev "key code $1$(with "$2")" ; sleep "${3:-0.6}"; }
+type_() { ev "keystroke \"$1\"$(with "$2")"; sleep "${3:-0.6}"; }
+quit_() { lim 15 osascript -e 'tell application "IINA Pro" to quit' 2>&1; sleep 3; }
+# Says where the app is stuck and starts it again.
+check() {
+  pgrep -x "IINA Pro" >/dev/null || return
+  lim 6 osascript -e 'tell application "System Events" to tell process "IINA Pro" to get count of menu bars' >/tmp/menus 2>&1
+  [ "$(cat /tmp/menus)" = 1 ] && return
+  echo "FEHLER: App hängt bei $1: $(cat /tmp/menus)"; sample "IINA Pro" 1 -file /tmp/sample.txt >/dev/null 2>&1; grep -A45 "Thread_.*main-thread\|DispatchQueue_1" /tmp/sample.txt | cut -c1-170 | head -50
+  pkill -9 -x "IINA Pro"; sleep 2
+}
 pro() { ev "click menu item \"$1\" of menu 1 of (last menu bar item of menu bar 1 whose name is \"IINA Pro\")"; sleep 1; }
 skin() { ev "click menu item \"$1\" of menu 1 of menu item \"Leiste\" of menu 1 of (last menu bar item of menu bar 1 whose name is \"IINA Pro\")"; sleep 1; }
 place() { ev "set size of window 1 to {$3, $4}"; ev "set position of window 1 to {$1, $2}"; sleep 1; }
@@ -69,7 +80,7 @@ t click $((R-128)) $B; sleep 0.8; shot 35-effekt 900; key 53
 low; t click $((R-76)) $B; sleep 0.8; shot 36-dauer 900; key 53
 low; t click $((R-28)) $B; sleep 0.8; shot 37-musik 900; key 53
 SONGS=$(python3 -c "import json,binascii;print(binascii.hexlify(json.dumps([{'path':'$W/ton.wav','on':True},{'path':'$W/ton2.wav','on':True}]).encode()).decode())")
-osascript -e 'tell application "IINA Pro" to quit'; sleep 4
+quit_
 defaults write $ID ProShowSongs -data "$SONGS"; defaults write $ID ProShowSeconds -float 2; defaults write $ID ProShowEffects -array cube
 open -a "$APP" "$W/bilder/bild 1.jpg"; sleep 6; box bild; low; t click $((X+WW-28)) $((Y+HH+22)); sleep 0.8; shot 38-lieder 700; key 53; home
 for e in cube star spiral page blinds board pixel fly heart waves flash blend; do
@@ -86,10 +97,10 @@ for r in 2 3; do ev "select row $r of table 1 of scroll area 1 of window 1"; sle
 ev 'get name of every menu bar item of menu bar 1'; ev 'get name of every menu item of menu 1 of menu bar item 3 of menu bar 1'
 type_ w "command down"
 open "$W/bilder/bild 2.webp"; sleep 3; shot 53-doppelklick 700
-osascript -e 'tell application "IINA Pro" to quit'; sleep 4; pgrep -x "IINA Pro" && echo "still running"
+quit_; pgrep -x "IINA Pro" && echo "still running"
 echo "== Finder"
 osascript -e 'tell application "Finder"' -e activate -e "open (POSIX file \"$W\" as alias)" -e 'set current view of front window to list view' -e 'set bounds of front window to {40, 60, 840, 560}' -e 'end tell'; sleep 4
-t click 330 192; sleep 1; t right 330 192; sleep 4; shot 60-finder 900
+t click 330 215; sleep 1; t right 330 215; sleep 4; shot 60-finder 900
 t icon "$APP" "$OUT/61-icon.png"; pic 61-icon 256
 ls -la "$HOME/Library/Application Support/$ID" "$HOME/Library/Application Support/$ID/Seiten"
 cp "$HOME/Library/Logs/DiagnosticReports/"*IINA* "$OUT/" 2>/dev/null && { echo "CRASH REPORT"; head -c 6000 "$OUT"/*IINA*.ips; }

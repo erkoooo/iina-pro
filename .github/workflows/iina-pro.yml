@@ -41,6 +41,7 @@ jobs:
       - name: Try the app
         if: success()
         continue-on-error: true
+        timeout-minutes: 16
         run: bash ProBuild/smoke.sh "$RUNNER_TEMP/shots"
       - uses: actions/upload-artifact@v6
         if: always()

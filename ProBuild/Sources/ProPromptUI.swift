@@ -6,6 +6,7 @@
 //
 
 import AVKit
+import AudioToolbox
 import Cocoa
 import WebKit
 
@@ -304,7 +305,8 @@ enum ProLook {
     l.font = .systemFont(ofSize: size, weight: bold ? .semibold : .regular)
     l.textColor = NSColor(white: 1, alpha: dim ? 0.62 : 1)
     l.lineBreakMode = .byTruncatingMiddle
-    l.setContentCompressionResistancePriority(.init(1), for: .horizontal)
+    // Above the hugging of a stack, below what would make a window grow.
+    l.setContentCompressionResistancePriority(.init(260), for: .horizontal)
     return l
   }
 
@@ -358,6 +360,14 @@ enum ProLook {
       view.textContainerInset = NSSize(width: 8, height: 10)
     }
     return scroll
+  }
+}
+
+/// Runs later from the run loop. Questions opened from a block of the main queue would hold up everything else that waits there.
+enum ProMain {
+  static func later(_ seconds: Double = 0, _ work: @escaping () -> Void) {
+    let timer = Timer(timeInterval: max(0.001, seconds), repeats: false) { _ in work() }
+    RunLoop.main.add(timer, forMode: .default)
   }
 }
 
@@ -721,7 +731,7 @@ final class ProPrompts: NSObject {
       errors.append(missing == 1 ? "Eine Referenz fehlt in der HTML." : "\(missing) Referenzen fehlen in der HTML.")
     }
     if !errors.isEmpty {
-      DispatchQueue.main.asyncAfter(deadline: .now() + (linked.isEmpty ? 0 : 1.6)) {
+      ProMain.later(linked.isEmpty ? 0 : 1.6) {
         NSApp.activate(ignoringOtherApps: true)
         let alert = NSAlert()
         alert.messageText = linked.isEmpty ? "Nichts zugewiesen" : "Zugewiesen, aber nicht vollständig"
@@ -733,12 +743,15 @@ final class ProPrompts: NSObject {
     done?(!linked.isEmpty)
   }
 
-  private static var sound: NSSound?
+  private static var sounds = [String: SystemSoundID]()
+  /// The same way Finder plays it. It never makes the app wait for a sound device.
   static func trashSound() {
     let base = "/System/Library/Components/CoreAudio.component/Contents/SharedSupport/SystemSounds/"
     for name in ["dock/drag to trash.aif", "finder/move to trash.aif"] where FileManager.default.fileExists(atPath: base + name) {
-      sound = NSSound(contentsOfFile: base + name, byReference: true)
-      sound?.play()
+      var id = sounds[name] ?? 0
+      if id == 0, AudioServicesCreateSystemSoundID(URL(fileURLWithPath: base + name) as CFURL, &id) != noErr { continue }
+      sounds[name] = id
+      AudioServicesPlaySystemSound(id)
       return
     }
   }
@@ -813,6 +826,7 @@ final class ProListView: NSScrollView, NSTableViewDataSource, NSTableViewDelegat
     table.addTableColumn(column)
     table.list = self
     table.headerView = nil
+    table.style = .plain
     table.rowHeight = 66
     table.backgroundColor = .clear
     table.dataSource = self
@@ -839,31 +853,61 @@ final class ProListView: NSScrollView, NSTableViewDataSource, NSTableViewDelegat
   func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
     guard entries.indices.contains(row) else { return nil }
     let entry = entries[row]
-    let picture = NSImageView()
-    picture.image = entry.image ?? NSImage(systemSymbolName: "doc.richtext", accessibilityDescription: nil)
-    picture.contentTintColor = NSColor(white: 1, alpha: 0.8)
-    picture.imageScaling = .scaleProportionallyUpOrDown
-    picture.translatesAutoresizingMaskIntoConstraints = false
-    picture.widthAnchor.constraint(equalToConstant: 72).isActive = true
-    picture.heightAnchor.constraint(equalToConstant: 50).isActive = true
-    let title = ProLook.label(entry.title, 13, bold: true), detail = ProLook.label(entry.detail, 12, dim: true), note = ProLook.label(entry.note, 11, dim: true)
-    detail.lineBreakMode = .byTruncatingTail
-    var top: [NSView] = [title]
-    if !entry.badge.isEmpty {
-      let badge = ProLook.label(" ✓ " + entry.badge + " ", 11, bold: true)
-      badge.wantsLayer = true
-      badge.layer?.cornerRadius = 7
-      badge.layer?.backgroundColor = NSColor.systemGreen.withAlphaComponent(0.75).cgColor
-      badge.setContentCompressionResistancePriority(.required, for: .horizontal)
-      top.append(badge)
-    }
-    let words = NSStackView(views: [ProLook.row(top), detail, note])
-    words.orientation = .vertical
-    words.alignment = .leading
-    words.spacing = 2
-    let cell = ProLook.row([picture, words], spacing: 12)
-    cell.edgeInsets = NSEdgeInsets(top: 4, left: 14, bottom: 4, right: 14)
+    let cell = Cell()
+    cell.entry = entry
     return cell
+  }
+
+  private final class Cell: NSView {
+    var entry = Entry(title: "", detail: "")
+    override var isFlipped: Bool { true }
+    override var isOpaque: Bool { false }
+    override func setFrameSize(_ size: NSSize) { super.setFrameSize(size); needsDisplay = true }
+    override func accessibilityRole() -> NSAccessibility.Role? { .staticText }
+    override func isAccessibilityElement() -> Bool { true }
+    override func accessibilityValue() -> Any? { [entry.title, entry.detail, entry.note, entry.badge].filter { !$0.isEmpty }.joined(separator: ", ") }
+
+    override func draw(_ dirtyRect: NSRect) {
+      let box = NSRect(x: 14, y: bounds.midY - 25, width: 72, height: 50)
+      if let image = entry.image, image.size.width > 0, image.size.height > 0 {
+        let k = min(box.width / image.size.width, box.height / image.size.height)
+        let size = NSSize(width: image.size.width * k, height: image.size.height * k)
+        let r = NSRect(x: box.midX - size.width / 2, y: box.midY - size.height / 2, width: size.width, height: size.height)
+        NSGraphicsContext.saveGraphicsState()
+        NSBezierPath(roundedRect: r, xRadius: 5, yRadius: 5).addClip()
+        image.draw(in: r, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: [.interpolation: NSImageInterpolation.high.rawValue])
+        NSGraphicsContext.restoreGraphicsState()
+      } else {
+        // A small sheet of paper
+        let r = NSRect(x: box.midX - 14, y: box.midY - 18, width: 28, height: 36)
+        NSColor(white: 1, alpha: 0.6).setStroke()
+        let sheet = NSBezierPath(roundedRect: r, xRadius: 4, yRadius: 4)
+        sheet.lineWidth = 1.5
+        sheet.stroke()
+        for (i, w) in [CGFloat(16), 16, 10].enumerated() {
+          let line = NSBezierPath()
+          line.move(to: NSPoint(x: r.minX + 6, y: r.minY + 10 + CGFloat(i) * 7))
+          line.line(to: NSPoint(x: r.minX + 6 + w, y: r.minY + 10 + CGFloat(i) * 7))
+          line.lineWidth = 1.5
+          line.stroke()
+        }
+      }
+      let x = box.maxX + 14
+      var right = bounds.maxX - 14
+      if !entry.badge.isEmpty {
+        let font = NSFont.systemFont(ofSize: 11, weight: .semibold), text = "✓ " + entry.badge
+        let width = ceil((text as NSString).size(withAttributes: [.font: font]).width) + 16
+        let pill = NSRect(x: right - width, y: bounds.midY - 26, width: width, height: 18)
+        NSColor.systemGreen.withAlphaComponent(0.75).setFill()
+        NSBezierPath(roundedRect: pill, xRadius: 9, yRadius: 9).fill()
+        ProGlass.text(text, pill, font, .white, .center)
+        right = pill.minX - 8
+      }
+      ProGlass.text(entry.title, NSRect(x: x, y: bounds.midY - 27, width: max(10, right - x), height: 19), .systemFont(ofSize: 13, weight: .semibold), .white)
+      let wide = max(10, bounds.maxX - 14 - x)
+      ProGlass.text(entry.detail, NSRect(x: x, y: bounds.midY - 8, width: wide, height: 17), .systemFont(ofSize: 12), NSColor(white: 1, alpha: 0.72), .left, .byTruncatingTail)
+      ProGlass.text(entry.note, NSRect(x: x, y: bounds.midY + 10, width: wide, height: 16), .systemFont(ofSize: 11), NSColor(white: 1, alpha: 0.58))
+    }
   }
 }
 
@@ -1018,7 +1062,7 @@ final class ProAssignWindow: NSObject, NSWindowDelegate {
     panel.allowedFileTypes = ["html", "htm"]
     panel.directoryURL = Self.folder
     panel.beginSheetModal(for: window) { [weak self] answer in
-      if answer == .OK, let url = panel.url { DispatchQueue.main.async { self?.assign([url]) } }
+      if answer == .OK, let url = panel.url { ProMain.later { self?.assign([url]) } }
     }
   }
 
@@ -1248,7 +1292,7 @@ final class ProPageWindow: NSObject, NSWindowDelegate {
   private func fileOf(_ role: ProItem.Role, _ i: Int) -> URL? {
     guard let item = item(role, i) else { return nil }
     do { return try store.export(item, label: page.label(item)) } catch {
-      DispatchQueue.main.async { ProMedia.notify(error.localizedDescription) }
+      ProMedia.notify(error.localizedDescription)
       return nil
     }
   }
