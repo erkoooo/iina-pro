@@ -103,8 +103,7 @@ final class ProCheck {
 
   private func verdict(_ format: String, _ length: Double, _ streams: [ProStream]) -> ProVerdict {
     if Self.isDirect(format) { return .mpv("Format") }
-    guard asset.statusOfValue(forKey: "tracks", error: nil) == .loaded, asset.statusOfValue(forKey: "playable", error: nil) == .loaded,
-          asset.isPlayable else { return .mpv("Apple kann das Format nicht") }
+    guard asset.statusOfValue(forKey: "tracks", error: nil) == .loaded else { return .mpv("Apple kann das Format nicht") }
     let pictures = asset.tracks(withMediaType: .video), sounds = asset.tracks(withMediaType: .audio)
     guard !pictures.isEmpty || !sounds.isEmpty else { return .mpv("Apple findet nichts darin") }
     if pictures.isEmpty, streams.contains(where: { $0.video }) { return .mpv("Apple findet kein Bild") }
@@ -114,6 +113,7 @@ final class ProCheck {
       if codes.contains(where: { $0 == "hev1" || $0 == "dvhe" }) { return .mpv("HEVC mit Kennung " + codes[0]) }
       if codes.isEmpty || !track.isPlayable || !track.isDecodable { return .mpv("Bild " + Self.name(codes.first ?? "?")) }
     }
+    guard asset.statusOfValue(forKey: "playable", error: nil) == .loaded, asset.isPlayable else { return .mpv("Apple kann das Format nicht") }
 
     // Apple leaves out some sound tracks without a word and would play the file silently.
     // It also claims to know MPEG layer 1 and 2 and then stops with an error.
