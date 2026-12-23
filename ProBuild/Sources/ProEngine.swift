@@ -1,0 +1,1046 @@
+//
+//  ProEngine.swift
+//  IINA Pro
+//
+//  Apple's own engine for everything that QuickTime Player plays. mpv keeps the file open without any track: it still owns
+//  the list, chapters, loop points, speed and volume, and it goes on at the same place where Apple can't.
+//
+
+import AVFoundation
+import Cocoa
+
+final class ProEngine: NSObject {
+  unowned let player: PlayerCore
+  private var mpv: MPVController { player.mpv }
+  private var screen: ProScreen { player.mainWindow.videoView.screen }
+
+  /// Apple plays the current file.
+  @Atomic private(set) var active = false
+  /// What the pause button says while mpv itself has to stand still.
+  @Atomic private var hold: Bool? = nil
+  /// Apple has reached the end and mpv goes on to the next file.
+  @Atomic private(set) var finishing = false
+
+  private(set) var reel: ProReel?
+  /// Why mpv plays the current file.
+  private(set) var reason = ""
+  /// The file that mpv is opening. Only on the queue of the mpv events.
+  private var check: ProCheck?
+
+  private var av: AVPlayer?
+  private var item: AVPlayerItem?
+  private var watches = [NSKeyValueObservation]()
+  private var notes = [NSObjectProtocol]()
+  private var limit: Timer?
+  /// Grows with every file, so that late answers are recognised.
+  private var serial = 0
+  private var loaded = false, primed = false, shown = false, ended = false, moving = false, inside = true
+  /// Where it is jumping to.
+  private var goal: Double?
+  private var before: Double?, marked: Double?
+  private var late: String?
+  private var sound = 0, picture = 0
+  private var streams = [ProStream]()
+  private var chosen: (key: String, sound: Int)?
+  private var chapter = -1
+  private var stalls = [Double]()
+  /// A loop jumps without a message.
+  private var quiet = false
+  /// mpv has only taken over for a function that Apple lacks.
+  private var borrowed = false, returning = false
+  /// Another file was chosen, so this one must not make a sound any more.
+  private var closing = false
+
+  init(_ player: PlayerCore) {
+    self.player = player
+    super.init()
+  }
+
+  /// The small note in the information about a video.
+  var label: String { active ? "Apple" : reason.isEmpty ? "mpv" : "mpv (\(reason))" }
+  var holds: Bool { hold != nil }
+
+  // MARK: - Choosing the engine
+
+  /// mpv stops twice while it opens a file: before it reads it and before it chooses the tracks.
+  func install() {
+    mpv.addHook(.onLoad, hook: MPVHookValue(withBlock: { [weak self] next in
+      self?.opening()
+      next()
+    }))
+    mpv.addHook(.onPreLoaded, hook: MPVHookValue(withBlock: { [weak self] next in
+      guard let self = self else { next(); return }
+      self.decide(next)
+    }))
+  }
+
+  private var file: URL? {
+    guard let path = mpv.real("path"), path.hasPrefix("/") else { return nil }
+    var folder: ObjCBool = false
+    return FileManager.default.fileExists(atPath: path, isDirectory: &folder) && !folder.boolValue ? URL(fileURLWithPath: path) : nil
+  }
+
+  /// Apple may already read the file while mpv opens it.
+  private func opening() {
+    check = nil
+    guard let url = file, !ProCheck.endings.contains(url.pathExtension.lowercased()) else { return }
+    check = ProCheck(url)
+  }
+
+  private func decide(_ next: @escaping () -> Void) {
+    let early = check
+    check = nil
+    let answer: (ProVerdict, [ProStream]) -> Void = { [weak self] verdict, streams in
+      // The events of the previous file are waiting on the main thread and come first.
+      DispatchQueue.main.async {
+        self?.settle(verdict, streams)
+        next()
+      }
+    }
+    guard let url = file else { answer(.mpv("Internet"), []); return }
+    if UserDefaults.standard.bool(forKey: "ProOnlyMpv") { answer(.mpv("so eingestellt"), []); return }
+    let format = mpv.real("file-format") ?? "", streams = readStreams()
+    guard !ProCheck.isDirect(format) else { answer(.mpv("Format"), streams); return }
+    // A wrong ending confuses Apple, so it is told what mpv has found.
+    let type = ProCheck.type(of: format, url)
+    let look = type != nil ? ProCheck(url, type: type) : early ?? ProCheck(url)
+    look.judge(format: format, length: mpv.real("duration").flatMap(Double.init) ?? .nan, streams: streams) { answer($0, streams) }
+  }
+
+  private func readStreams() -> [ProStream] {
+    (0..<(mpv.real("track-list/count").flatMap(Int.init) ?? 0)).compactMap { (i: Int) -> ProStream? in
+      func field(_ name: String) -> String { mpv.real("track-list/\(i)/\(name)") ?? "" }
+      let type = field("type")
+      guard type == "video" || type == "audio", field("albumart") != "yes", field("external") != "yes", let id = Int(field("id")) else { return nil }
+      return ProStream(id: id, source: Int(field("src-id")) ?? 0, video: type == "video", codec: field("codec"),
+                       language: field("lang"), standard: field("default") == "yes")
+    }
+  }
+
+  private func settle(_ verdict: ProVerdict, _ found: [ProStream]) {
+    guard player.info.state.active else { return }
+    var why = ""
+    reel = nil
+    borrowed = false
+    if case .apple(let new) = verdict {
+      if mpv.real("vid") == "no" { why = "Bild aus" }
+      else if let need = need { why = need; borrowed = true; reel = new }
+      else { take(new, found); return }
+    } else if case .mpv(let text) = verdict { why = text }
+    streams = found
+    reason = why
+    sound = 0
+    player.log("mpv plays this file: \(why)")
+    // Filters for the picture need frames in the main memory.
+    if mpv.real("hwdec") == "auto", !(mpv.real("vf") ?? "").isEmpty { mpv.realSet("file-local-options/hwdec", "auto-copy") }
+    if let pause = hold {
+      hold = nil
+      mpv.realSet("pause", pause ? "yes" : "no")
+    }
+  }
+
+  private func take(_ new: ProReel, _ found: [ProStream]) {
+    reset()
+    reel = new
+    streams = found
+    reason = ""
+    sound = firstSound()
+    picture = found.first { $0.video && $0.standard }?.id ?? found.first { $0.video }?.id ?? 0
+    if hold == nil { hold = mpv.real("pause") == "yes" }
+    mpv.realSet("pause", "yes")
+    mpv.realSet("file-local-options/track-auto-selection", "no")
+    active = true
+    player.log("Apple plays this file: \(new.codec) \(new.size), \(new.sounds.count) sounds")
+    if player.mainWindow.loaded { player.mainWindow.videoView.stopDisplayLink() }
+    build()
+  }
+
+  private func reset() {
+    serial &+= 1
+    limit?.invalidate()
+    watches = []
+    notes.forEach { NotificationCenter.default.removeObserver($0) }
+    notes = []
+    (loaded, primed, shown, ended, moving, inside) = (false, false, false, false, false, true)
+    (goal, before, marked, late, chapter) = (nil, nil, nil, nil, -1)
+    (stalls, finishing, returning, closing, quiet) = ([], false, false, false, false)
+  }
+
+  /// The same choice that mpv makes: the option, the last choice for the same tracks, the language, the mark in the file.
+  private func firstSound() -> Int {
+    let sounds = streams.filter { !$0.video && reel?.sounds[$0.id] != nil }
+    guard let option = mpv.real("aid"), option != "no" else { return 0 }
+    if let id = Int(option), sounds.contains(where: { $0.id == id }) { return id }
+    if let last = chosen, last.key == layout { return last.sound }
+    for wanted in (mpv.real("alang") ?? "").split(separator: ",").map({ $0.trimmingCharacters(in: .whitespaces).lowercased() }) where !wanted.isEmpty {
+      if let hit = sounds.first(where: { $0.language.lowercased().hasPrefix(wanted) }) { return hit.id }
+    }
+    return (sounds.first { $0.standard } ?? sounds.first)?.id ?? 0
+  }
+
+  private var layout: String { streams.map { "\($0.id) \($0.video) \($0.codec) \($0.language)" }.joined(separator: "|") }
+
+  /// Functions that only mpv has. The picture of Apple's engine is never changed.
+  private var need: String? {
+    for name in ["brightness", "contrast", "saturation", "gamma", "hue"] where (mpv.real(name).flatMap(Double.init) ?? 0) != 0 { return "Bildregler" }
+    if mpv.real("deinterlace") == "yes" { return "Zeilensprung" }
+    if abs(mpv.real("audio-delay").flatMap(Double.init) ?? 0) > 0.0005 { return "Tonversatz" }
+    if !(mpv.real("af") ?? "").isEmpty { return "Tonfilter" }
+    let own = [Constants.FilterName.crop, Constants.FilterName.flip, Constants.FilterName.mirror]
+    if mpv.getFilters(MPVProperty.vf).contains(where: { !own.contains($0.label ?? "") }) { return "Bildfilter" }
+    return nil
+  }
+
+  // MARK: - Apple's player
+
+  private func build() {
+    guard let reel = reel else { return }
+    let item = AVPlayerItem(asset: reel.asset), av = AVPlayer(playerItem: item), id = serial
+    av.allowsExternalPlayback = false
+    // IINA itself keeps the display awake, if it should.
+    av.preventsDisplaySleepDuringVideoPlayback = false
+    av.actionAtItemEnd = .pause
+    self.item = item
+    self.av = av
+    let step: () -> Void = { [weak self] in
+      DispatchQueue.main.async { if let self = self, self.serial == id { self.proceed() } }
+    }
+    watches = [item.observe(\.status) { _, _ in step() }, av.observe(\.timeControlStatus) { [weak self] _, _ in
+      DispatchQueue.main.async { if let self = self, self.serial == id { self.checkRate() } }
+    }]
+    if reel.hasPicture { watches.append(screen.prepare(av).observe(\.isReadyForDisplay) { _, _ in step() }) }
+    let center = NotificationCenter.default
+    notes = [
+      center.addObserver(forName: Notification.Name("AVPlayerItemDidPlayToEndTimeNotification"), object: item, queue: .main) { [weak self] _ in
+        if let self = self, self.serial == id { self.finish() }
+      },
+      center.addObserver(forName: Notification.Name("AVPlayerItemFailedToPlayToEndTimeNotification"), object: item, queue: .main) { [weak self] _ in
+        if let self = self, self.serial == id { self.handOver("Lesefehler") }
+      }
+    ]
+    setSound()
+    setDevice()
+    wait(8, "Apple antwortet nicht") { [weak self] in self?.shown == false }
+  }
+
+  private func wait(_ seconds: Double, _ why: String, _ bad: @escaping () -> Bool) {
+    limit?.invalidate()
+    let id = serial, timer = Timer(timeInterval: seconds, repeats: false) { [weak self] _ in
+      if let self = self, self.serial == id, self.active, bad() { self.handOver(why) }
+    }
+    RunLoop.main.add(timer, forMode: .common)
+    limit = timer
+  }
+
+  /// mpv has opened the file and knows where to start.
+  func begin() {
+    guard active, !loaded else { return }
+    loaded = true
+    if goal == nil, let start = mpv.real("time-pos").flatMap(Double.init), start > 0 { goal = start }
+    if let why = late { handOver(why); return }
+    proceed()
+  }
+
+  /// Goes on until the first picture is there.
+  private func proceed() {
+    guard active, loaded, let item = item, let reel = reel else { return }
+    if item.status == .failed || av?.status == .failed { handOver("Fehler \((item.error as NSError?)?.code ?? 0)"); return }
+    guard !shown, item.status == .readyToPlay else { return }
+    if !primed {
+      primed = true
+      chooseSound()
+      if let first = goal, first > 0.0005 { pump(); return }
+      goal = nil
+    }
+    guard !moving, goal == nil else { return }
+    if reel.hasPicture, !screen.ready {
+      wait(2.5, "Bild bleibt schwarz") { [weak self] in self?.shown == false }
+      return
+    }
+    reveal()
+  }
+
+  private func reveal() {
+    guard let reel = reel else { return }
+    shown = true
+    limit?.invalidate()
+    setPlace()
+    if reel.hasPicture { screen.show() } else { screen.clear() }
+    if returning {
+      returning = false
+      mpv.realSet("vid", "no")
+      mpv.realSet("aid", "no")
+      mpv.realSet("file-local-options/track-auto-selection", "no")
+      player.mainWindow.videoView.stopDisplayLink()
+    } else if reel.hasPicture { player.onVideoReconfig() }
+    fence()
+    run()
+    mpv.seekEnded()
+    noteChapter()
+    if reel.hasPicture {
+      wait(1.5, "Bild bleibt schwarz") { [weak self] in
+        guard let self = self else { return false }
+        return !self.screen.ready && self.player.mainWindow.window?.occlusionState.contains(.visible) == true
+      }
+    }
+  }
+
+  private func run() {
+    guard active, shown, let av = av else { return }
+    guard hold == false, !ended, !closing else { av.pause(); return }
+    guard !moving else { return }
+    if inside, let points = loop, time >= points.1 - 0.001 { goal = points.0; pump(); return }
+    let speed = Float(mpv.getDouble(MPVOption.PlaybackControl.speed))
+    if av.rate != speed { av.playImmediately(atRate: speed > 0 ? speed : 1) }
+  }
+
+  /// The system may stop a player on its own, for example after the Mac was asleep.
+  private func checkRate() {
+    guard active, shown, hold == false, !ended, !moving, !finishing, let av = av, av.timeControlStatus == .paused else { return }
+    let id = serial
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
+      guard let self = self, self.serial == id, self.active, self.hold == false, !self.ended, !self.moving, !self.finishing,
+            let av = self.av, av.timeControlStatus == .paused else { return }
+      let now = ProcessInfo.processInfo.systemUptime
+      self.stalls = self.stalls.filter { now - $0 < 6 } + [now]
+      if self.stalls.count > 4 { self.handOver("Apple bleibt stehen") } else { self.run() }
+    }
+  }
+
+  // MARK: - Time
+
+  private var frame: Double { reel.map { $0.rate > 1 ? 1 / $0.rate : 0.04 } ?? 0.04 }
+
+  var time: Double {
+    if let goal = goal { return goal }
+    guard let reel = reel, let now = av?.currentTime().seconds, now.isFinite else { return 0 }
+    return min(max(0, now), reel.length)
+  }
+
+  private func stamp(_ second: Double) -> CMTime {
+    // Rounded up, otherwise the start of a picture would show the one before it.
+    CMTime(value: Int64((second * 1_000_000).rounded(.up)), timescale: 1_000_000)
+  }
+
+  func jump(to second: Double) {
+    guard active, let reel = reel, second.isFinite else { return }
+    // Like mpv: behind the end the next file follows.
+    if second >= reel.length, shown, hold == false { goal = nil; finish(); return }
+    let from = time
+    ended = false
+    quiet = false
+    goal = min(max(0, second), max(0, reel.length - frame / 2))
+    guard shown else { return }
+    before = from
+    mpv.seekStarted()
+    pump()
+  }
+
+  /// Only one jump at a time. When it arrives and the goal has moved on, the next one follows.
+  private func pump() {
+    guard !moving, let to = goal, let item = item else { return }
+    moving = true
+    let id = serial
+    item.forwardPlaybackEndTime = .invalid
+    item.seek(to: stamp(to), toleranceBefore: .zero, toleranceAfter: .zero) { [weak self] _ in
+      DispatchQueue.main.async {
+        guard let self = self, self.serial == id else { return }
+        self.moving = false
+        if let next = self.goal, next != to { self.pump(); return }
+        self.goal = nil
+        self.arrive()
+      }
+    }
+  }
+
+  private func arrive() {
+    guard shown else { proceed(); return }
+    fence()
+    run()
+    if quiet { quiet = false; player.syncUI(.time) } else { mpv.seekEnded() }
+    noteChapter()
+  }
+
+  private func step(_ count: Int) {
+    guard active, shown, let item = item else { return }
+    setPaused(true)
+    av?.pause()
+    goal = nil
+    if count < 0 { ended = false }
+    item.forwardPlaybackEndTime = .invalid
+    item.step(byCount: count)
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
+      guard let self = self, self.active else { return }
+      self.fence()
+      self.player.syncUI(.time)
+      self.noteChapter()
+    }
+  }
+
+  // MARK: - Loops and the end
+
+  /// A and B in the right order, if both are set.
+  private var loop: (Double, Double)? {
+    guard let a = mpv.real("ab-loop-a").flatMap(Double.init), let b = mpv.real("ab-loop-b").flatMap(Double.init), a != b,
+          mpv.real("ab-loop-count") != "0" else { return nil }
+    return (min(a, b), max(a, b))
+  }
+
+  /// Apple's player stops exactly at B. As with mpv this only counts when it has not passed B before.
+  private func fence() {
+    guard let item = item, let reel = reel else { return }
+    let points = loop
+    inside = points.map { time <= $0.1 + 0.001 } ?? true
+    var end = CMTime.invalid
+    if inside, let points = points, points.1 < reel.length { end = stamp(points.1) }
+    if item.forwardPlaybackEndTime.isValid || end.isValid { item.forwardPlaybackEndTime = end }
+  }
+
+  private func loopChanged() {
+    guard active, shown, !moving else { return }
+    // B was set a moment ago at the place where the film is now.
+    if let points = loop, hold == false, time > points.1 - 0.02, time - points.1 < 0.3 { again(points.0) } else { fence() }
+  }
+
+  private func again(_ second: Double) {
+    quiet = true
+    goal = second
+    pump()
+  }
+
+  /// The end of the file or point B.
+  private func finish() {
+    guard active, shown, !ended, !finishing, !moving else { return }
+    if inside, let points = loop { again(points.0); return }
+    if repeats() { again(0); return }
+    let keep = mpv.real("keep-open") ?? "no", round = (mpv.real("loop-playlist") ?? "no") != "no"
+    let count = mpv.getInt(MPVProperty.playlistCount), more = mpv.getInt(MPVProperty.playlistPos) + 1 < count
+    if round, count == 1, keep != "always" { again(0); return }
+    if keep == "always" || keep == "yes" && !more && !round {
+      ended = true
+      av?.pause()
+      setPaused(true)
+      player.syncUI(.time)
+      return
+    }
+    finishing = true
+    mpv.realCommand("playlist-next force")
+  }
+
+  private func repeats() -> Bool {
+    guard let left = mpv.real("loop-file"), left != "no", left != "0" else { return false }
+    if let number = Int(left) { mpv.realSet("loop-file", number > 1 ? "\(number - 1)" : "no") }
+    return true
+  }
+
+  // MARK: - Chapters
+
+  private func findChapter() -> Int {
+    let now = time + 0.0005
+    return (player.info.chapters.lastIndex { $0.time.second <= now }) ?? -1
+  }
+
+  /// Tells the list when the next chapter begins.
+  private func noteChapter() {
+    let list = player.info.chapters
+    guard active, !list.isEmpty else { return }
+    let now = findChapter()
+    if now != chapter { chapter = now; player.chapterChanged() }
+    guard list.indices.contains(now + 1), hold == false, let av = av, av.rate > 0 else { return }
+    let id = serial, left = (list[now + 1].time.second - time) / Double(av.rate)
+    DispatchQueue.main.asyncAfter(deadline: .now() + max(0.02, left + 0.01)) { [weak self] in
+      if let self = self, self.serial == id, self.active, self.findChapter() != self.chapter { self.noteChapter() }
+    }
+  }
+
+  private func turnChapter(_ count: Int) {
+    let list = player.info.chapters, now = findChapter()
+    guard !list.isEmpty else { return }
+    var count = count
+    // Far enough inside a chapter the way back leads to its beginning.
+    if count < 0, list.indices.contains(now), time - list[now].time.second > 5 { count += 1 }
+    let next = max(0, now + count)
+    if next >= list.count { jump(to: reel?.length ?? 0) } else { jump(to: list[next].time.second) }
+  }
+
+  // MARK: - Sound
+
+  private func setSound() {
+    guard let av = av else { return }
+    let level = max(0, mpv.getDouble(MPVOption.Audio.volume)) / 100
+    // The same curve as mpv, so that both engines are equally loud.
+    av.volume = Float(min(1, level * level * level))
+    av.isMuted = mpv.getFlag(MPVOption.Audio.mute)
+  }
+
+  private func setDevice() {
+    guard let name = mpv.real("audio-device"), let slash = name.firstIndex(of: "/") else { av?.audioOutputDeviceUniqueID = nil; return }
+    let known = player.getAudioDevices().contains { $0.name == name }
+    av?.audioOutputDeviceUniqueID = known ? String(name[name.index(after: slash)...]) : nil
+  }
+
+  private func chooseSound() {
+    guard let item = item, let reel = reel else { return }
+    let wanted = reel.sounds[sound]
+    if let group = reel.asset.mediaSelectionGroup(forMediaCharacteristic: .audible), group.options.count > 1 {
+      let option = group.options.first { ($0.propertyList() as? [String: Any])?["MediaSelectionOptionsPersistentID"] as? Int == wanted.map(Int.init) }
+      if let option = option { item.select(option, in: group) }
+    }
+    for track in item.tracks where track.assetTrack?.mediaType == .audio {
+      track.isEnabled = track.assetTrack?.trackID == wanted
+    }
+  }
+
+  private func select(_ id: Int) {
+    guard id == 0 || reel?.sounds[id] != nil, id != sound else { return }
+    sound = id
+    chosen = (layout, id)
+    chooseSound()
+    DispatchQueue.main.async { [player] in player.aidChanged() }
+  }
+
+  // MARK: - Change of engine
+
+  /// mpv goes on at the same place.
+  private func handOver(_ why: String) {
+    guard active else { return }
+    guard loaded else { late = why; return }
+    let at = time, wasEnded = ended, pause = hold ?? false
+    player.log("mpv takes over at \(at): \(why)")
+    av?.pause()
+    active = false
+    hold = nil
+    reason = why
+    reset()
+    screen.freeze()
+    av = nil
+    item = nil
+    if player.mainWindow.loaded { player.mainWindow.videoView.displayActive() }
+    if mpv.real("hwdec") == "auto", !(mpv.real("vf") ?? "").isEmpty { mpv.realSet("file-local-options/hwdec", "auto-copy") }
+    mpv.realSet("vid", picture > 0 ? "\(picture)" : "auto")
+    mpv.realSet("aid", sound > 0 ? "\(sound)" : "no")
+    mpv.realCommand("seek \(at) absolute+exact")
+    if !pause, !wasEnded { mpv.realSet("pause", "no") }
+  }
+
+  /// mpv shows its first picture, so Apple's last one can go.
+  func mpvIsReady() {
+    guard !active else { return }
+    let id = serial
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.08) { [weak self] in
+      if let self = self, self.serial == id, !self.active { self.screen.clear() }
+    }
+  }
+
+  /// The function that needed mpv is switched off again.
+  private func comeBack() {
+    guard !active, reel != nil, player.info.state.loaded, player.info.state != .loaded else { return }
+    let at = mpv.real("time-pos").flatMap(Double.init) ?? 0
+    player.log("Apple goes on at \(at)")
+    borrowed = false
+    reset()
+    hold = mpv.real("pause") == "yes"
+    mpv.realSet("pause", "yes")
+    sound = mpv.real("aid").flatMap(Int.init) ?? 0
+    picture = mpv.real("vid").flatMap(Int.init) ?? picture
+    reason = ""
+    active = true
+    returning = true
+    loaded = true
+    goal = at
+    build()
+  }
+
+  /// Another file comes next.
+  func hush() {
+    guard active else { return }
+    closing = true
+    av?.pause()
+  }
+
+  /// The file is closed. Its last picture stays until the next one is ready.
+  func leave() {
+    guard active || av != nil else { return }
+    active = false
+    let seen = shown
+    av?.pause()
+    reset()
+    if seen { screen.freeze() } else { screen.drop() }
+    if !player.info.state.active { screen.clear() }
+    av = nil
+    item = nil
+  }
+
+  /// Nothing follows any more.
+  func rest() {
+    leave()
+    reel = nil
+    if player.mainWindow.loaded { screen.clear() }
+  }
+
+  // MARK: - Settings of mpv
+
+  static let watched: Set<String> = [
+    "volume", "mute", "speed", "ab-loop-a", "ab-loop-b", "ab-loop-count", "vf", "af", "video-rotate", "video-aspect-override", "video-zoom",
+    "video-pan-x", "video-pan-y", "panscan", "video-margin-ratio-bottom", "audio-device", "audio-delay", "deinterlace", "brightness",
+    "contrast", "saturation", "gamma", "hue"]
+
+  func changed(_ name: String) {
+    guard active else {
+      if borrowed, need == nil { comeBack() }
+      return
+    }
+    if let why = need { borrowed = true; handOver(why); return }
+    switch name {
+    case "volume", "mute": setSound()
+    case "speed": run(); noteChapter()
+    case "ab-loop-a", "ab-loop-b", "ab-loop-count": loopChanged()
+    case "audio-device": setDevice()
+    case "vf", "video-rotate", "video-aspect-override":
+      guard shown else { return }
+      setPlace()
+      player.onVideoReconfig()
+    case "video-zoom", "video-pan-x", "video-pan-y", "panscan", "video-margin-ratio-bottom": setPlace()
+    default: break
+    }
+  }
+
+  // MARK: - Place of the picture
+
+  /// The picture as mpv would hand it to the window, before it is turned.
+  private var stored: (width: Double, height: Double, crop: CGRect) {
+    guard let reel = reel, reel.hasPicture else { return (0, 0, .zero) }
+    var width = Double(reel.size.width), height = Double(reel.size.height)
+    if let text = mpv.real("video-aspect-override"), let ratio = Self.ratio(text), ratio > 0 {
+      if ratio > width / height { width = height * ratio } else { height = width / ratio }
+    }
+    var crop = CGRect(x: 0, y: 0, width: 1, height: 1)
+    let (w, h) = coded
+    if let filter = filter(Constants.FilterName.crop), let part = Self.part(filter), w > 0, h > 0 {
+      let cw = min(part.width, w), ch = min(part.height, h)
+      let x = min(part.x ?? (w - cw) / 2, w - cw), y = min(part.y ?? (h - ch) / 2, h - ch)
+      crop = CGRect(x: x / w, y: y / h, width: cw / w, height: ch / h)
+    }
+    return (width, height, crop)
+  }
+
+  /// Size in the file, without the shape of the pixels.
+  private var coded: (Double, Double) {
+    for i in 0..<max(0, mpv.real("track-list/count").flatMap(Int.init) ?? 0) where mpv.real("track-list/\(i)/type") == "video" {
+      if let w = mpv.real("track-list/\(i)/demux-w").flatMap(Double.init), let h = mpv.real("track-list/\(i)/demux-h").flatMap(Double.init), w > 0, h > 0 { return (w, h) }
+    }
+    return (Double(reel?.size.width ?? 0), Double(reel?.size.height ?? 0))
+  }
+
+  private func filter(_ label: String) -> MPVFilter? { mpv.getFilters(MPVProperty.vf).first { $0.label == label } }
+
+  static func ratio(_ text: String) -> Double? {
+    let parts = text.split(whereSeparator: { $0 == ":" || $0 == "/" }).compactMap { Double($0) }
+    return parts.count == 2 && parts[1] != 0 ? parts[0] / parts[1] : parts.count == 1 ? parts[0] : nil
+  }
+
+  private static func part(_ filter: MPVFilter) -> (width: Double, height: Double, x: Double?, y: Double?)? {
+    guard let p = filter.params, let w = p["w"].flatMap(Double.init), let h = p["h"].flatMap(Double.init) else { return nil }
+    return (w, h, p["x"].flatMap(Double.init), p["y"].flatMap(Double.init))
+  }
+
+  func setPlace() {
+    guard let reel = reel, active, reel.hasPicture else { return }
+    var (width, height, crop) = stored, flat = filter(Constants.FilterName.mirror) != nil, upside = filter(Constants.FilterName.flip) != nil
+    // Cutting and mirroring happen before the picture is set upright.
+    switch reel.turn {
+    case 90: crop = CGRect(x: 1 - crop.maxY, y: crop.minX, width: crop.height, height: crop.width)
+    case 180: crop = CGRect(x: 1 - crop.maxX, y: 1 - crop.maxY, width: crop.width, height: crop.height)
+    case 270: crop = CGRect(x: crop.minY, y: 1 - crop.maxX, width: crop.height, height: crop.width)
+    default: break
+    }
+    if reel.turn % 180 != 0 { swap(&width, &height); swap(&flat, &upside) }
+    func number(_ name: String) -> Double { mpv.real(name).flatMap(Double.init) ?? 0 }
+    screen.place = ProScreen.Place(
+      size: CGSize(width: width, height: height), crop: crop, turn: Int(number("video-rotate")), mirror: flat, flip: upside, zoom: number("video-zoom"),
+      x: number("video-pan-x"), y: number("video-pan-y"), scan: number("panscan"), margin: number("video-margin-ratio-bottom"))
+  }
+
+  // MARK: - Answers in place of mpv
+
+  /// The value of a property that mpv can't know while Apple plays. nil: ask mpv.
+  func value(_ name: String) -> Any? {
+    if name == "pause" { return hold }
+    guard active, let reel = reel else { return nil }
+    switch name {
+    case "time-pos", "time-pos/full", "playback-time", "playback-time/full": return time
+    case "duration", "duration/full": return reel.length
+    case "time-remaining", "time-remaining/full": return max(0, reel.length - time)
+    case "playtime-remaining", "playtime-remaining/full": return max(0, reel.length - time) / max(0.01, mpv.getDouble("speed"))
+    case "percent-pos": return time / reel.length * 100
+    case "eof-reached": return ended
+    case "core-idle": return hold == true || ended || !shown
+    case "paused-for-cache", "seeking": return false
+    case "aid": return sound
+    case "vid": return reel.hasPicture ? picture : 0
+    case "chapter": return player.info.chapters.isEmpty ? nil : findChapter()
+    case "width", "video-params/w": return Int(coded.0)
+    case "height", "video-params/h": return Int(coded.1)
+    case "dwidth", "video-params/dw", "video-out-params/dw": let s = stored; return Int((s.width * Double(s.crop.width)).rounded())
+    case "dheight", "video-params/dh", "video-out-params/dh": let s = stored; return Int((s.height * Double(s.crop.height)).rounded())
+    case "video-params/rotate", "video-out-params/rotate": return (reel.turn + (mpv.real("video-rotate").flatMap(Int.init) ?? 0)) % 360
+    case "container-fps", "estimated-vf-fps": return reel.rate
+    case "video-bitrate": return Int(reel.pictureBits)
+    case "audio-bitrate": return Int(reel.soundBits)
+    case "hwdec-current": return "Apple"
+    default: return nil
+    }
+  }
+
+  // MARK: - Commands in place of mpv
+
+  func setPaused(_ on: Bool) {
+    let old = hold
+    hold = on
+    guard active, old != on else { return }
+    ProMain.now { [self] in
+      if !on, ended { ended = false; goal = 0; pump() }
+      run()
+      noteChapter()
+      // As with mpv the window hears about it a moment later.
+      DispatchQueue.main.async { [self] in
+        if active, let now = hold, player.info.state != .loaded { player.pauseChanged(now) }
+      }
+    }
+  }
+
+  /// Sets a property. false: mpv has to do it.
+  func set(_ name: String, _ value: String) -> Bool {
+    if name == "pause" {
+      guard holds else { return false }
+      setPaused(value == "yes")
+      return true
+    }
+    guard active else { return false }
+    switch name {
+    case "time-pos", "playback-time":
+      if let second = Double(value) { ProMain.now { self.jump(to: second) } }
+    case "percent-pos":
+      if let part = Double(value) { ProMain.now { self.jump(to: (self.reel?.length ?? 0) * part / 100) } }
+    case "chapter":
+      if let number = Int(value) { ProMain.now { self.turnChapter(number - self.findChapter()) } }
+    case "aid", "audio": ProMain.now { self.select(value == "no" ? 0 : Int(value) ?? self.sound) }
+    case "vid", "video":
+      guard Int(value) != picture else { return true }
+      ProMain.now { self.handOver("Bildspur") }
+      return false
+    default: return false
+    }
+    return true
+  }
+
+  private static let prefixes: Set<String> = [
+    "no-osd", "osd-auto", "osd-bar", "osd-msg", "osd-msg-bar", "raw", "expand-properties", "repeatable", "nonrepeatable", "async", "sync"]
+
+  /// A line from the keyboard settings. nil: mpv has to do it.
+  func line(_ text: String) -> Bool? {
+    guard holds else { return nil }
+    let parts = text.components(separatedBy: ";").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+    let words = parts.map { $0.components(separatedBy: .whitespaces).filter { !$0.isEmpty }.map { $0.trimmingCharacters(in: CharacterSet(charactersIn: "\"'")) } }
+    if parts.count == 1 { return command(words[0]) }
+    var good = true
+    for (i, part) in parts.enumerated() { good = (command(words[i]) ?? (mpv.realCommand(part) >= 0)) && good }
+    return good
+  }
+
+  /// Commands that mean the running file. nil: mpv has to do it.
+  func command(_ words: [String]) -> Bool? {
+    guard holds else { return nil }
+    let all = Array(words.drop { Self.prefixes.contains($0) })
+    guard let name = all.first else { return nil }
+    let a = Array(all.dropFirst())
+    if ["set", "cycle", "add", "cycle-values"].contains(name), a.first == "pause" {
+      if name == "cycle-values" { return nil }
+      setPaused(name == "set" ? a.last != "no" : hold != true)
+      return true
+    }
+    guard active else { return nil }
+    switch name {
+    case "seek":
+      guard let amount = a.first.flatMap(Double.init) else { return false }
+      let flags = Set(a.dropFirst().flatMap { $0.split(separator: "+").map(String.init) }), length = reel?.length ?? 0
+      ProMain.now { [self] in
+        if flags.contains("absolute-percent") { jump(to: length * amount / 100) }
+        else if flags.contains("absolute") { jump(to: amount < 0 ? length + amount : amount) }
+        else { jump(to: time + (flags.contains("relative-percent") ? length * amount / 100 : amount)) }
+      }
+    case "revert-seek":
+      if let flag = a.first, flag.hasPrefix("mark") { marked = time; return true }
+      guard let back = marked ?? before else { return false }
+      ProMain.now { self.jump(to: back) }
+    case "frame-step": ProMain.now { self.step(1) }
+    case "frame-back-step": ProMain.now { self.step(-1) }
+    case "ab-loop":
+      // Zero would mean that no point is set.
+      let now = String(format: "%.6f", max(0.000001, time))
+      if mpv.real("ab-loop-a") == "no" { mpv.realSet("ab-loop-a", now) }
+      else if mpv.real("ab-loop-b") == "no" { mpv.realSet("ab-loop-b", now) }
+      else { mpv.realSet("ab-loop-a", "no"); mpv.realSet("ab-loop-b", "no") }
+      ProMain.now { self.loopChanged() }
+    case "screenshot", "screenshot-to-file": ProMain.now { self.screenshot() }
+    case "write-watch-later-config":
+      guard mpv.realCommand(name) >= 0 else { return false }
+      savePlace()
+    case "quit-watch-later":
+      RunLoop.main.perform(inModes: [.common]) { NSApp.terminate(nil) }
+    case "sub-seek", "sub-step": break
+    case "audio-add", "video-add":
+      ProMain.now { self.handOver("Datei von außen") }
+      return nil
+    case "set": return a.count > 1 && set(a[0], a[1]) ? true : nil
+    case "add", "cycle":
+      guard let property = a.first else { return nil }
+      let down = a.last == "down", number = a.count > 1 ? Double(a[1]) ?? 1 : 1
+      switch property {
+      case "chapter": ProMain.now { self.turnChapter(down ? -1 : Int(number)) }
+      case "time-pos", "playback-time": ProMain.now { self.jump(to: self.time + number) }
+      case "percent-pos": ProMain.now { self.jump(to: self.time + (self.reel?.length ?? 0) * number / 100) }
+      case "aid", "audio":
+        let list = streams.filter { !$0.video && reel?.sounds[$0.id] != nil }.map(\.id) + [0]
+        let i = list.firstIndex(of: sound) ?? 0
+        ProMain.now { self.select(list[(i + (down || number < 0 ? list.count - 1 : 1)) % list.count]) }
+      case "vid", "video":
+        ProMain.now { self.handOver("Bildspur") }
+        return nil
+      default: return nil
+      }
+    default: return nil
+    }
+    return true
+  }
+
+  // MARK: - Files
+
+  /// mpv notes its own place in the file for the next time. Apple's is the right one.
+  private func savePlace() {
+    guard let name = player.info.mpvMd5 else { return }
+    let file = Utility.watchLaterURL.appendingPathComponent(name)
+    guard let text = try? String(contentsOf: file, encoding: .utf8) else { return }
+    let at = ended ? 0 : pro_resume_time(time, reel?.length ?? 0, false)
+    let rest = text.components(separatedBy: "\n").filter { !$0.hasPrefix("start=") }
+    try? (["start=" + String(format: "%.6f", at)] + rest).joined(separator: "\n").write(to: file, atomically: true, encoding: .utf8)
+  }
+
+  func screenshot() {
+    guard let reel = reel, active, reel.hasPicture, let folder = mpv.real("screenshot-dir") else { return }
+    let maker = AVAssetImageGenerator(asset: reel.asset), at = stamp(time), place = screen.place
+    maker.appliesPreferredTrackTransform = true
+    maker.requestedTimeToleranceBefore = .zero
+    maker.requestedTimeToleranceAfter = .zero
+    let wanted = mpv.real("screenshot-format") ?? "png", format = ["jpg", "jpeg"].contains(wanted) ? "jpg" : "png"
+    let pattern = mpv.real("screenshot-template") ?? "%F-%n", source = player.info.currentURL, second = time
+    let base = URL(fileURLWithPath: NSString(string: folder).expandingTildeInPath, isDirectory: true)
+    DispatchQueue.global(qos: .userInitiated).async { [player] in
+      do {
+        let image = try maker.copyCGImage(at: at, actualTime: nil)
+        try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+        let target = Self.free(pattern, source, second, base, format)
+        guard let out = CGImageDestinationCreateWithURL(target as CFURL, (format == "jpg" ? "public.jpeg" : "public.png") as CFString, 1, nil) else { throw CocoaError(.fileWriteUnknown) }
+        CGImageDestinationAddImage(out, place.applied(to: image), [kCGImageDestinationLossyCompressionQuality: 0.95] as CFDictionary)
+        guard CGImageDestinationFinalize(out) else { throw CocoaError(.fileWriteUnknown) }
+        DispatchQueue.main.async { player.screenshotCallback() }
+      } catch {
+        DispatchQueue.main.async { Utility.showAlert("screenshot.error_taking") }
+      }
+    }
+  }
+
+  /// The first free name for the pattern of the settings, with the same signs as in mpv.
+  static func free(_ pattern: String, _ source: URL?, _ second: Double, _ folder: URL, _ ending: String) -> URL {
+    var number = 1
+    while true {
+      let (name, counts) = fill(pattern, source, second, number)
+      let url = URL(fileURLWithPath: name.hasPrefix("/") ? name : folder.appendingPathComponent(name).path).appendingPathExtension(ending)
+      if !FileManager.default.fileExists(atPath: url.path) { return url }
+      if !counts { return free(pattern + "-%n", source, second, folder, ending) }
+      number += 1
+    }
+  }
+
+  static func fill(_ pattern: String, _ source: URL?, _ second: Double, _ number: Int) -> (String, Bool) {
+    var out = "", counts = false, rest = Substring(pattern)
+    let total = Int(second), clock = String(format: "%02d:%02d:%02d", total / 3600, total / 60 % 60, total % 60)
+    while let sign = rest.popFirst() {
+      guard sign == "%" else { out.append(sign); continue }
+      var kind = rest.popFirst() ?? "%", digits = 4
+      if kind == "#" { kind = rest.popFirst() ?? "n" }
+      if kind == "0" { digits = rest.popFirst()?.wholeNumberValue ?? 4; kind = rest.popFirst() ?? "n" }
+      switch kind {
+      case "n":
+        counts = true
+        let text = String(number)
+        out += String(repeating: "0", count: max(0, digits - text.count)) + text
+      case "f": out += source?.lastPathComponent ?? "Video"
+      case "F": out += source?.deletingPathExtension().lastPathComponent ?? "Video"
+      case "p": out += clock.replacingOccurrences(of: ":", with: "_")
+      case "P": out += (clock + String(format: ".%03d", Int(second * 1000) % 1000)).replacingOccurrences(of: ":", with: "_")
+      case "t":
+        let format = DateFormatter()
+        format.locale = Locale(identifier: "en_US_POSIX")
+        let codes: [Character: String] = ["Y": "yyyy", "m": "MM", "d": "dd", "H": "HH", "M": "mm", "S": "ss", "y": "yy"]
+        format.dateFormat = codes[rest.popFirst() ?? "Y"] ?? "yyyy"
+        out += format.string(from: Date())
+      case "x": out += source?.deletingLastPathComponent().path ?? ""
+      case "%": out += "%"
+      default: out += "_"
+      }
+    }
+    return (out, counts)
+  }
+}
+
+// MARK: - The picture
+
+/// Shows Apple's picture inside the video view. Only its place, size and direction change, never the picture itself.
+final class ProScreen: NSView {
+  struct Place: Equatable {
+    var size = CGSize.zero
+    /// The visible part of the upright picture, counted from its upper left corner.
+    var crop = CGRect(x: 0, y: 0, width: 1, height: 1)
+    /// Turned to the right by the user.
+    var turn = 0
+    var mirror = false, flip = false
+    var zoom = 0.0, x = 0.0, y = 0.0, scan = 0.0
+    /// Free part of the window below the picture.
+    var margin = 0.0
+
+    var plain: Bool { crop == CGRect(x: 0, y: 0, width: 1, height: 1) && turn == 0 && !mirror && !flip }
+
+    var transform: CGAffineTransform {
+      CGAffineTransform(scaleX: mirror ? -1 : 1, y: flip ? -1 : 1).concatenating(CGAffineTransform(rotationAngle: -CGFloat(turn) * .pi / 180))
+    }
+
+    func applied(to image: CGImage) -> CGImage {
+      guard !plain else { return image }
+      let w = CGFloat(image.width), h = CGFloat(image.height)
+      guard let cut = image.cropping(to: CGRect(x: crop.minX * w, y: crop.minY * h, width: crop.width * w, height: crop.height * h).integral) else { return image }
+      let side = turn % 180 != 0, width = side ? cut.height : cut.width, height = side ? cut.width : cut.height
+      let space = cut.colorSpace.flatMap { $0.model == .rgb ? $0 : nil } ?? CGColorSpace(name: CGColorSpace.sRGB)!
+      guard let context = CGContext(data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: space,
+                                    bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return cut }
+      context.translateBy(x: CGFloat(width) / 2, y: CGFloat(height) / 2)
+      context.concatenate(transform)
+      context.draw(cut, in: CGRect(x: -CGFloat(cut.width) / 2, y: -CGFloat(cut.height) / 2, width: CGFloat(cut.width), height: CGFloat(cut.height)))
+      return context.makeImage() ?? cut
+    }
+  }
+
+  var place = Place() {
+    didSet { if place != oldValue { quietly(arrange) } }
+  }
+  private let frameLayer = CALayer()
+  private var now: AVPlayerLayer?
+  private var next: AVPlayerLayer?
+
+  override init(frame: NSRect) {
+    super.init(frame: frame)
+    wantsLayer = true
+    layer?.masksToBounds = true
+    frameLayer.masksToBounds = true
+    layer?.addSublayer(frameLayer)
+    autoresizingMask = [.width, .height]
+    isHidden = true
+  }
+
+  required init?(coder: NSCoder) { fatalError() }
+
+  /// The view behind it still gets the mouse and dropped files.
+  override func hitTest(_ point: NSPoint) -> NSView? { nil }
+
+  override func setFrameSize(_ size: NSSize) {
+    super.setFrameSize(size)
+    quietly(arrange)
+  }
+
+  override func layout() {
+    super.layout()
+    quietly(arrange)
+  }
+
+  private func quietly(_ work: () -> Void) {
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    work()
+    CATransaction.commit()
+  }
+
+  var ready: Bool { (next ?? now)?.isReadyForDisplay == true }
+
+  /// A layer for the next film. It stays invisible until its first picture is there.
+  func prepare(_ player: AVPlayer) -> AVPlayerLayer {
+    let new = AVPlayerLayer(player: player)
+    new.videoGravity = .resize
+    quietly {
+      next?.removeFromSuperlayer()
+      if frameLayer.bounds.isEmpty { frameLayer.frame = bounds.isEmpty ? CGRect(x: 0, y: 0, width: 640, height: 360) : bounds }
+      new.frame = frameLayer.bounds
+      new.opacity = 0
+      frameLayer.insertSublayer(new, at: 0)
+    }
+    next = new
+    isHidden = false
+    return new
+  }
+
+  func show() {
+    guard let new = next else { return }
+    quietly {
+      forget(now)
+      now = new
+      next = nil
+      new.opacity = 1
+      layer?.backgroundColor = CGColor(gray: 0, alpha: 1)
+      arrange()
+    }
+  }
+
+  /// The last picture stays where it is.
+  func freeze() {
+    now?.player?.pause()
+    drop()
+  }
+
+  func drop() {
+    quietly { forget(next); next = nil }
+    if now == nil { isHidden = true }
+  }
+
+  func clear() {
+    quietly {
+      forget(now)
+      now = nil
+      if next == nil { isHidden = true }
+      layer?.backgroundColor = nil
+    }
+  }
+
+  private func forget(_ old: AVPlayerLayer?) {
+    old?.removeFromSuperlayer()
+    old?.player?.replaceCurrentItem(with: nil)
+    old?.player = nil
+  }
+
+  private func arrange() {
+    guard let film = now, bounds.width > 0, bounds.height > 0, place.size.width > 0, place.size.height > 0 else { return }
+    let seen = CGSize(width: place.size.width * place.crop.width, height: place.size.height * place.crop.height), side = place.turn % 180 != 0
+    let w = side ? seen.height : seen.width, h = side ? seen.width : seen.height
+    let room = CGRect(x: 0, y: bounds.height * place.margin, width: bounds.width, height: bounds.height * (1 - place.margin))
+    let fit = min(room.width / w, room.height / h), fill = max(room.width / w, room.height / h)
+    let scale = (fit + (fill - fit) * place.scan) * pow(2, place.zoom)
+    var size = CGSize(width: w * scale, height: h * scale)
+    // Less than a point at the edge only comes from rounding the window.
+    if abs(size.width - room.width) < 1.5, abs(size.height - room.height) < 1.5 { size = room.size }
+    frameLayer.frame = CGRect(x: room.midX - size.width / 2 + place.x * size.width, y: room.midY - size.height / 2 - place.y * size.height, width: size.width, height: size.height)
+    let flat = side ? CGSize(width: size.height, height: size.width) : size
+    film.setAffineTransform(.identity)
+    film.anchorPoint = CGPoint(x: place.crop.midX, y: 1 - place.crop.midY)
+    film.bounds = CGRect(x: 0, y: 0, width: flat.width / place.crop.width, height: flat.height / place.crop.height)
+    film.position = CGPoint(x: size.width / 2, y: size.height / 2)
+    film.setAffineTransform(place.transform)
+  }
+}

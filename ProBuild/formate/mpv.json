@@ -1,0 +1,572 @@
+{
+"aac-und-dts.mp4": {
+"format": "mov,mp4,m4a,3gp,3g2,mj2",
+"length": 4.021333,
+"streams": [
+[
+1,
+1,
+true,
+"h264",
+"",
+true
+],
+[
+1,
+2,
+false,
+"aac",
+"",
+true
+],
+[
+2,
+3,
+false,
+"dts",
+"",
+false
+]
+]
+},
+"av1.mp4": {
+"format": "mov,mp4,m4a,3gp,3g2,mj2",
+"length": 4.021333,
+"streams": [
+[
+1,
+1,
+true,
+"av1",
+"",
+true
+],
+[
+1,
+2,
+false,
+"aac",
+"",
+true
+]
+]
+},
+"divx.avi": {
+"format": "avi",
+"length": 4.04,
+"streams": [
+[
+1,
+0,
+true,
+"mpeg4",
+"",
+false
+],
+[
+1,
+1,
+false,
+"mp3",
+"",
+false
+]
+]
+},
+"dts.mp4": {
+"format": "mov,mp4,m4a,3gp,3g2,mj2",
+"length": 4.0,
+"streams": [
+[
+1,
+1,
+true,
+"h264",
+"",
+true
+],
+[
+1,
+2,
+false,
+"dts",
+"",
+true
+]
+]
+},
+"falsche-endung.avi": {
+"format": "mov,mp4,m4a,3gp,3g2,mj2",
+"length": 4.021333,
+"streams": [
+[
+1,
+1,
+true,
+"h264",
+"",
+true
+],
+[
+1,
+2,
+false,
+"aac",
+"",
+true
+]
+]
+},
+"farben.mp4": {
+"format": "mov,mp4,m4a,3gp,3g2,mj2",
+"length": 1.0,
+"streams": [
+[
+1,
+1,
+true,
+"h264",
+"",
+true
+]
+]
+},
+"gedreht.mp4": {
+"format": "mov,mp4,m4a,3gp,3g2,mj2",
+"length": 4.021333,
+"streams": [
+[
+1,
+1,
+true,
+"h264",
+"",
+true
+],
+[
+1,
+2,
+false,
+"aac",
+"",
+true
+]
+]
+},
+"h264.mkv": {
+"format": "mkv",
+"length": 4.021,
+"streams": [
+[
+1,
+1,
+true,
+"h264",
+"",
+false
+],
+[
+1,
+2,
+false,
+"aac",
+"",
+false
+]
+]
+},
+"h264.mp4": {
+"format": "mov,mp4,m4a,3gp,3g2,mj2",
+"length": 4.021333,
+"streams": [
+[
+1,
+1,
+true,
+"h264",
+"",
+true
+],
+[
+1,
+2,
+false,
+"aac",
+"",
+true
+]
+]
+},
+"h264.ts": {
+"format": "mpegts",
+"length": 4.010667,
+"streams": [
+[
+1,
+256,
+true,
+"h264",
+"",
+false
+],
+[
+1,
+257,
+false,
+"aac",
+"",
+false
+]
+]
+},
+"hdr-hlg.mp4": {
+"format": "mov,mp4,m4a,3gp,3g2,mj2",
+"length": 1.0,
+"streams": [
+[
+1,
+1,
+true,
+"hevc",
+"",
+true
+]
+]
+},
+"hdr-pq.mp4": {
+"format": "mov,mp4,m4a,3gp,3g2,mj2",
+"length": 1.0,
+"streams": [
+[
+1,
+1,
+true,
+"hevc",
+"",
+true
+]
+]
+},
+"hev1-stumm.mp4": {
+"format": "mov,mp4,m4a,3gp,3g2,mj2",
+"length": 4.0,
+"streams": [
+[
+1,
+1,
+true,
+"hevc",
+"",
+true
+]
+]
+},
+"hev1.mp4": {
+"format": "mov,mp4,m4a,3gp,3g2,mj2",
+"length": 4.021333,
+"streams": [
+[
+1,
+1,
+true,
+"hevc",
+"",
+true
+],
+[
+1,
+2,
+false,
+"aac",
+"",
+true
+]
+]
+},
+"hvc1.mp4": {
+"format": "mov,mp4,m4a,3gp,3g2,mj2",
+"length": 4.021333,
+"streams": [
+[
+1,
+1,
+true,
+"hevc",
+"",
+true
+],
+[
+1,
+2,
+false,
+"aac",
+"",
+true
+]
+]
+},
+"ist-mkv.mp4": {
+"format": "mkv",
+"length": 4.021,
+"streams": [
+[
+1,
+1,
+true,
+"h264",
+"",
+false
+],
+[
+1,
+2,
+false,
+"aac",
+"",
+false
+]
+]
+},
+"kapitel.mp4": {
+"format": "mov,mp4,m4a,3gp,3g2,mj2",
+"length": 4.021333,
+"streams": [
+[
+1,
+1,
+true,
+"h264",
+"",
+true
+],
+[
+1,
+2,
+false,
+"aac",
+"",
+true
+]
+]
+},
+"mjpeg.avi": {
+"format": "avi",
+"length": 4.0,
+"streams": [
+[
+1,
+0,
+true,
+"mjpeg",
+"",
+false
+],
+[
+1,
+1,
+false,
+"pcm_s16le",
+"",
+false
+]
+]
+},
+"mp2-ton.ts": {
+"format": "mpegts",
+"length": 4.0,
+"streams": [
+[
+1,
+256,
+true,
+"h264",
+"",
+false
+],
+[
+1,
+257,
+false,
+"mp2",
+"",
+false
+]
+]
+},
+"mpeg2.mpg": {
+"format": "mpeg",
+"length": 3.92,
+"streams": [
+[
+1,
+480,
+true,
+"mpeg2video",
+"",
+false
+],
+[
+1,
+448,
+false,
+"mp2",
+"",
+false
+]
+]
+},
+"prores.mov": {
+"format": "mov,mp4,m4a,3gp,3g2,mj2",
+"length": 2.0,
+"streams": [
+[
+1,
+1,
+true,
+"prores",
+"",
+true
+],
+[
+1,
+2,
+false,
+"pcm_s16le",
+"",
+true
+]
+]
+},
+"stumm.mp4": {
+"format": "mov,mp4,m4a,3gp,3g2,mj2",
+"length": 4.0,
+"streams": [
+[
+1,
+1,
+true,
+"h264",
+"",
+true
+]
+]
+},
+"vp9.mp4": {
+"format": "mov,mp4,m4a,3gp,3g2,mj2",
+"length": 4.021333,
+"streams": [
+[
+1,
+1,
+true,
+"vp9",
+"",
+true
+],
+[
+1,
+2,
+false,
+"aac",
+"",
+true
+]
+]
+},
+"vp9.webm": {
+"format": "mkv",
+"length": 4.008,
+"streams": [
+[
+1,
+1,
+true,
+"vp9",
+"",
+false
+],
+[
+1,
+2,
+false,
+"opus",
+"",
+false
+]
+]
+},
+"wmv.wmv": {
+"format": "asf",
+"length": 4.043,
+"streams": [
+[
+1,
+1,
+true,
+"wmv2",
+"",
+false
+],
+[
+1,
+2,
+false,
+"wmav2",
+"",
+false
+]
+]
+},
+"xvid.avi": {
+"format": "avi",
+"length": 4.04,
+"streams": [
+[
+1,
+0,
+true,
+"mpeg4",
+"",
+false
+],
+[
+1,
+1,
+false,
+"mp3",
+"",
+false
+]
+]
+},
+"zwei-ton.mp4": {
+"format": "mov,mp4,m4a,3gp,3g2,mj2",
+"length": 4.021333,
+"streams": [
+[
+1,
+1,
+true,
+"h264",
+"",
+true
+],
+[
+1,
+2,
+false,
+"aac",
+"deu",
+true
+],
+[
+2,
+3,
+false,
+"aac",
+"eng",
+false
+]
+]
+}
+}

@@ -13,6 +13,45 @@ func wait(_ job: ProJob) -> Result<URL, Error> {
   return result!
 }
 
+/// Which engine plays which clip. mpv.json holds what mpv reports for them.
+func engines(_ folder: URL) throws {
+  struct Seen: Decodable {
+    var format: String, length: Double, streams: [ProStream]
+    enum Keys: String, CodingKey { case format, length, streams }
+    init(from decoder: Decoder) throws {
+      let c = try decoder.container(keyedBy: Keys.self)
+      format = try c.decode(String.self, forKey: .format)
+      length = try c.decode(Double.self, forKey: .length)
+      var list = try c.nestedUnkeyedContainer(forKey: .streams), found = [ProStream]()
+      while !list.isAtEnd {
+        var row = try list.nestedUnkeyedContainer()
+        found.append(ProStream(id: try row.decode(Int.self), source: try row.decode(Int.self), video: try row.decode(Bool.self), codec: try row.decode(String.self),
+                               language: try row.decode(String.self), standard: try row.decode(Bool.self)))
+      }
+      streams = found
+    }
+  }
+  let seen = try JSONDecoder().decode([String: Seen].self, from: Data(contentsOf: folder.appendingPathComponent("mpv.json")))
+  let apple: Set<String> = ["h264.mp4", "stumm.mp4", "hvc1.mp4", "zwei-ton.mp4", "h264.ts", "prores.mov", "gedreht.mp4", "kapitel.mp4", "farben.mp4", "hdr-pq.mp4", "hdr-hlg.mp4", "mjpeg.avi"]
+  let other: Set<String> = ["hev1.mp4", "hev1-stumm.mp4", "dts.mp4", "aac-und-dts.mp4", "xvid.avi", "divx.avi", "mp2-ton.ts", "h264.mkv", "ist-mkv.mp4", "vp9.webm", "wmv.wmv"]
+  for (name, file) in seen.sorted(by: { $0.key < $1.key }) {
+    let url = folder.appendingPathComponent(name), done = DispatchSemaphore(value: 0), start = Date()
+    var answer: ProVerdict?
+    let look = ProCheck(url, type: ProCheck.type(of: file.format, url))
+    look.judge(format: file.format, length: file.length, streams: file.streams) { answer = $0; done.signal() }
+    done.wait()
+    let time = Int(Date().timeIntervalSince(start) * 1000)
+    switch answer! {
+    case .apple(let reel):
+      print("Engine \(name): Apple \(reel.codec) \(reel.size) \(reel.turn) Grad, \(reel.length) s, \(reel.rate) Bilder, Ton \(reel.sounds), HDR \(reel.hdr), \(reel.colours), \(time) ms")
+      if other.contains(name) { print("Engine FALSCH: " + name) }
+    case .mpv(let why):
+      print("Engine \(name): mpv (\(why)), \(time) ms")
+      if apple.contains(name) { print("Engine FALSCH: " + name) }
+    }
+  }
+}
+
 @main enum Tests {
   static func main() throws {
     let fm = FileManager.default
@@ -184,6 +223,7 @@ func wait(_ job: ProJob) -> Result<URL, Error> {
       let order = ["one": 0, "two": 1, "three": 2][name]!
       check(pixel[order] > 90 && pixel[(order + 1) % 3] < 90, "Clip \(order + 1) an der richtigen Stelle \(pixel)")
     }
+    try engines(URL(fileURLWithPath: CommandLine.arguments[3]))
     print("OK: alle Kerntests")
   }
 }

@@ -399,6 +399,11 @@ extension NSAlert {
 
 /// Runs later from the run loop. Questions opened from a block of the main queue would hold up everything else that waits there.
 enum ProMain {
+  /// Work for the main thread, at once if this is it.
+  static func now(_ work: @escaping () -> Void) {
+    if Thread.isMainThread { work() } else { DispatchQueue.main.async(execute: work) }
+  }
+
   static func later(_ seconds: Double = 0, _ work: @escaping () -> Void) {
     let timer = Timer(timeInterval: max(0.001, seconds), repeats: false) { _ in work() }
     RunLoop.main.add(timer, forMode: .default)

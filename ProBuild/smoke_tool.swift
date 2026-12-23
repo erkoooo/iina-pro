@@ -1,6 +1,33 @@
 import AppKit
 import UniformTypeIdentifiers
 let a = CommandLine.arguments
+func bitmap(_ path: String) -> NSBitmapImageRep? { (try? Data(contentsOf: URL(fileURLWithPath: path))).flatMap { NSBitmapImageRep(data: $0) } }
+func pixel(_ r: NSBitmapImageRep, _ x: Double, _ y: Double) -> [Int] {
+  var p = [Int](repeating: 0, count: 5)
+  r.getPixel(&p, atX: min(r.pixelsWide - 1, max(0, Int(x * Double(r.pixelsWide)))), y: min(r.pixelsHigh - 1, max(0, Int(y * Double(r.pixelsHigh)))))
+  return Array(p[0..<3])
+}
+/// The test clips: are the four colours in their places, and which picture is it?
+func look(_ path: String) -> String {
+  guard let r = bitmap(path) else { return "KEIN-FOTO F-1" }
+  let q = [pixel(r, 0.25, 0.25), pixel(r, 0.75, 0.25), pixel(r, 0.25, 0.65), pixel(r, 0.75, 0.65)]
+  func kind(_ c: [Int]) -> String {
+    if c.max()! < 30 { return "0" }
+    if c.max()! - c.min()! < 40 { return "g" }
+    return ["R", "G", "B"][c.firstIndex(of: c.max()!)!]
+  }
+  let seen = q.map(kind).joined()
+  var n = 0
+  for b in 0..<8 { n = n << 1 | (pixel(r, (Double(b) + 0.5) / 8, 0.945)[1] > 120 ? 1 : 0) }
+  return (seen == "RGBg" ? "BILD" : seen == "0000" ? "SCHWARZ" : "ANDERS-" + seen) + " F\(n)"
+}
+func capture(_ options: [String]) {
+  let p = Process()
+  p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+  p.arguments = options
+  try? p.run()
+  p.waitUntilExit()
+}
 func n(_ i: Int) -> Double { Double(a[i]) ?? 0 }
 func post(_ t: CGEventType, _ p: CGPoint, _ b: CGMouseButton = .left, _ clicks: Int64 = 1) {
   let e = CGEvent(mouseEventSource: nil, mouseType: t, mouseCursorPosition: p, mouseButton: b)
@@ -52,6 +79,32 @@ case "win":
     let line = "\(Int(b["X"] ?? 0)) \(Int(b["Y"] ?? 0)) \(Int(b["Width"] ?? 0)) \(Int(b["Height"] ?? 0))"
     if a.count < 3 { print(line, w[kCGWindowLayer as String] ?? "", t) } else if t.contains(a[2]) { print(line); break }
   }
+case "look":
+  if a.count == 3 { print(look(a[2])); break }
+  try? FileManager.default.removeItem(atPath: "/tmp/look.png")
+  capture(["-x", "-R\(a[2]),\(a[3]),\(a[4]),\(a[5])", "/tmp/look.png"])
+  print(look("/tmp/look.png"))
+case "photo":
+  // Only the largest window of a program, without anything in front of it: photo <program> <file>
+  let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+  let own = list.filter { $0[kCGWindowOwnerName as String] as? String == a[2] && $0[kCGWindowLayer as String] as? Int == 0 }
+  func area(_ w: [String: Any]) -> Double { let b = w[kCGWindowBounds as String] as? [String: Double] ?? [:]; return (b["Width"] ?? 0) * (b["Height"] ?? 0) }
+  guard let w = own.max(by: { area($0) < area($1) }), let id = w[kCGWindowNumber as String] as? Int else { print("kein Fenster"); break }
+  capture(["-x", "-o", "-l\(id)", a[3]])
+  print("Fenster", w[kCGWindowBounds as String] ?? "", bitmap(a[3]).map { "\($0.pixelsWide)x\($0.pixelsHigh)" } ?? "kein Foto")
+case "compare":
+  // Two photos of the same picture: mean and largest difference, corners and edges left out.
+  guard let x = bitmap(a[2]), let y = bitmap(a[3]) else { print("FEHLT"); break }
+  var sum = 0.0, worst = 0, count = 0.0, far = 0.0, place = (0.0, 0.0)
+  for j in 0..<180 { for i in 0..<320 {
+    let u = 0.03 + 0.94 * (Double(i) + 0.5) / 320, v = 0.05 + 0.9 * (Double(j) + 0.5) / 180
+    let p = pixel(x, u, v), q = pixel(y, u, v), d = max(abs(p[0] - q[0]), abs(p[1] - q[1]), abs(p[2] - q[2]))
+    sum += Double(d); count += 1; if d > 12 { far += 1 }; if d > worst { worst = d; place = (u, v) }
+  } }
+  print(String(format: "Mittel %.2f, groesste %d bei %.2f/%.2f, deutlich anders %.2f %%", sum / count, worst, place.0, place.1, far / count * 100))
+case "colours":
+  guard let r = bitmap(a[2]) else { print("FEHLT"); break }
+  print((0..<12).map { i in pixel(r, (Double(i) + 0.5) / 12, 0.2).map(String.init).joined(separator: ",") }.joined(separator: " "))
 case "wins":
   let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
   for w in list where w[kCGWindowOwnerName as String] as? String == a[2] {

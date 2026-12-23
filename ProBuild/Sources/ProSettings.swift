@@ -252,15 +252,22 @@ final class ProSettingsController: NSViewController, PreferenceWindowEmbeddable 
     take(first) { [weak self] in self?.offerRare() }
   }
 
+  private var round = 0
+
   private func take(_ types: [UTType], then: @escaping () -> Void) {
     guard !types.isEmpty else { then(); return }
     button.isEnabled = false
+    round += 1
+    let mine = round
     ProDefaults.take(types, step: { [weak self] i, type in
-      guard ProDefaults.asks else { return }
+      guard ProDefaults.asks, self?.round == mine else { return }
+      // If the question of macOS never comes, the button must not stay grey.
+      DispatchQueue.main.asyncAfter(deadline: .now() + 25) { if self?.round == mine { self?.button.isEnabled = true } }
       let name = type.preferredFilenameExtension?.uppercased() ?? type.identifier
       self?.state.stringValue = "\(name), \(i + 1) von \(types.count): Klicke in der Frage von macOS auf den Knopf mit „IINA Pro“."
     }) { [weak self] refused in
-      guard let self = self else { return }
+      guard let self = self, self.round == mine else { return }
+      self.round += 1
       self.button.isEnabled = true
       self.refresh()
       // A few rare formats belong to macOS itself, they do not spoil the rest.

@@ -2,7 +2,7 @@ name: IINA Pro DMG
 on:
   push:
     branches: [iina-pro-1.2]
-    paths: ['ProBuild/**', '!ProBuild/probe.sh', '!ProBuild/smoke.sh', '!ProBuild/smoke_tool.swift', '!ProBuild/run.txt', '!ProBuild/draft.txt']
+    paths: ['ProBuild/**', '!ProBuild/probe.sh', '!ProBuild/smoke.sh', '!ProBuild/engine.sh', '!ProBuild/smoke_tool.swift', '!ProBuild/run.txt', '!ProBuild/draft.txt']
   workflow_dispatch:
 permissions:
   contents: read
@@ -41,5 +41,7 @@ jobs:
           path: ${{ runner.temp }}/build.log
       - name: Try the app
         continue-on-error: true
-        timeout-minutes: 40
+        timeout-minutes: 45
+        env:
+          TITLE: ${{ github.event.head_commit.message }}
         run: bash ProBuild/smoke.sh "$RUNNER_TEMP/shots"

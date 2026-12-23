@@ -86,6 +86,8 @@ M
 fi
 echo "== System"; sw_vers -productVersion; uname -m; t sounds; system_profiler SPDisplaysDataType 2>/dev/null | grep Resolution
 START=$(date '+%Y-%m-%d %H:%M:%S')
+# Only the two engines, for a quick answer while working on them.
+case "$TITLE" in *"[engine]"*) . ./engine.sh; crash_; exit 0;; esac
 
 echo "== Prompts"
 open "iinapro://prompt?path=$W/one.mp4"; sleep 9; shot 01-zuweisen
@@ -204,7 +206,11 @@ walk(json.load(open(sys.argv[1])).get('last'))
 P
 }
 # Command O where the app could be made the default, otherwise the way of "Open with".
-open_() { if t opens "$1" | grep -q "IINA Pro"; then echo "mit Befehl O"; lim 10 osascript -e 'tell application "System Events" to keystroke "o" using command down'; else echo "mit Öffnen mit"; lim 20 osascript -e 'tell application "Finder" to open (get selection) using (POSIX file "/Applications/IINA Pro.app" as alias)' 2>&1; fi; }
+open_() {
+  if t opens "$1" | grep -q "IINA Pro"; then echo "mit Befehl O"; lim 10 osascript -e 'tell application "System Events" to keystroke "o" using command down'; return; fi
+  echo "mit dem Menü Öffnen mit"; lim 25 osascript -e 'tell application "System Events" to tell process "Finder"' -e 'click menu bar item "File" of menu bar 1' -e 'delay 1' -e 'click menu item "Open With" of menu 1 of menu bar item "File" of menu bar 1' -e 'delay 2' \
+    -e 'click (first menu item of menu 1 of menu item "Open With" of menu 1 of menu bar item "File" of menu bar 1 whose name starts with "IINA Pro")' -e 'end tell' 2>&1 | cut -c1-200
+}
 finder "$W/wahl"; t click 285 196; sleep 0.6; t add 285 156; sleep 0.6; t add 285 236; sleep 0.8; osascript -e 'tell application "Finder" to get selection as alias list' 2>&1 | tr ',' '\n' | sed 's/.*://' | tr '\n' ' '; echo; shot 47-auswahl 700
 open_ mp4; sleep 7; t win; shot 48-liste 700; fresh; list | sort -u
 want "Liste in der Reihenfolge der Klicks" "$(list | sort -u)" "Liste: c.mp4 a.mp4 e.mp4"
@@ -241,6 +247,7 @@ open -a "$APP" "$W/muster.mp4"; sleep 6; box muster; OLD="$X $Y $WW $HH"; type_ 
 type_ f "control down, command down" 4; box muster; want "Fenster nach dem Vollbild von macOS" "$X $Y $WW $HH" "$OLD"; fresh
 open -a "$APP" "$W/bilder/bild 3.png"; sleep 5; box "bild 3"; OLD="$X $Y $WW $HH"; type_ f "" 5; t move 700 $((SH-14)); sleep 1.2; shot 76-bild-voll 900; key 49 "" 5; shot 77-diashow-voll 700; key 53; key 53 "" 4; t win | head -3; shot 78-bild-danach 700
 fresh
+. ./engine.sh
 echo "== Zum Schluss"
 ls -la "$HOME/Library/Application Support/$ID" "$HOME/Library/Application Support/$ID/Seiten"
 log show --start "$START" --predicate 'process == "IINA Pro" AND (eventMessage CONTAINS[c] "constraint" OR eventMessage CONTAINS[c] "exception" OR eventMessage CONTAINS[c] "layoutSubtree" OR eventMessage CONTAINS[c] "re-entrant" OR eventMessage CONTAINS[c] "main thread")' --style compact 2>/dev/null | cut -c1-300 | sort -u -k5 | head -40

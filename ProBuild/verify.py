@@ -82,7 +82,7 @@ for gone in ['Vom letzten übernehmen', 'ProPromptWindow', 'proHover', 'ProPromp
     assert gone not in allSwift, gone
 assert 'SecItem' not in new and 'Keychain' not in new
 project = (src/'iina.xcodeproj/project.pbxproj').read_text()
-for name in ['ProCore', 'ProPromptUI', 'ProGallery', 'ProBar', 'ProImages', 'ProSettings']:
+for name in ['ProCore', 'ProPromptUI', 'ProGallery', 'ProBar', 'ProImages', 'ProSettings', 'ProFormat', 'ProEngine']:
     assert project.count(name + '.swift in Sources */') == 2, name
 assert 'addPrompt' in (src/'iina/Info.plist').read_text() and 'func addPrompt(' in app
 # Nothing is stored before the page could be read back, and the page goes to the trash only after that.
