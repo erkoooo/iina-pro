@@ -1,22 +1,37 @@
-# IINA Pro 1.1
+# IINA Pro 1.2
 
-Basis: IINA 1.4.1 mit dem Patch `IINA-Pro-06.patch` und den neuen Dateien in `Sources`. Gebaut wird automatisch bei jedem Upload in den Zweig `iina-pro-1.1`.
+Basis: IINA 1.4.1 mit dem Patch `IINA-Pro-12.patch` und den Dateien in `Sources`. Gebaut wird automatisch bei jedem Upload in den Zweig `iina-pro-1.2`. Die Zweige `iina-pro-1.0` und `iina-pro-1.1` bleiben unverändert.
 
-## Neu in 1.1
+## Leiste
 
-| Bedienung | Funktion |
-|---|---|
-| Rechtsklick im Finder → „Prompt hinzufügen mit IINA Pro“ | Prompt-Kasten für Video- und Audiodateien |
-| ⌘⇧N | Prompt-Kasten zur laufenden Datei |
-| ⌘E | A/B-Bereich als neue Datei auf den Schreibtisch |
-| ⌘G → „Clips verbinden“ | Clips anklicken, sortieren, ansehen, verbinden |
-| IINA Pro → „Prompts vergleichen …“ | Zwei Prompts mit farbigen Unterschieden |
+- Erscheint nur mit der Maus am unteren Rand. Im Fenster schwebt sie 8 Punkte unter dem Bild. Ist dort kein Platz, rutscht das Fenster hoch oder wird kleiner und geht danach zurück.
+- Im Vollbild liegt sie im schwarzen Rand. Gibt es keinen, wird das Bild kurz etwas kleiner.
+- Der Glastropfen erscheint nur unter der Maus, bei der Zeit oder bei der Lautstärke. A und B lassen sich verschieben. Mausrad über dem Ton ändert die Lautstärke.
+- Skins: „IINA Pro Hell“, „IINA Pro Dunkel“, „IINA Original“. Rechtsklick auf die Leiste, Menü „IINA Pro → Leiste“ oder Einstellungen → IINA Pro.
+- Titel und Dateileiste erscheinen nur mit der Maus am oberen Rand. Rechtsklick auf das Video öffnet ein Menü.
 
-- Video: image1–15, video1–15, Prompt, Auflösung, Länge, Format, Modell. Audio: audio1–15, Text, Modell, Prompt.
-- Dateien und Texte liegen verschlüsselt (AES-GCM) in `~/Library/Application Support/local.iinapro.player/Prompts`. Der Schlüssel `key` liegt daneben. Für eine Sicherung den ganzen Ordner kopieren.
-- Der Prompt hängt über ein erweitertes Attribut an der Datei und folgt ihr beim Umbenennen und Verschieben.
-- Korrigiert: Dateibefehle bei aktiver Wiedergabeliste, Speichern im Hintergrund, Vorschaubilder der Galerie bleiben geladen, Export mit Prozent und Abbrechen.
-- Verbinden und A/B-Export gehen mit Formaten, die macOS lesen kann (MP4, MOV), nicht mit MKV oder WebM.
+## Prompts und Referenzen
+
+- Grundlage ist die mit SingleFile gespeicherte Seite. Zuweisen: Rechtsklick im Finder auf Video, Bild oder Ton → „Prompt und Referenzen verbinden“. Ist die HTML mitmarkiert, geht es ohne Fenster. Oder die HTML auf das laufende Video, ein Bild oder eine Kachel der Galerie ziehen.
+- Mehrere HTMLs und Dateien zusammen werden am Inhalt gepaart. Was nicht eindeutig passt, bleibt liegen.
+- Gelesen werden Prompt, Einstellungen, benutzte Dateien, Ergebnis und übrige Medien der Seite. Name, Mail und Bild des Kontos werden entfernt.
+- Gespeichert wird verschlüsselt (AES-GCM) in `~/Library/Application Support/local.iinapro.player/Seiten`. Der Schlüssel `key` liegt daneben. Für eine Sicherung den ganzen Ordner kopieren. Die HTML kommt erst in den Papierkorb, wenn alles zurückgelesen und verglichen wurde.
+- Die Originalseite öffnet sich ohne Netz und ohne JavaScript. „Exportieren“ legt sie als HTML mit dem Namen der Datei auf den Schreibtisch.
+- Die Marke hängt als erweitertes Attribut an der Datei und folgt ihr. Geht sie verloren, wird die Datei am Inhalt des Ergebnisses erkannt.
+
+## Bilder
+
+- Alle Formate, die macOS lesen kann, dazu bewegte GIF und WebP. Ein Bild bringt seinen Ordner mit, mehrere markierte Bilder bleiben unter sich.
+- ← → blättern, Mausrad zoomt, Ziehen verschiebt, Doppelklick setzt zurück oder schaltet Vollbild. Leertaste startet die Diashow.
+- 12 Übergänge, Dauer oder „So lang wie das Lied“, mehrere Lieder nacheinander.
+
+## Entfallen
+
+Prompt-Kasten aus 1.1 (alte Einträge werden beim ersten Start gelöscht), Standbild bei „Weiter“, Zeitleistenvorschau, Untertitel, Musikmodus, Verlauf und zuletzt geöffnete Dateien, Plug-ins, Abfrage der Mitwirkenden im Netz.
+
+## Weiter aus 1.1
+
+⌘E sichert den A/B-Bereich (auch bei Tondateien), ⌘G öffnet die Galerie mit Suche, Filter und „Clips verbinden“.
 
 # Funktionen aus 1.0
 
@@ -36,7 +51,7 @@ Basis: IINA 1.4.1 mit dem Patch `IINA-Pro-06.patch` und den neuen Dateien in `So
 | 1 bis 7 im optionalen Sortiermodus | Der Datei einen Tag mit dem Namen Rot, Orange, Gelb, Grün, Blau, Violett oder Grau hinzufügen. Die tatsächliche Finder-Farbe kann abweichen. |
 | 0 im Sortiermodus | Alle Tags der aktuellen Datei entfernen. |
 
-**Wie im Original** bleiben die Pfeiltasten zum Spulen, Doppelklick für Vollbild und Rechtsklick für Play/Pause. Der ursprüngliche A/B-Befehl ⌘L bleibt zusätzlich verfügbar. Die Lautstärke bleibt pro Fenster unabhängig.
+**Wie im Original** bleiben die Pfeiltasten zum Spulen und Doppelklick für Vollbild. Der ursprüngliche A/B-Befehl ⌘L bleibt zusätzlich verfügbar. Die Lautstärke bleibt pro Fenster unabhängig.
 
 ## App und Oberfläche
 
@@ -59,10 +74,9 @@ Basis: IINA 1.4.1 mit dem Patch `IINA-Pro-06.patch` und den neuen Dateien in `So
 
 - Modus B hält bei wechselnden Seitenverhältnissen die Diagonale der zuletzt manuell gewählten Größe möglichst konstant. Mindestmaß und Bildschirmfläche setzen Grenzen. Position und Größe lassen sich sperren.
 - Automatisches Raster, übereinander, nebeneinander, zwei oder drei Spalten. Abstand optional. Gesperrte, minimierte und Vollbildfenster bleiben aus dem Raster heraus.
-- Bei einem einzeln geöffneten lokalen Video werden im automatischen Ordnermodus die Videos des Ordners nach Erstellungsdatum absteigend sortiert. Bei Gleichstand entscheidet der Name. Richtung und Sortierart lassen sich je Ordner merken.
-- Weitere Sortierarten sind Hinzufügedatum, Änderungsdatum, Dateiname, Größe, Dauer, Auflösung, Aufnahmedatum und Zufall. Fehlendes Hinzufüge- oder Aufnahmedatum fällt auf das Erstellungsdatum zurück. Fehlende Dauer oder Auflösung wird hinten einsortiert.
+- Bei einem einzeln geöffneten lokalen Video werden im automatischen Ordnermodus die Videos des Ordners nach Hinzufügedatum absteigend sortiert. Bei Gleichstand entscheidet der Name. Richtung und Sortierart lassen sich je Ordner merken.
+- Weitere Sortierarten sind Erstellungsdatum, Änderungsdatum, Dateiname, Größe, Dauer, Auflösung, Aufnahmedatum und Zufall. Fehlendes Hinzufüge- oder Aufnahmedatum fällt auf das Erstellungsdatum zurück. Fehlende Dauer oder Auflösung wird hinten einsortiert.
 - Unterordner sind optional. Die automatische Überwachung betrifft den geöffneten Hauptordner. Manuelle Listen sollen erhalten bleiben. Optional gibt es eine Positionsanzeige und zyklisches Weiterblättern.
-- Beim Zeigen auf die beiden Buttons neben Play ist eine kleine statische Vorschau mit Dateiinformationen vorgesehen. Abhängig vom Format kann nur das Dateisymbol erscheinen.
 
 ## Dateien verwalten
 
@@ -81,13 +95,12 @@ Basis: IINA 1.4.1 mit dem Patch `IINA-Pro-06.patch` und den neuen Dateien in `So
 | Dateieinstellungen lokal merken | Ein |
 | Bild, Zoom und Drehung merken | Ein |
 | Lautstärke und Tempo merken | Ein |
-| Tonspuren und Untertitel merken | Ein |
+| Tonspur und Tonversatz merken | Ein |
 | Zeit und A/B-Punkte merken | Ein |
 | Am Ordnerende von vorn beginnen | Ein |
 | Unterordner beim Öffnen einbeziehen | Aus |
 | Ordneränderungen verfolgen | Ein |
 | Nummer in der Titelleiste | Aus |
-| Vorschau der Nachbarvideos | Ein |
 | Nach Verschieben weiter | Ein |
 | Nach Kopieren weiter | Aus |
 | Nach Papierkorb weiter | Ein |

@@ -148,7 +148,7 @@ enum ProEffect: String, CaseIterable {
     func move(_ layer: CALayer, _ path: String, _ values: [Any], delay: Double = 0, length: Double? = nil, times: [NSNumber]? = nil,
               curve: CAMediaTimingFunctionName = .easeInEaseOut, steps: Bool = false) {
       let m = CAKeyframeAnimation(keyPath: path)
-      m.values = values
+      m.values = values.map { value in (value as? CATransform3D).map { NSValue(caTransform3D: $0) } ?? value }
       m.keyTimes = times
       m.duration = length ?? time
       m.beginTime = CACurrentMediaTime() + delay

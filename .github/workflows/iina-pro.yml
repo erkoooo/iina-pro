@@ -17,7 +17,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-15-intel, macos-15, macos-26]
+        os: [macos-15-intel, macos-15, macos-26, macos-26-intel, macos-14]
     steps:
       - uses: actions/checkout@v5
         with:
@@ -25,7 +25,7 @@ jobs:
       - name: Build universal app and verify disk image
         run: |
           set -eo pipefail
-          SDK=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
+          SDK=$(ls -d /Applications/Xcode_26*.app /Applications/Xcode_1[56]*.app 2>/dev/null | sort -V | tail -1)
           export DEVELOPER_DIR="$SDK/Contents/Developer"
           xcodebuild -version
           bash ProBuild/build.sh 2>&1 | tee "$RUNNER_TEMP/build.log" | grep -E 'error:|fatal:|^OK|BUILD |^Xcode|^Missing|dmg|failed|^curl:|^error|[Ii]con' || { tail -80 "$RUNNER_TEMP/build.log"; exit 1; }
