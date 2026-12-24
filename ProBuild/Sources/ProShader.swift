@@ -157,12 +157,19 @@ return vec4(sum, 0.0, 0.0, 1.0);
 float n = mod(px.x, 8.0), sum = 0.0; vec2 one = vec2(1.0) / own; for (int u = 0; u < 8; u++) sum += dct(float(u), n) * T(JPG2, (px + vec2(float(u) - n, 0.0) + 0.5) / S(JPG2)).x;
 vec3 c = toYUV((T(CAM2, pos + vec2(-one.x, -one.y)).rgb + T(CAM2, pos + vec2(one.x, -one.y)).rgb + T(CAM2, pos + vec2(-one.x, one.y)).rgb + T(CAM2, pos + vec2(one.x, one.y)).rgb) / 4.0);
 return vec4(clamp(toRGB(vec3((sum + 128.0) / 255.0, c.yz)), 0.0, 1.0), 1.0);
-//# pass EASU out MAIN
+//# pass CRISP src MAIN
+// Every detail a little stronger in the size of the film itself. Flat places stay quiet, and nothing gets a bright rim. k0.z: how much smaller the film is shown.
+vec2 one = max(k0.z, 1.0) / S(MAIN); vec3 c = T(MAIN, pos).rgb; float l = luma(c), lo = l, hi = l, near = 0.0, far = 0.0;
+for (int j = -1; j <= 1; j++) for (int i = -1; i <= 1; i++) { float v = luma(T(MAIN, pos + vec2(float(i), float(j)) * one).rgb); lo = min(lo, v); hi = max(hi, v); near += v * (i == 0 ? 2.0 : 1.0) * (j == 0 ? 2.0 : 1.0) / 16.0; }
+for (int i = 0; i < 8; i++) { float a = float(i) * 0.785398; far += luma(T(MAIN, pos + vec2(cos(a), sin(a)) * 2.4 * one).rgb) / 8.0; }
+float open = smoothstep(0.012, 0.07, hi - lo), more = (0.7 * (l - near) + 0.35 * (near - far)) * open, room = 0.1 * (hi - lo);
+return vec4(clamp(c + clamp(l + more, lo - room, hi + room) - l, 0.0, 1.0), 1.0);
+//# pass BIG out CRISP
 // Larger along the edges instead of across them, after AMD's FidelityFX Super Resolution (MIT licence).
-vec2 p = pos * S(MAIN) - 0.5, f = fract(p), b = floor(p) + 0.5, one = vec2(1.0) / S(MAIN); vec3 c[12]; vec2 at[12]; float l[12];
+vec2 p = pos * S(CRISP) - 0.5, f = fract(p), b = floor(p) + 0.5, one = vec2(1.0) / S(CRISP); vec3 c[12]; vec2 at[12]; float l[12];
 at[0] = vec2(0.0, -1.0); at[1] = vec2(1.0, -1.0); at[2] = vec2(-1.0, 0.0); at[3] = vec2(0.0, 0.0); at[4] = vec2(1.0, 0.0); at[5] = vec2(2.0, 0.0);
 at[6] = vec2(-1.0, 1.0); at[7] = vec2(0.0, 1.0); at[8] = vec2(1.0, 1.0); at[9] = vec2(2.0, 1.0); at[10] = vec2(0.0, 2.0); at[11] = vec2(1.0, 2.0);
-for (int i = 0; i < 12; i++) { c[i] = T(MAIN, (b + at[i]) * one).rgb; l[i] = c[i].b * 0.5 + c[i].r * 0.5 + c[i].g; }
+for (int i = 0; i < 12; i++) { c[i] = T(CRISP, (b + at[i]) * one).rgb; l[i] = c[i].b * 0.5 + c[i].r * 0.5 + c[i].g; }
 vec2 dir = vec2(0.0); float len = 0.0;
 for (int i = 0; i < 4; i++) {
   float w, A, B, C, D, E;
@@ -174,11 +181,22 @@ float r = dot(dir, dir); if (r < 1.0 / 32768.0) { dir = vec2(1.0, 0.0); } else {
 len = len * 0.5; len *= len; float stretch = 1.0 / max(abs(dir.x), abs(dir.y)), lob = 0.5 - 0.29 * len, all = 0.0; vec2 size = vec2(1.0 + (stretch - 1.0) * len, 1.0 - 0.5 * len); vec3 sum = vec3(0.0);
 for (int i = 0; i < 12; i++) { vec2 o = at[i] - f, v = vec2(dot(o, dir), dot(o, vec2(-dir.y, dir.x))) * size; float d = min(dot(v, v), 1.0 / lob), x = 0.4 * d - 1.0, y = lob * d - 1.0, w = (1.5625 * x * x - 0.5625) * y * y; sum += c[i] * w; all += w; }
 return vec4(clamp(sum / all, min(min(c[3], c[4]), min(c[7], c[8])), max(max(c[3], c[4]), max(c[7], c[8]))), 1.0);
-//# pass SHARP out EASU
-// Sharper, but never beyond the colours next to it.
-vec2 one = vec2(1.0) / own; vec3 e = T(EASU, pos).rgb, b = T(EASU, pos - vec2(0.0, one.y)).rgb, d = T(EASU, pos - vec2(one.x, 0.0)).rgb, f = T(EASU, pos + vec2(one.x, 0.0)).rgb, h = T(EASU, pos + vec2(0.0, one.y)).rgb;
-vec3 lo = min(min(b, d), min(f, h)), hi = max(max(b, d), max(f, h)), lobe = max(-min(lo, e) / max(4.0 * hi, vec3(1e-4)), (vec3(1.0) - max(hi, e)) / min(4.0 * lo - 4.0, vec3(-1e-4)));
-float k = max(-0.1875, min(max(lobe.r, max(lobe.g, lobe.b)), 0.0)) * k0.y; return vec4((k * (b + d + f + h) + e) / (4.0 * k + 1.0), 1.0);
+//# pass CUT out BIG CRISP
+// A picture that was made larger has wide edges. Here they become as narrow as in one that was filmed that large.
+vec2 u = 1.0 / S(CRISP), h = 0.5 * u; vec3 c = T(BIG, pos).rgb; float l = luma(c);
+float a = luma(T(BIG, pos - h).rgb), b = luma(T(BIG, pos + vec2(h.x, -h.y)).rgb), d = luma(T(BIG, pos + vec2(-h.x, h.y)).rgb), e = luma(T(BIG, pos + h).rgb);
+vec2 g = vec2(b + e - a - d, d + e - a - b); float n = length(g); if (n < 0.004) return vec4(c, 1.0);
+g /= n; vec3 A = T(BIG, pos - g * 0.75 * u).rgb, B = T(BIG, pos + g * 0.75 * u).rgb; float la = luma(A), span = luma(B) - la, t = clamp((l - la) / max(span, 0.001), 0.0, 1.0);
+float p = 1.0 + 0.9 * smoothstep(0.02, 0.12, span), s = t < 0.5 ? 0.5 * pow(2.0 * t, p) : 1.0 - 0.5 * pow(2.0 - 2.0 * t, p);
+return vec4(clamp(c + (s - t) * (B - A), 0.0, 1.0), 1.0);
+//# pass TILE net IMG
+// A piece of the picture, pixel by pixel. k1.xy: where it begins.
+return vec4(T(IMG, (px + 0.5 + k1.xy) / S(IMG)).rgb, 1.0);
+//# pass LAY out IMG
+// The enlarged piece at its place in the large picture. k1.xy: where it begins, k1.zw: the size of the film.
+vec2 rate = k1.zw * 4.0 / own, q = (pos * k1.zw - k1.xy) * 4.0, gap = max(rate, vec2(0.02)) / 4.0; vec3 sum = vec3(0.0);
+for (int j = 0; j < 4; j++) for (int i = 0; i < 4; i++) sum += T(IMG, (q + (vec2(float(i), float(j)) - 1.5) * gap) / S(IMG)).rgb;
+return vec4(sum / 16.0, 1.0);
 //# pass LUMA f0 MAIN
 vec2 gap = max(vec2(0.0), S(MAIN) / own - 1.0) / 4.0; float sum = 0.0;
 for (int j = 0; j < 4; j++) for (int i = 0; i < 4; i++) sum += luma(T(MAIN, pos + (vec2(float(i), float(j)) - 1.5) * gap / S(MAIN)).rgb);
@@ -347,7 +365,7 @@ return clamp(c, 0.0, 1.0);
   /// The steps of a look, the last one is the result.
   static func chain(_ style: ProStyle) -> [String] {
     switch style {
-    case .sharp: return ["EASU", "SHARP"]
+    case .sharp: return ["CRISP", "BIG", "CUT"]
     case .digicam: return ["CAM0", "HOTH", "HOT", "FALL0", "FALL", "NOISE", "CAM1", "CAM2", "JPG0", "JPG1", "JPG2", "CAM"]
     case .blur: return ["SMALL", "BLURH", "BLUR"]
     case .tv: return ["SMALL"] + four + ["CLEAN", "WIDE", "SOFTH", "SOFT", "EDGEH", "EDGE", "GLOW0", "GLOWH", "GLOW", "TV"]
@@ -365,6 +383,7 @@ return clamp(c, 0.0, 1.0);
     case "work": return work
     case "work4": return ((work.0 + 3) / 4, (work.1 + 3) / 4)
     case "ds": return ds
+    case "src": return (max(2, Int(stored.width)), max(2, Int(stored.height)))
     case "pad": return (ds.0 + 16, ds.1 + 16)
     case "cam": return cam
     case "cam2": return ((cam.0 + 1) / 2, (cam.1 + 1) / 2)
@@ -409,7 +428,7 @@ return clamp(c, 0.0, 1.0);
 
   /// The same look as a shader file for mpv. The sizes are fixed, so a new film needs a new file.
   static func mpv(_ style: ProStyle, stored: CGSize, seen: CGSize, out: CGSize) -> String {
-    let list = chain(style), weak = String(format: "%.5f", self.weak(stored))
+    let list = chain(style), weak = String(format: "%.5f", self.weak(stored)), less = String(format: "%.4f", max(1, min(4, seen.width / max(1, out.width))))
     return list.enumerated().compactMap { i, name -> String? in
       guard let step = steps[name] else { return nil }
       let (w, h) = size(step.size, stored: stored, seen: seen, out: out), last = i == list.count - 1
@@ -420,7 +439,7 @@ return clamp(c, 0.0, 1.0);
       // The names of the pictures are put together with the reading.
       text += "#define T(t, p) t##_t(p)\n#define S(t) t##_s\n" + common + "\n"
       let first = step.reads.first.map { $0 == "MAIN" ? "HOOKED" : "PRO_" + $0 } ?? "HOOKED"
-      return text + "vec4 hook() {\nvec2 own = vec2(\(w).0, \(h).0), px = floor(\(first)_pos * own), pos = (px + 0.5) / own; vec4 k0 = vec4(\(weak), 1.0, 0.0, 0.0); float seed = float(frame % 4096);\n" + step.body + "}\n"
+      return text + "vec4 hook() {\nvec2 own = vec2(\(w).0, \(h).0), px = floor(\(first)_pos * own), pos = (px + 0.5) / own; vec4 k0 = vec4(\(weak), 1.0, \(less), 0.0); float seed = float(frame % 4096);\n" + step.body + "}\n"
     }.joined(separator: "\n")
   }
 }

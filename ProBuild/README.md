@@ -13,7 +13,8 @@ Alles steht im Menü „IINA Pro“ und im Rechtsklick auf die Leiste. Jeder Ein
 - **Butterweich** rechnet für jeden Moment des Bildschirms ein eigenes Bild aus den beiden Bildern daneben. Das geht mit jeder Bildrate, auch mit einer wechselnden, und bei jedem Tempo. Bei einem Szenenwechsel wird nichts vermischt. Nur mit Apples Engine (MP4, MOV).
 - **Schärfer in 4K**, **Digicam Look**, **Blur** und **Fernseher Look**: immer nur einer davon. Apples Engine bekommt sie über Metal (`ProLens.swift`), mpv über eigene Shader. Beide entstehen aus demselben Text (`ProShader.swift`). HDR-Filme werden dafür in normale Farben umgerechnet.
 - **3D-Blick** schätzt bei einem angehaltenen Video oder einem Bild, was vorne und was hinten ist. Das Bild folgt dann ein wenig der Maus.
-- **Als 4K speichern** nimmt auf Macs mit M-Chip und macOS 26 Apples Netz für größere Bilder. Das Modell dafür lädt macOS einmal nach. Ohne das Modell vergrößert IINA Pro selbst.
+- **Als 4K speichern** malt jedes Bild mit einem Netz neu (Real-ESRGAN, `ProFine.swift`, ab macOS 13). Dasselbe Netz arbeitet bei „Schärfer in 4K“, sobald das Video angehalten ist. Bei langen Videos fragt die App, ob es schneller ohne Netz gehen soll.
+- **Vorher – Nachher** zieht eine Linie durch das Bild: links ohne Effekte, rechts mit.
 - ⌘E speichert, was man sieht: Look, Butterweich, Folgen, Zuschnitt, Spiegelung und Drehung. Ohne A und B das ganze Video. Bis 2560 Pixel als H.264, darüber als HEVC.
 
 **Fenster**
@@ -31,7 +32,7 @@ Alles steht im Menü „IINA Pro“ und im Rechtsklick auf die Leiste. Jeder Ein
 
 Mit gedrückter ⌥-Taste steht im Menü „Bild“ zusätzlich **Messwerte …**: fünf Sekunden messen, wie viele Bilder gezeigt und gerechnet werden und wie lange der Grafikchip braucht.
 
-Zwei trainierte Netze liegen in der App und arbeiten ohne Internet: Robust Video Matting (GPL 3.0) für das Hologramm und Depth Anything V2 Small in der Fassung von Apple (Apache 2.0) für den 3D-Blick. `build.sh` lädt beide und vergleicht ihre Prüfsummen. „Schärfer in 4K“ rechnet nach AMD FidelityFX Super Resolution 1.0 (MIT). Die Testvideos `gehen`, `frau` und `laden` in `effekte` und die Bilder in `lab/bilder` stammen aus den „sample-videos“ von Intel (CC BY 4.0), gekürzt.
+Drei trainierte Netze liegen in der App und arbeiten ohne Internet: Robust Video Matting (GPL 3.0) für das Hologramm, Depth Anything V2 Small in der Fassung von Apple (Apache 2.0) für den 3D-Blick und „realesr-general-x4v3“ von Real-ESRGAN (BSD 3-Clause, `netz/LICENSE-Real-ESRGAN.txt`) für 4K. Die ersten beiden lädt `build.sh` und vergleicht ihre Prüfsummen, das dritte liegt fertig umgewandelt in `netz` (`netz.py`). „Schärfer in 4K“ rechnet nach AMD FidelityFX Super Resolution 1.0 (MIT). Die Testvideos `gehen`, `frau` und `laden` in `effekte` und die Bilder in `lab/bilder` stammen aus den „sample-videos“ von Intel (CC BY 4.0), gekürzt.
 
 ## Zwei Abspieler
 

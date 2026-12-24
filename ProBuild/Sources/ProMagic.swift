@@ -32,7 +32,9 @@ final class ProMagic {
   private(set) var wish = ProWish()
   private var pane: ProPane?, smooth: ProSmooth?, depth: ProDepthView?
   private var shader: URL?, drawn = "", settled = false, waiting = false, follow: Timer?, sleeper: NSObjectProtocol?, mover: NSObjectProtocol?
-  private weak var watched: NSWindow?
+  /// Counts what the network was asked for. Only the newest answer matters.
+  private var asked = 0
+  private var halves: ProBefore?
   /// Other listeners that take pictures out of the player, like the hologram.
   private(set) var taps = [ProTap]()
 
@@ -78,7 +80,7 @@ final class ProMagic {
   func toggleSmooth() {
     if !wish.isSmooth, let why = cantSmooth { tell(why); return }
     change { $0.smooth = $0.isSmooth ? nil : true }
-    tell(!wish.isSmooth ? "Butterweich aus" : needsSmooth ? "Butterweich" : "Butterweich: Das Video läuft schon mit \(Int(rate.rounded())) Bildern")
+    tell(!wish.isSmooth ? "Butterweich aus" : needsSmooth ? "Butterweich: \(Int((rate * player.info.playSpeed).rounded())) → \(Int(beat.rounded())) Bilder" : "Butterweich: Das Video hat schon \(Int(rate.rounded())) Bilder, mehr zeigt dein Bildschirm nicht")
   }
 
   func toggleView() {
@@ -93,6 +95,22 @@ final class ProMagic {
   }
 
   func tell(_ text: String) { player.sendOSD(.custom(text)) }
+
+  /// The same film twice: without its effects left of a line, with them right of it.
+  var isHalved: Bool { halves != nil }
+  func toggleHalves() {
+    if halves != nil { closeHalves(); tell("Vorher-Nachher aus"); return }
+    guard let pane = pane, wish.style != nil || wish.isSmooth, let content = player.mainWindow.window?.contentView else {
+      tell(engine.active ? "Schalte zuerst einen Effekt ein" : "Vorher-Nachher geht mit MP4 und MOV")
+      return
+    }
+    halves = ProBefore(player, pane, content)
+    tell("Links ohne, rechts mit")
+  }
+  private func closeHalves() {
+    halves?.close()
+    halves = nil
+  }
 
   // MARK: - Smooth or not
 
@@ -151,6 +169,34 @@ final class ProMagic {
     if wish.isView, depth == nil { depth = ProDepthView(self) } else if !wish.isView { depth?.close(); depth = nil }
     arrange()
     if wish.isView { depth?.moved() }
+    if wish.style == nil && !wish.isSmooth { closeHalves() }
+    refine()
+  }
+
+  /// As soon as the film stands still there is time: then the network paints the picture for „Schärfer in 4K“.
+  private func refine(_ tries: Int = 8) {
+    asked += 1
+    let mine = asked
+    guard wish.style == .sharp, !engine.goes, pane != nil, ProFine.exists else { return }
+    ProMain.later(0.25) { [weak self] in
+      guard let self = self, self.asked == mine, let pane = self.pane else { return }
+      guard let still = self.still else {
+        // The first picture is still on its way.
+        if tries > 0 { self.refine(tries - 1) }
+        return
+      }
+      let size = pane.wanted(self.engine.film?.turn ?? 0)
+      guard pane.scene.fine?.frame !== still, Double(size.0) > Double(still.sheet.width) * 1.05 else { return }
+      DispatchQueue.global(qos: .userInitiated).async {
+        let made = ProGPU.shared.flatMap { ProFine.shared($0)?.enlarge(still.sheet, size) }
+        DispatchQueue.main.async {
+          guard self.asked == mine, let made = made, let pane = self.pane, self.still === still else { return }
+          var s = pane.scene
+          s.fine = (still, made)
+          pane.scene = s
+        }
+      }
+    }
   }
 
   /// Translating the steps for the graphics chip takes a moment the first time. Until then everything stays as it is.
@@ -178,10 +224,13 @@ final class ProMagic {
     s.seen = side ? CGSize(width: film.size.height, height: film.size.width) : film.size
     s.playing = engine.goes
     if s.playing || !wish.isView { s.depth = nil }
+    if s.playing || wish.style != .sharp { s.fine = nil }
     pane.scene = s
   }
 
   private func drop() {
+    closeHalves()
+    asked += 1
     depth?.close()
     depth = nil
     smooth?.close()
@@ -225,7 +274,7 @@ final class ProMagic {
         smooth.start(at: engine.time)
       } else if engine.goes, pane?.scene.playing == false { smooth.resume(at: engine.time) }
     }
-    if pane != nil { arrange() }
+    if pane != nil { arrange(); refine() }
     depth?.moved()
   }
 
@@ -237,6 +286,7 @@ final class ProMagic {
   func jumped() {
     smooth?.start(at: engine.time)
     depth?.jumped()
+    refine()
   }
 
   /// Apple has shown its first picture of a film, or mpv has taken over.
@@ -252,6 +302,8 @@ final class ProMagic {
     depth = nil
     smooth?.close()
     smooth = nil
+    closeHalves()
+    asked += 1
     guard let old = pane else { return }
     old.stop()
     taps.removeAll { $0 === old.tap }
@@ -418,6 +470,7 @@ final class ProMagicMenu: NSObject, NSMenuDelegate {
         add(menu, "3D-Blick", on: film && wish.isView, enabled: film) { p.magic.toggleView() }
       }
       menu.addItem(.separator())
+      add(menu, "Vorher – Nachher", on: p.magic.isHalved, enabled: film && (wish.style != nil || wish.isSmooth)) { p.magic.toggleHalves() }
       add(menu, "Als 4K speichern", enabled: film) { ProRender.save(p, four: true) }
       add(menu, "Alle Effekte aus", enabled: film && !wish.plain) { p.magic.clear() }
       // With the option key held down the numbers are there in every version.

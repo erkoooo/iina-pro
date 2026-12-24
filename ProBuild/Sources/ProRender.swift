@@ -8,7 +8,6 @@
 import AVFoundation
 import Cocoa
 import Metal
-import VideoToolbox
 
 /// A part of a film as a new movie, drawn picture by picture with the graphics chip.
 final class ProFilmJob: ProMovieTask {
@@ -17,8 +16,8 @@ final class ProFilmJob: ProMovieTask {
     var style: ProStyle?, smooth = false, trail: ProTrail?
     /// What is seen of the upright picture, then mirrored and turned by hand.
     var part = ProSource.whole, mirror = false, flip = false, turn = 0
-    /// 3840 pixels on the long side.
-    var four = false
+    /// 3840 pixels on the long side. `quick`: without the network.
+    var four = false, quick = false
     /// The sound track that is heard. nil: the first one.
     var sound: CMPersistentTrackID?
     /// Pictures a second for smooth movement.
@@ -30,9 +29,9 @@ final class ProFilmJob: ProMovieTask {
   private let lies: Int, upright: CGSize
   let size: CGSize
   private var smooth: ProSmooth?
-  /// Apple's network for larger pictures, if this Mac has it.
-  private var mind: ProEnlarger?
-  private(set) var usedMind = false
+  /// The network for larger pictures, if it is wanted and this Mac can use it. `goal`: how large a whole picture becomes, as it lies in the file.
+  private var fine: ProFine?, goal = (0, 0), large = [(ObjectIdentifier, MTLTexture)]()
+  private(set) var usedFine = false
 
   init(_ plan: Plan, _ gpu: ProGPU, stem: String, folder: URL) throws {
     let asset = AVURLAsset(url: plan.url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
@@ -103,7 +102,7 @@ final class ProFilmJob: ProMovieTask {
     }
     let play = try writer.sound(sound, sound.tracks(withMediaType: .audio).filter { $0.timeRange.duration.seconds > 0 })
     writer.end = CMTime(seconds: total, preferredTimescale: 60000)
-    if plan.four, !track.hasMediaCharacteristic(.containsHDRVideo) { mind = ProEnlarger.make(track.naturalSize, CGSize(width: size.width, height: size.height)) }
+    if let want = Self.enlarged(plan, track) { (fine, goal) = (ProFine.shared(gpu), want) }
 
     let next = plan.smooth ? smoothly(total) : try plainly(writer, total)
     try writer.begin()
@@ -178,19 +177,57 @@ final class ProFilmJob: ProMovieTask {
       let time = Double(number) / plan.beat, at = plan.from + time
       guard time < total - 0.0005, !stopped, let (pair, part) = ahead.wait(at) else { ahead.close(); return nil }
       number += 1
-      if pair.cut || part < 0.004 { return (time, try larger(pair.a), pair) }
-      guard let to = brush.sheet("M", (pair.a.sheet.width, pair.a.sheet.height), .bgra8Unorm), let work = gpu.queue.makeCommandBuffer() else { throw CocoaError(.fileWriteUnknown) }
-      brush.draw("BETWEEN", to, [pair.a.sheet, pair.b.sheet, pair.forth, pair.back], work, SIMD4(part, 0.02, 0, 0))
+      let a = try larger(pair.a)
+      if pair.cut || part < 0.004 { return (time, a, pair) }
+      // Both neighbours become larger once, whatever is between them is drawn from that.
+      let b = try larger(pair.b)
+      guard let to = brush.sheet("M", (a.width, a.height), .bgra8Unorm), let work = gpu.queue.makeCommandBuffer() else { throw CocoaError(.fileWriteUnknown) }
+      brush.draw("BETWEEN", to, [a, b, pair.forth, pair.back], work, SIMD4(part, 0.02, 0, 0))
       work.commit()
       return (time, to, pair)
     }
   }
 
   private func larger(_ frame: ProFrame) throws -> MTLTexture {
-    guard let mind = mind else { return frame.sheet }
-    if let sheet = mind.enlarge(frame, gpu) { usedMind = true; return sheet }
-    self.mind = nil
-    return frame.sheet
+    guard let fine = fine else { return frame.sheet }
+    if let old = large.first(where: { $0.0 == ObjectIdentifier(frame) }) { return old.1 }
+    // Somebody who is followed only needs a part of the picture.
+    var need = CGRect(x: 0, y: 0, width: 1, height: 1)
+    if let trail = plan.trail {
+      let ratio = upright.width / max(1, upright.height), one = trail.part(frame.time, ratio), two = trail.part(frame.time + 0.3, ratio)
+      need = Self.lying(one.union(two).insetBy(dx: -0.04, dy: -0.04), lies)
+    } else if plan.part != ProSource.whole { need = Self.lying(plan.part.insetBy(dx: -0.04, dy: -0.04), lies) }
+    guard let sheet = fine.enlarge(frame.sheet, goal, need: need, { !self.stopped }) else {
+      if stopped { throw ProMovieError.cancelled }
+      // Then the graphics chip does it alone.
+      self.fine = nil
+      return frame.sheet
+    }
+    usedFine = true
+    large = large.suffix(1) + [(ObjectIdentifier(frame), sheet)]
+    kept = kept.suffix(1) + [frame]
+    return sheet
+  }
+  /// As long as they are here no other picture gets their number.
+  private var kept = [ProFrame]()
+
+  /// A part of the upright picture as a part of the picture as it lies in the file.
+  static func lying(_ r: CGRect, _ turn: Int) -> CGRect {
+    switch turn {
+    case 90: return CGRect(x: r.minY, y: 1 - r.maxX, width: r.height, height: r.width)
+    case 180: return CGRect(x: 1 - r.maxX, y: 1 - r.maxY, width: r.width, height: r.height)
+    case 270: return CGRect(x: 1 - r.maxY, y: r.minX, width: r.height, height: r.width)
+    default: return r
+    }
+  }
+
+  /// How large the network should make a whole picture, or nil if it is not needed. The looks are soft on purpose, there it would be of no use.
+  static func enlarged(_ plan: Plan, _ track: AVAssetTrack) -> (Int, Int)? {
+    guard plan.four, !plan.quick, plan.style == nil, ProFine.exists else { return nil }
+    let size = track.naturalSize, m = track.preferredTransform, seen = CGRect(origin: .zero, size: size).applying(m).standardized.size
+    let cut = plan.trail?.part(plan.from, seen.width / max(1, seen.height)) ?? plan.part, k = 3840 / max(1, max(seen.width * cut.width, seen.height * cut.height))
+    guard k > 1.05 else { return nil }
+    return (Int((size.width * min(4, k)).rounded()), Int((size.height * min(4, k)).rounded()))
   }
 
   private func paint(_ film: MTLTexture, _ paper: MTLTexture, _ second: Double, _ seed: Float) throws {
@@ -200,7 +237,7 @@ final class ProFilmJob: ProMovieTask {
     let whole = CGSize(width: (turned ? size.height : size.width) / cut.width, height: (turned ? size.width : size.height) / cut.height)
     let out = lies % 180 != 0 ? CGSize(width: whole.height, height: whole.width) : whole, seen = lies % 180 != 0 ? CGSize(width: upright.height, height: upright.width) : upright
     var picture = film
-    let style = plan.style ?? (plan.four && mind == nil ? .sharp : nil)
+    let style = plan.style ?? (plan.four && fine == nil ? .sharp : nil)
     if let style = style { picture = brush.look(style, film, seen: seen, out: out, seed: seed, work) }
     if plan.turn % 360 == 0 {
       brush.show(picture, paper, turn: lies, part: cut, mirror: plan.mirror, flip: plan.flip, work)
@@ -213,111 +250,6 @@ final class ProFilmJob: ProMovieTask {
     if let error = work.error { throw error }
   }
 }
-
-// MARK: - Apple's network for larger pictures
-
-/// Paints four times as many pixels with a trained network of macOS. Only on Macs with an M chip and only when the system has the model.
-class ProEnlarger {
-  func enlarge(_ frame: ProFrame, _ gpu: ProGPU) -> MTLTexture? { nil }
-
-  static func make(_ from: CGSize, _ to: CGSize) -> ProEnlarger? {
-    #if arch(arm64)
-    if #available(macOS 26.0, *) { return ProMind(Int(from.width), Int(from.height), to) }
-    #endif
-    return nil
-  }
-
-  enum State { case no, load, ready }
-
-  /// Whether this film could be enlarged that way, and whether macOS has to fetch the model first.
-  static func state(_ from: CGSize) -> State {
-    #if arch(arm64)
-    if #available(macOS 26.0, *), let config = ProMind.config(Int(from.width), Int(from.height)) { return config.configurationModelStatus == .ready ? .ready : .load }
-    #endif
-    return .no
-  }
-
-  /// macOS fetches the model. The part that is there is reported on the main thread.
-  static func fetch(_ from: CGSize, _ progress: @escaping (Double) -> Void, _ done: @escaping (Bool) -> Void) {
-    #if arch(arm64)
-    if #available(macOS 26.0, *), let config = ProMind.config(Int(from.width), Int(from.height)) {
-      let timer = Timer(timeInterval: 0.3, repeats: true) { _ in progress(Double(config.configurationModelPercentageAvailable)) }
-      RunLoop.main.add(timer, forMode: .common)
-      config.downloadConfigurationModel { error in
-        DispatchQueue.main.async {
-          timer.invalidate()
-          done(error == nil && config.configurationModelStatus == .ready)
-        }
-      }
-      return
-    }
-    #endif
-    done(false)
-  }
-}
-
-#if arch(arm64)
-@available(macOS 26.0, *)
-private final class ProMind: ProEnlarger {
-  private let processor = VTFrameProcessor(), config: VTSuperResolutionScalerConfiguration, size: CGSize
-  private var into: CVPixelBufferPool?, outof: CVPixelBufferPool?, first: VTPixelTransferSession?, second: VTPixelTransferSession?
-  private var before: (VTFrameProcessorFrame, VTFrameProcessorFrame)?, checked = false
-
-  static func config(_ w: Int, _ h: Int) -> VTSuperResolutionScalerConfiguration? {
-    guard VTSuperResolutionScalerConfiguration.isSupported, let factor = VTSuperResolutionScalerConfiguration.supportedScaleFactors.sorted().first(where: { $0 >= 2 }) else { return nil }
-    // A film may be 1920 x 1080 at most, single pictures may also stand upright.
-    let kind: VTSuperResolutionScalerConfiguration.InputType = w <= 1920 && h <= 1080 ? .video : .image
-    return VTSuperResolutionScalerConfiguration(frameWidth: w, frameHeight: h, scaleFactor: factor, inputType: kind, usePrecomputedFlow: false, qualityPrioritization: .normal,
-                                                revision: VTSuperResolutionScalerConfiguration.defaultRevision)
-  }
-
-  init?(_ w: Int, _ h: Int, _ to: CGSize) {
-    guard let config = Self.config(w, h), config.configurationModelStatus == .ready, (try? processor.startSession(configuration: config)) != nil else { return nil }
-    self.config = config
-    // Not larger than what is needed, the rest is only made smaller again.
-    let k = min(CGFloat(config.scaleFactor), max(to.width, to.height) / CGFloat(max(w, h)))
-    size = CGSize(width: (CGFloat(w) * k / 2).rounded() * 2, height: (CGFloat(h) * k / 2).rounded() * 2)
-    super.init()
-    let extra: [String: Any] = [kCVPixelBufferIOSurfacePropertiesKey as String: [String: Any]()]
-    CVPixelBufferPoolCreate(nil, nil, config.sourcePixelBufferAttributes.merging(extra) { a, _ in a } as CFDictionary, &into)
-    CVPixelBufferPoolCreate(nil, nil, config.destinationPixelBufferAttributes.merging(extra) { a, _ in a } as CFDictionary, &outof)
-    VTPixelTransferSessionCreate(allocator: nil, pixelTransferSessionOut: &first)
-    VTPixelTransferSessionCreate(allocator: nil, pixelTransferSessionOut: &second)
-    if let second = second { VTSessionSetProperty(second, key: kVTPixelTransferPropertyKey_DownsamplingMode, value: kVTDownsamplingMode_Average) }
-  }
-
-  deinit { processor.endSession() }
-
-  override func enlarge(_ frame: ProFrame, _ gpu: ProGPU) -> MTLTexture? {
-    var a: CVPixelBuffer?, b: CVPixelBuffer?
-    guard let into = into, let outof = outof, let first = first, let second = second, CVPixelBufferPoolCreatePixelBuffer(nil, into, &a) == kCVReturnSuccess, CVPixelBufferPoolCreatePixelBuffer(nil, outof, &b) == kCVReturnSuccess,
-          let source = a, let target = b, let result = ProGPU.buffer(Int(size.width), Int(size.height)) else { return nil }
-    CVBufferPropagateAttachments(frame.buffer, source)
-    guard VTPixelTransferSessionTransferImage(first, from: frame.buffer, to: source) == noErr else { return nil }
-    let time = CMTime(seconds: max(0, frame.time) + 1, preferredTimescale: 60000)
-    guard let now = VTFrameProcessorFrame(buffer: source, presentationTimeStamp: time), let new = VTFrameProcessorFrame(buffer: target, presentationTimeStamp: time) else { return nil }
-    let old = config.inputType == .video ? before : nil
-    guard let order = VTSuperResolutionScalerParameters(sourceFrame: now, previousFrame: old?.0, previousOutputFrame: old?.1, opticalFlow: nil, submissionMode: old == nil ? .random : .sequential, destinationFrame: new) else { return nil }
-    let done = DispatchSemaphore(value: 0)
-    var trouble: Error?
-    processor.process(parameters: order) { _, error in trouble = error; done.signal() }
-    guard done.wait(timeout: .now() + 30) == .success, trouble == nil else { return nil }
-    before = (now, new)
-    CVBufferPropagateAttachments(frame.buffer, target)
-    CVBufferPropagateAttachments(frame.buffer, result)
-    guard VTPixelTransferSessionTransferImage(second, from: target, to: result) == noErr else { return nil }
-    // Some systems report success and leave the picture as it was.
-    if !checked {
-      checked = true
-      if ProSmooth.other(ProSmooth.tiny(frame.buffer), ProSmooth.tiny(result)) { return nil }
-    }
-    guard let sheet = gpu.sheet(result) else { return nil }
-    keep = [result]
-    return sheet
-  }
-  private var keep = [CVPixelBuffer]()
-}
-#endif
 
 // MARK: - From the menu
 
@@ -364,16 +296,24 @@ enum ProRender {
   }
 
   private static func start(_ plan: ProFilmJob.Plan, _ copy: ProCopy?, _ url: URL) {
-    guard plan.four, let size = AVURLAsset(url: plan.url).tracks(withMediaType: .video).first?.naturalSize, ProEnlarger.state(size) == .load else { run(plan, copy, url); return }
+    let asset = AVURLAsset(url: plan.url)
+    guard let track = asset.tracks(withMediaType: .video).first, ProFilmJob.enlarged(plan, track) != nil else { run(plan, copy, url); return }
+    // The network needs its time. Whoever has a long film may want to have it quicker.
+    let size = track.naturalSize, pieces = ProFine.places(Int(size.width)).count * ProFine.places(Int(size.height)).count
+    let long = plan.to > plan.from ? plan.to - plan.from : asset.duration.seconds, minutes = long * Double(track.nominalFrameRate) * Double(pieces) * ProFine.pace / 60
+    guard minutes > 4 else { run(plan, copy, url); return }
     let alert = NSAlert()
-    alert.messageText = "Für die beste 4K-Qualität lädt macOS einmal ein Modell von Apple"
-    alert.informativeText = "Das passiert nur beim ersten Mal. Ohne das Modell macht IINA Pro das Bild selbst größer und schärfer."
-    alert.addButton(withTitle: "Laden")
-    alert.addButton(withTitle: "Ohne Modell")
+    alert.messageText = "Beste Qualität dauert ungefähr \(Int(minutes.rounded())) Minuten"
+    alert.informativeText = "Dabei malt ein Netz jedes Bild neu. Ohne das Netz geht es viel schneller, das Bild wird dann nur geschärft."
+    alert.addButton(withTitle: "Beste Qualität")
+    alert.addButton(withTitle: "Schnell")
     alert.proCancel()
     switch alert.runModal() {
-    case .alertFirstButtonReturn: ProProgress.run("Modell für 4K wird geladen", ProFetch(size), quiet: true) { _ in run(plan, copy, url) }
-    case .alertSecondButtonReturn: run(plan, copy, url)
+    case .alertFirstButtonReturn: run(plan, copy, url)
+    case .alertSecondButtonReturn:
+      var quick = plan
+      quick.quick = true
+      run(quick, copy, url)
     default: return
     }
   }
@@ -397,25 +337,5 @@ enum ProRender {
     if plan.smooth { parts.append("Butterweich") }
     if plan.four { parts.append("4K") }
     return parts.isEmpty ? "Kopie" : parts.joined(separator: " ")
-  }
-}
-
-/// Waits for the model with a progress window.
-private final class ProFetch: ProTask {
-  private let size: CGSize
-  private var done: ((Result<URL, Error>) -> Void)?
-  init(_ size: CGSize) { self.size = size }
-
-  func start(progress: @escaping (Double) -> Void, done: @escaping (Result<URL, Error>) -> Void) {
-    self.done = done
-    ProEnlarger.fetch(size, progress) { [weak self] good in
-      self?.done?(good ? .success(URL(fileURLWithPath: "/")) : .failure(ProMovieError.cancelled))
-      self?.done = nil
-    }
-  }
-
-  func cancel() {
-    done?(.failure(ProMovieError.cancelled))
-    done = nil
   }
 }

@@ -1,6 +1,6 @@
 ["macos-26-intel"]
-fenster
-#31
-51648761634
+bauen teile fenster
+#32
 
-[nur takt] [nur sichern]
+fein vier
+[nur bild]

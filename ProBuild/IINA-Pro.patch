@@ -49,10 +49,10 @@ index 6a19a57..6cddabb 100644
 -SWIFT_OBJC_BRIDGING_HEADER = $(TARGET_NAME)/$(TARGET_NAME)-Bridging-Header.h
 +SWIFT_OBJC_BRIDGING_HEADER = $(TARGET_NAME)/ProBridge.h
 diff --git a/iina.xcodeproj/project.pbxproj b/iina.xcodeproj/project.pbxproj
-index 0172cd5..99278bb 100644
+index 0172cd5..0e35126 100644
 --- a/iina.xcodeproj/project.pbxproj
 +++ b/iina.xcodeproj/project.pbxproj
-@@ -213,6 +213,27 @@
+@@ -213,6 +213,28 @@
  		8418A2F5213F5791003166AC /* OpenURLWindowController.xib in Resources */ = {isa = PBXBuildFile; fileRef = 8418A2F7213F5791003166AC /* OpenURLWindowController.xib */; };
  		841A599D1E1FF5800079E177 /* SleepPreventer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 841A599C1E1FF5800079E177 /* SleepPreventer.swift */; };
  		841B14281E941DFF00744AB8 /* TimeLabelOverflowedStackView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 841B14271E941DFF00744AB8 /* TimeLabelOverflowedStackView.swift */; };
@@ -71,6 +71,7 @@ index 0172cd5..99278bb 100644
 +		86B5B4E459554690C69C71FB /* ProDepth.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99DA379695574822A54AD959 /* ProDepth.swift */; };
 +		DE7EBF5E36EE017A6920C6FD /* ProHolo.swift in Sources */ = {isa = PBXBuildFile; fileRef = BFB5EB9FA7F19D71F63DD671 /* ProHolo.swift */; };
 +		CB7A053A289C0D285FC18699 /* ProRender.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF85CECAEB3482C4AC725910 /* ProRender.swift */; };
++		CB7A053A289C0D285FC1869A /* ProFine.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF85CECAEB3482C4AC725911 /* ProFine.swift */; };
 +		CBBA39FBE8AD420DE3449297 /* ProMagic.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7DBD7F41D727F68B99F466EF /* ProMagic.swift */; };
 +		A9AC30C431931BDD3C335CB2 /* ProLens.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4621E1F4911CE70366D8E1A4 /* ProLens.swift */; };
 +		312E7FD95FDDC7D6C380368F /* ProShader.swift in Sources */ = {isa = PBXBuildFile; fileRef = E19EFEAAF843BD4DAAB0D666 /* ProShader.swift */; };
@@ -80,7 +81,7 @@ index 0172cd5..99278bb 100644
  		842904E21F0EC01600478376 /* AutoFileMatcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 842904E11F0EC01600478376 /* AutoFileMatcher.swift */; };
  		842F55A51EA17E7E0081D475 /* IINACommand.swift in Sources */ = {isa = PBXBuildFile; fileRef = 842F55A41EA17E7E0081D475 /* IINACommand.swift */; };
  		8434BAA71D5DF2DA003BECF2 /* Extensions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8434BAA61D5DF2DA003BECF2 /* Extensions.swift */; };
-@@ -296,6 +317,7 @@
+@@ -296,6 +318,7 @@
  		84E5221323FF3D080006FDA1 /* JavascriptAPIPlaylist.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84E5221223FF3D080006FDA1 /* JavascriptAPIPlaylist.swift */; };
  		84E745D61DFDD4FD00588DED /* KeyCodeHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84E745D51DFDD4FD00588DED /* KeyCodeHelper.swift */; };
  		84EB1EDA1D2F51D3004FA5A1 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84EB1ED91D2F51D3004FA5A1 /* AppDelegate.swift */; };
@@ -88,7 +89,7 @@ index 0172cd5..99278bb 100644
  		84EB1EDC1D2F51D3004FA5A1 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 84EB1EDB1D2F51D3004FA5A1 /* Assets.xcassets */; };
  		84EB1F051D2F5C5B004FA5A1 /* AppData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84EB1F041D2F5C5B004FA5A1 /* AppData.swift */; };
  		84EB1F071D2F5E76004FA5A1 /* Utility.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84EB1F061D2F5E76004FA5A1 /* Utility.swift */; };
-@@ -1380,6 +1402,27 @@
+@@ -1380,6 +1403,28 @@
  		8418A2F8213F5794003166AC /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/OpenURLWindowController.strings"; sourceTree = "<group>"; };
  		841A599C1E1FF5800079E177 /* SleepPreventer.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SleepPreventer.swift; sourceTree = "<group>"; };
  		841B14271E941DFF00744AB8 /* TimeLabelOverflowedStackView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = TimeLabelOverflowedStackView.swift; sourceTree = "<group>"; };
@@ -107,6 +108,7 @@ index 0172cd5..99278bb 100644
 +		99DA379695574822A54AD959 /* ProDepth.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ProDepth.swift; sourceTree = "<group>"; };
 +		BFB5EB9FA7F19D71F63DD671 /* ProHolo.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ProHolo.swift; sourceTree = "<group>"; };
 +		CF85CECAEB3482C4AC725910 /* ProRender.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ProRender.swift; sourceTree = "<group>"; };
++		CF85CECAEB3482C4AC725911 /* ProFine.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ProFine.swift; sourceTree = "<group>"; };
 +		7DBD7F41D727F68B99F466EF /* ProMagic.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ProMagic.swift; sourceTree = "<group>"; };
 +		4621E1F4911CE70366D8E1A4 /* ProLens.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ProLens.swift; sourceTree = "<group>"; };
 +		E19EFEAAF843BD4DAAB0D666 /* ProShader.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ProShader.swift; sourceTree = "<group>"; };
@@ -116,7 +118,7 @@ index 0172cd5..99278bb 100644
  		842904E11F0EC01600478376 /* AutoFileMatcher.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = AutoFileMatcher.swift; sourceTree = "<group>"; };
  		842F55A41EA17E7E0081D475 /* IINACommand.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = IINACommand.swift; sourceTree = "<group>"; };
  		8434BAA61D5DF2DA003BECF2 /* Extensions.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = Extensions.swift; sourceTree = "<group>"; };
-@@ -1681,6 +1724,7 @@
+@@ -1681,6 +1726,7 @@
  		84EA52E22404E83C00F7617A /* ca */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ca; path = ca.lproj/KeyBinding.strings; sourceTree = "<group>"; };
  		84EB1ED61D2F51D3004FA5A1 /* IINA.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = IINA.app; sourceTree = BUILT_PRODUCTS_DIR; };
  		84EB1ED91D2F51D3004FA5A1 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
@@ -124,7 +126,7 @@ index 0172cd5..99278bb 100644
  		84EB1EDB1D2F51D3004FA5A1 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
  		84EB1EE01D2F51D3004FA5A1 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
  		84EB1F041D2F5C5B004FA5A1 /* AppData.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = AppData.swift; sourceTree = "<group>"; };
-@@ -2366,6 +2410,7 @@
+@@ -2366,6 +2412,7 @@
  				6100FF2A1EDF9806002CF0FB /* dsa_pub.pem */,
  				C78987311E34EF170005769F /* InfoPlist.strings */,
  				84E745D71DFDE8C100588DED /* config */,
@@ -132,7 +134,7 @@ index 0172cd5..99278bb 100644
  				84EB1EDB1D2F51D3004FA5A1 /* Assets.xcassets */,
  				84EB1EE01D2F51D3004FA5A1 /* Info.plist */,
  				845AC09E1E1AE6C10080B614 /* Localizable.strings */,
-@@ -2473,6 +2518,27 @@
+@@ -2473,6 +2520,28 @@
  				84C6D3611EAF8D63009BF721 /* HistoryController.swift */,
  				84FBCB361EEACDDD0076C77C /* FFmpegController.h */,
  				84FBCB371EEACDDD0076C77C /* FFmpegController.m */,
@@ -151,6 +153,7 @@ index 0172cd5..99278bb 100644
 +				99DA379695574822A54AD959 /* ProDepth.swift */,
 +				BFB5EB9FA7F19D71F63DD671 /* ProHolo.swift */,
 +				CF85CECAEB3482C4AC725910 /* ProRender.swift */,
++				CF85CECAEB3482C4AC725911 /* ProFine.swift */,
 +				7DBD7F41D727F68B99F466EF /* ProMagic.swift */,
 +				4621E1F4911CE70366D8E1A4 /* ProLens.swift */,
 +				E19EFEAAF843BD4DAAB0D666 /* ProShader.swift */,
@@ -160,7 +163,7 @@ index 0172cd5..99278bb 100644
  				842904E11F0EC01600478376 /* AutoFileMatcher.swift */,
  				846121BC1F35FCA500ABB39C /* DraggingDetect.swift */,
  				5114FA932DC704CE00D02435 /* NowPlayingInfoManager.swift */,
-@@ -2996,6 +3062,7 @@
+@@ -2996,6 +3065,7 @@
  				1326717E20852D0D000FA7E2 /* SubChooseViewController.xib in Resources */,
  				84C3AB8B1E7BF22300FEFB7A /* MPVCommandFormat.strings in Resources */,
  				8400D5C91E1AB2F9006785F5 /* QuickSettingViewController.xib in Resources */,
@@ -168,7 +171,7 @@ index 0172cd5..99278bb 100644
  				84EB1EDC1D2F51D3004FA5A1 /* Assets.xcassets in Resources */,
  				E374161120F3C0AB00B4F7F9 /* PrefUtilsViewController.xib in Resources */,
  				8400D5E41E1AB333006785F5 /* PrefControlViewController.xib in Resources */,
-@@ -3160,6 +3227,27 @@
+@@ -3160,6 +3230,28 @@
  				E3383689202651CF00ABC812 /* PrefOSCToolbarDraggingItemViewController.swift in Sources */,
  				519872FF26879B9B00F84BCC /* AccessibilityPreferences.swift in Sources */,
  				511BF43E2E1305C800E9721E /* MiniPlaySlider.swift in Sources */,
@@ -187,6 +190,7 @@ index 0172cd5..99278bb 100644
 +				86B5B4E459554690C69C71FB /* ProDepth.swift in Sources */,
 +				DE7EBF5E36EE017A6920C6FD /* ProHolo.swift in Sources */,
 +				CB7A053A289C0D285FC18699 /* ProRender.swift in Sources */,
++				CB7A053A289C0D285FC1869A /* ProFine.swift in Sources */,
 +				CBBA39FBE8AD420DE3449297 /* ProMagic.swift in Sources */,
 +				A9AC30C431931BDD3C335CB2 /* ProLens.swift in Sources */,
 +				312E7FD95FDDC7D6C380368F /* ProShader.swift in Sources */,

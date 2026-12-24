@@ -34,7 +34,7 @@ for size in 16 32 128 256 512; do
   done
 done
 xcrun swiftc -frontend -parse iina/{PlaylistViewController,MenuController,MainMenuActions,MainWindow,MainWindowController,PlayerCore,AutoFileMatcher,MPVController,PlayerWindowController,AppDelegate,Preference}.swift iina/Pro*.swift
-# Two trained networks: who is in the picture (Robust Video Matting, GPL 3.0) and how far away everything is (Depth Anything V2 Small, Apache 2.0, as Apple offers it).
+# Three trained networks. Two of them are fetched here: who is in the picture (Robust Video Matting, GPL 3.0) and how far away everything is (Depth Anything V2 Small, Apache 2.0, as Apple offers it).
 mkdir -p "$TMP/net/ProDepth.mlpackage/Data/com.apple.CoreML/weights"
 curl -fsSL --retry 3 https://github.com/PeterL1n/RobustVideoMatting/releases/download/v1.0.0/rvm_mobilenetv3_1280x720_s0.375_fp16.mlmodel -o "$TMP/net/ProMatte.mlmodel"
 HF=https://huggingface.co/apple/coreml-depth-anything-v2-small/resolve/main/DepthAnythingV2SmallF16.mlpackage
@@ -47,6 +47,8 @@ fa60d9b6a155734f59029ebb882fd54e549bfaee3539c1a9cbd2cbbab64a0fed  ProDepth.mlpac
 S
 xcrun coremlcompiler compile "$TMP/net/ProMatte.mlmodel" "$TMP/net" --platform macos --deployment-target 12.0
 xcrun coremlcompiler compile "$TMP/net/ProDepth.mlpackage" "$TMP/net" --platform macos --deployment-target 14.0
+# The third one makes pictures larger (Real-ESRGAN, BSD 3-Clause), netz.py says where it comes from.
+xcrun coremlcompiler compile "$ROOT/netz/ProFein.mlpackage" "$TMP/net" --platform macos --deployment-target 13.0
 mkdir -p deps/lib deps/executable "$TMP/mount"
 curl -fsSL --retry 3 https://github.com/iina/iina/releases/download/v1.4.1/IINA.v1.4.1.dmg -o "$TMP/upstream.dmg"
 hdiutil attach -readonly -nobrowse -mountpoint "$TMP/mount" "$TMP/upstream.dmg"
@@ -80,7 +82,7 @@ lipo "$APP/Contents/MacOS/IINA Pro" -verify_arch $ARCHS
 lipo -archs "$APP/Contents/MacOS/IINA Pro"
 plutil -p "$APP/Contents/Info.plist" | grep -i icon
 ls -la "$APP/Contents/Resources" | grep -iE "icns|Assets.car"
-for net in ProMatte ProDepth; do ditto "$TMP/net/$net.mlmodelc" "$APP/Contents/Resources/$net.mlmodelc"; done
+for net in ProMatte ProDepth ProFein; do ditto "$TMP/net/$net.mlmodelc" "$APP/Contents/Resources/$net.mlmodelc"; done
 codesign --force --deep --sign - "$APP"
 codesign --verify --deep --strict "$APP"
 mkdir "$TMP/image"

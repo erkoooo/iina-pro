@@ -53,7 +53,7 @@ final class ProGPU {
   /// What a step usually paints on.
   private static func paper(_ step: String) -> MTLPixelFormat {
     switch step {
-    case "SHOW", "BETWEEN", "VIEW", "FIT", "HOLO": return .bgra8Unorm
+    case "SHOW", "BETWEEN", "VIEW", "FIT", "HOLO", "TILE", "LAY": return .bgra8Unorm
     case "LUMA", "HALF", "DEPTH0", "DEPTH1": return .r16Float
     case "FLOW", "MEND": return .rg16Float
     default: return .rgba16Float
@@ -195,14 +195,16 @@ final class ProBrush {
   func forget() { sheets = [:] }
 
   func draw(_ step: String, _ to: MTLTexture?, _ from: [MTLTexture?], _ work: MTLCommandBuffer, _ k0: SIMD4<Float> = .zero, _ k1: SIMD4<Float> = .zero,
-            _ k2: SIMD4<Float> = .zero, seed: Float = 0) {
+            _ k2: SIMD4<Float> = .zero, seed: Float = 0, only part: MTLScissorRect? = nil) {
     guard let to = to, let state = gpu.state(step, to.pixelFormat) else { return }
     let pass = MTLRenderPassDescriptor()
     pass.colorAttachments[0].texture = to
-    pass.colorAttachments[0].loadAction = .dontCare
+    // What was painted before stays, if only a part is new.
+    pass.colorAttachments[0].loadAction = part == nil ? .dontCare : .load
     pass.colorAttachments[0].storeAction = .store
     guard let pen = work.makeRenderCommandEncoder(descriptor: pass) else { return }
     pen.setRenderPipelineState(state)
+    if let part = part { pen.setScissorRect(part) }
     for (i, one) in from.enumerated() { pen.setFragmentTexture(one, index: i) }
     var v = Values(k0: k0, k1: k1, k2: k2, own: SIMD2(Float(to.width), Float(to.height)), seed: seed)
     pen.setFragmentBytes(&v, length: MemoryLayout<Values>.stride, index: 0)
@@ -213,15 +215,11 @@ final class ProBrush {
   /// `seen` is the size with square pixels, `out` what is needed on the screen, both not turned yet.
   func look(_ style: ProStyle, _ film: MTLTexture, seen: CGSize, out: CGSize, seed: Float, _ work: MTLCommandBuffer) -> MTLTexture {
     let stored = CGSize(width: film.width, height: film.height)
-    if style == .sharp, out.width < stored.width * 1.05 {
-      // Nothing to make larger, only sharper.
-      guard let to = sheet("SHARP", (film.width, film.height)) else { return film }
-      draw("SHARP", to, [film], work, SIMD4(0, 1, 0, 0))
-      return to
-    }
-    var made = ["MAIN": film], last = film
-    let k0 = SIMD4<Float>(Float(ProShader.weak(stored)), 1, 0, 0)
-    for name in ProShader.chain(style) {
+    var made = ["MAIN": film], last = film, steps = ProShader.chain(style)
+    // Nothing to make larger, only sharper.
+    if style == .sharp, out.width < stored.width * 1.05 { steps = ["CRISP"] }
+    let k0 = SIMD4<Float>(Float(ProShader.weak(stored)), 1, Float(max(1, min(4, seen.width / max(1, out.width)))), 0)
+    for name in steps {
       guard let step = ProShader.steps[name], let to = sheet(name, ProShader.size(step.size, stored: stored, seen: seen, out: out)) else { return film }
       draw(name, to, step.reads.map { made[$0] }, work, k0, seed: seed)
       made[name] = to
@@ -360,6 +358,8 @@ final class ProPane {
     var playing = false
     /// How far away everything is, only while the film stands still.
     var depth: MTLTexture?
+    /// The picture that stands still, painted by the network.
+    var fine: (frame: ProFrame, sheet: MTLTexture)?
     var eye = SIMD2<Float>.zero
   }
 
@@ -399,6 +399,13 @@ final class ProPane {
     if new != pixels { (pixels, fresh) = (new, true) }
     lock.unlock()
     if layer.drawableSize != new { layer.drawableSize = new }
+  }
+
+  /// How large a picture has to be to fill the screen, as it lies in the file.
+  func wanted(_ turn: Int) -> (Int, Int) {
+    lock.lock()
+    defer { lock.unlock() }
+    return turn % 180 != 0 ? (Int(pixels.height), Int(pixels.width)) : (Int(pixels.width), Int(pixels.height))
   }
 
   /// Draws once more, although nothing has changed.
@@ -471,7 +478,8 @@ final class ProPane {
       }
     }
     let side = s.turn % 180 != 0, out = side ? CGSize(width: size.height, height: size.width) : size, seen = side ? CGSize(width: s.seen.height, height: s.seen.width) : s.seen
-    if let style = s.style { film = brush.look(style, film, seen: seen, out: out, seed: count, work) }
+    if let fine = s.fine, fine.frame === frame, between == nil { film = fine.sheet; hold.append(fine.sheet) }
+    else if let style = s.style { film = brush.look(style, film, seen: seen, out: out, seed: count, work) }
     var turn = s.turn
     if let depth = s.depth, let to = brush.sheet("V", (Int(size.width), Int(size.height)), .bgra8Unorm) {
       // The depth stands upright, so the picture has to stand upright as well.

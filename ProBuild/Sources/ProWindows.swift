@@ -212,6 +212,56 @@ private final class ProGlowLine: NSView {
   }
 }
 
+// MARK: - Vorher – Nachher
+
+/// The same film twice: left of a glass line as it is, right of it with its effects. They are drawn on top of Apple's own picture, so on the left they are only left out.
+final class ProBefore {
+  private let player: PlayerCore, pane: ProPane, view: ProWipeView, mask = CALayer()
+  private var timer: Timer?
+
+  init(_ p: PlayerCore, _ pane: ProPane, _ content: NSView) {
+    (player, self.pane) = (p, pane)
+    view = ProWipeView(frame: content.bounds, nil)
+    view.autoresizingMask = [.width, .height]
+    content.addSubview(view, positioned: .above, relativeTo: p.mainWindow.videoView)
+    mask.backgroundColor = CGColor(gray: 0, alpha: 1)
+    view.placed = { [weak self] in self?.place() }
+    pane.layer.mask = mask
+    // The window may change its size, and the picture its place.
+    let t = Timer(timeInterval: 1 / 30, repeats: true) { [weak self] _ in self?.look() }
+    RunLoop.main.add(t, forMode: .common)
+    timer = t
+    look()
+    place()
+  }
+
+  func close() {
+    timer?.invalidate()
+    timer = nil
+    pane.layer.mask = nil
+    view.removeFromSuperview()
+  }
+
+  private var seen = CGRect.zero
+  private func look() {
+    let screen = player.mainWindow.videoView.screen
+    view.picture = view.convert(screen.picture, from: screen)
+    if pane.layer.bounds != seen { place() }
+  }
+
+  private func place() {
+    let screen = player.mainWindow.videoView.screen, r = view.picture
+    guard r.width > 0, let ground = screen.layer else { return }
+    seen = pane.layer.bounds
+    let right = view.convert(NSRect(x: r.minX + r.width * view.line, y: r.minY - 2, width: r.width * (1 - view.line) + 2, height: r.height + 4), to: screen)
+    CATransaction.begin()
+    CATransaction.setDisableActions(true)
+    // The layer may be turned or mirrored, its own coordinates take care of that.
+    mask.frame = pane.layer.convert(right, from: ground)
+    CATransaction.commit()
+  }
+}
+
 // MARK: - Wisch-Vergleich
 
 /// The second film lies on top of the first one, left of a glass line. Both run in step.
@@ -339,22 +389,27 @@ final class ProWipe: NSObject {
 }
 
 private final class ProWipeView: NSView {
-  private let film: AVPlayerLayer, mask = CALayer(), knob = ProWipeKnob(frame: NSRect(x: 0, y: 0, width: 44, height: 100))
+  /// The other film. nil: only the line, whoever owns it takes care of both sides.
+  private let film: AVPlayerLayer?, mask = CALayer(), knob = ProWipeKnob(frame: NSRect(x: 0, y: 0, width: 44, height: 100))
+  /// The line or the picture has moved.
+  var placed: (() -> Void)?
   /// Where the picture lies in this view.
   var picture = CGRect.zero { didSet { if picture != oldValue { place() } } }
   /// 0 is the left edge of the picture, 1 the right one.
   private(set) var line: CGFloat = 0.5
   private var area: NSTrackingArea?
 
-  init(frame: NSRect, _ player: AVPlayer) {
-    film = AVPlayerLayer(player: player)
+  init(frame: NSRect, _ player: AVPlayer?) {
+    film = player.map { AVPlayerLayer(player: $0) }
     super.init(frame: frame)
     wantsLayer = true
-    film.videoGravity = .resizeAspect
-    film.backgroundColor = CGColor(gray: 0, alpha: 1)
-    mask.backgroundColor = CGColor(gray: 0, alpha: 1)
-    film.mask = mask
-    layer?.addSublayer(film)
+    if let film = film {
+      film.videoGravity = .resizeAspect
+      film.backgroundColor = CGColor(gray: 0, alpha: 1)
+      mask.backgroundColor = CGColor(gray: 0, alpha: 1)
+      film.mask = mask
+      layer?.addSublayer(film)
+    }
     addSubview(knob)
   }
   required init?(coder: NSCoder) { return nil }
@@ -375,11 +430,12 @@ private final class ProWipeView: NSView {
   private func place() {
     CATransaction.begin()
     CATransaction.setDisableActions(true)
-    film.frame = picture
+    film?.frame = picture
     mask.frame = CGRect(x: 0, y: 0, width: picture.width * line, height: picture.height)
     CATransaction.commit()
     knob.frame = NSRect(x: picture.minX + picture.width * line - 22, y: picture.minY, width: 44, height: picture.height)
     window?.invalidateCursorRects(for: self)
+    placed?()
   }
 
   override func resetCursorRects() { addCursorRect(NSRect(x: knob.frame.midX - 14, y: picture.minY, width: 28, height: picture.height), cursor: .resizeLeftRight) }

@@ -26,6 +26,8 @@ enum ProLab {
           case "job": try jobs()
           case "glatt": try smooth()
           case "kin": kin()
+          case "fein": try fine()
+          case "vier": try four()
           case "taktfilm": try taktFilm()
           default: say("unbekannt")
           }
@@ -237,6 +239,53 @@ enum ProLab {
     }
   }
 
+  // MARK: The network for larger pictures
+
+  static func fine() throws {
+    guard let gpu = ProGPU.shared else { return }
+    var began = Date()
+    guard let net = ProFine.shared(gpu) else { say("FEHLER: kein Netz"); return }
+    say(String(format: "Netz geladen in %.1f s", -began.timeIntervalSinceNow))
+    say("Stücke: 512 \(ProFine.places(512)), 720 \(ProFine.places(720)), 1080 \(ProFine.places(1080)), 1920 \(ProFine.places(1920)) \(ProFine.cuts(ProFine.places(1920), 1920))")
+    for (name, at) in [("frau.mp4", 1.5), ("laden.mp4", 4.0), ("raster/r1890x1070.mp4", 0.5)] {
+      let place = name.contains("/") ? films + "/../" + name : name, (asset, track) = film(place), brush = ProBrush(gpu), size = track.naturalSize
+      var made: CVPixelBuffer?
+      try ProTiny.read(asset, track, from: at, to: at + 1, width: Int(size.width), height: Int(size.height)) { buffer, _ in made = buffer; return false }
+      guard let buffer = made, let frame = ProFrame(buffer, at, gpu) else { say("FEHLER: kein Bild aus \(name)"); continue }
+      let w = frame.sheet.width, h = frame.sheet.height
+      began = Date()
+      guard let big = net.enlarge(frame.sheet, (w * 4, h * 4)) else { say("FEHLER: \(name) nicht vergrößert"); continue }
+      let took = -began.timeIntervalSinceNow, pieces = ProFine.places(w).count * ProFine.places(h).count
+      func shown(_ paint: (MTLTexture, MTLCommandBuffer) -> Void, _ w: Int, _ h: Int) -> CGImage? {
+        guard let paper = ProGPU.buffer(w, h), let sheet = gpu.sheet(paper), let work = gpu.queue.makeCommandBuffer() else { return nil }
+        paint(sheet, work)
+        work.commit()
+        work.waitUntilCompleted()
+        return picture(paper)
+      }
+      guard let small = shown({ brush.show(big, $0, $1) }, w, h), let old = picture(buffer) else { continue }
+      say("\(name): \(w)x\(h) wird \(big.width)x\(big.height), \(pieces) Stücke in \(String(format: "%.1f", took)) s; wieder klein: " + gap(bytes(small, w, h), bytes(old, w, h)))
+      let out = CGSize(width: w * 4, height: h * 4), stored = CGSize(width: w, height: h)
+      let three = [shown({ brush.show(frame.sheet, $0, $1) }, w * 4, h * 4), shown({ brush.show(brush.look(.sharp, frame.sheet, seen: stored, out: out, seed: 1, $1), $0, $1) }, w * 4, h * 4), shown({ brush.show(big, $0, $1) }, w * 4, h * 4)]
+      let part = CGRect(x: w * 4 * 40 / 100, y: h * 4 * 15 / 100, width: h * 4 * 45 / 100, height: h * 4 * 45 / 100)
+      save(row(three.map { $0?.cropping(to: part) }, 500), "fein-" + (name as NSString).lastPathComponent.prefix(while: { $0 != "." }))
+    }
+  }
+
+  static func four() throws {
+    var plans = [("vier-einfach", ProFilmJob.Plan(url: url("frau.mp4"))), ("vier-weich", ProFilmJob.Plan(url: url("gehen.mp4"))), ("vier-folgen", ProFilmJob.Plan(url: url("gehen.mp4"))), ("vier-schnell", ProFilmJob.Plan(url: url("frau.mp4")))]
+    for i in plans.indices { (plans[i].1.four, plans[i].1.from, plans[i].1.to) = (true, 4, 4.4) }
+    plans[1].1.smooth = true
+    plans[2].1.trail = ProTrail(step: 0.1, places: (0..<70).map { 0.65 - Float($0) * 0.004 })
+    plans[3].1.quick = true
+    var rows = [CGImage?]()
+    for (name, plan) in plans {
+      guard let file = try run(plan, name), let new = still(AVURLAsset(url: file), 0.2) else { say("FEHLER: \(name)"); continue }
+      rows.append(new)
+    }
+    save(row(rows, 330), "vier-alle")
+  }
+
   // MARK: Saving films
 
   static func run(_ plan: ProFilmJob.Plan, _ name: String) throws -> URL? {
@@ -259,7 +308,7 @@ enum ProLab {
       times.sort()
       let steps = zip(times.dropFirst(), times).map { $0 - $1 }, sound = asset.tracks(withMediaType: .audio).first
       say("\(name): \(Int(track?.naturalSize.width ?? 0))x\(Int(track?.naturalSize.height ?? 0)), \(String(format: "%.3f s, Bild %.3f s, Ton %.3f s", asset.duration.seconds, track?.timeRange.duration.seconds ?? -1, sound?.timeRange.duration.seconds ?? -1)), \(times.count) Bilder ab " +
-          String(format: "%.4f, Schritte %.4f bis %.4f; ", times.first ?? -1, steps.min() ?? -1, steps.max() ?? -1) + String(format: "%.1f s gerechnet, Netz von Apple %@, %.1f MB", -began.timeIntervalSinceNow, job.usedMind ? "ja" : "nein", Double((try? file.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0) / 1e6))
+          String(format: "%.4f, Schritte %.4f bis %.4f; ", times.first ?? -1, steps.min() ?? -1, steps.max() ?? -1) + String(format: "%.1f s gerechnet, Netz %@, %.1f MB", -began.timeIntervalSinceNow, job.usedFine ? "ja" : "nein", Double((try? file.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0) / 1e6))
       return file
     }
   }

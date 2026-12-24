@@ -34,6 +34,10 @@ digicam Digicam Look
 blur Blur
 tv Fernseher Look
 L
+  # A film that stands still gets the network after a moment, and the line shows both at once.
+  side_() { screencapture -x -R"$((X+4+$2*(WW/2+20))),$((Y+4)),$((WW/2-28)),$((HH-8))" "$OUT/$1.png"; }
+  magic Bild "Schärfer in 4K" 25; view e-fein; echo "Netz: $(t compare "$OUT/e-sharp.png" "$OUT/e-fein.png")"; pic e-fein 760 70; side_ e-fein-r 1; magic Bild "Vorher – Nachher" 1.5; home; view e-halb; pic e-halb 760 70; side_ e-halb-l 0; side_ e-halb-r 1; want "Haken bei Vorher-Nachher" "$(ticks Bild)" "Schärfer in 4K, Vorher – Nachher"
+  t drag $((X+WW/2)) $((Y+200)) $((X+WW/4)) $((Y+200)); sleep 0.6; home; view e-viertel; pic e-viertel 760 70; magic Bild "Vorher – Nachher" 1; magic Bild "Schärfer in 4K" 2.5; side_ e-ohne-l 0; echo "links wie ohne: $(t compare "$OUT/e-ohne-l.png" "$OUT/e-halb-l.png")"; echo "rechts wie mit: $(t compare "$OUT/e-fein-r.png" "$OUT/e-halb-r.png")"
   shot e-fenster 900; magic Bild "Alle Effekte aus" 3.5; view e-danach; C=$(t compare "$OUT/e-ohne.png" "$OUT/e-danach.png"); echo "wieder aus: $C"; awk '{exit !($2+0<1.6)}' <<< "$C" && good "nach dem Ausschalten wie vorher" || bad "nach dem Ausschalten anders: $C"; pic e-ohne 760 70; closed
   echo "-- dieselben Farben mit und ohne Effekt"
   for n in farben h264 hvc1 hdr-hlg hdr-pq prores; do
