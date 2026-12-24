@@ -10,6 +10,9 @@ on:
         description: Which machine
         default: macos-26
       title:
+        description: Name of the run
+        default: ''
+      tests:
         description: "[kurz] builds for one kind of Mac, [engine] tries only the two engines, [engine] [neu] only what the newest version brings"
         default: ''
       use:
@@ -19,7 +22,7 @@ permissions:
   contents: read
   actions: read
 concurrency:
-  group: iina-pro-dmg-${{ github.event_name }}-${{ inputs.os }}-${{ inputs.title }}
+  group: iina-pro-dmg-${{ github.event_name }}-${{ inputs.os }}-${{ inputs.title }}-${{ inputs.tests }}
   cancel-in-progress: true
 jobs:
   dmg:
@@ -48,7 +51,7 @@ jobs:
       - name: Build universal app and verify disk image
         if: ${{ !inputs.use }}
         env:
-          TITLE: ${{ github.event.head_commit.message || inputs.title }}
+          TITLE: ${{ github.event.head_commit.message || format('{0} {1}', inputs.title, inputs.tests) }}
         run: |
           set -eo pipefail
           ls -d /Applications/Xcode*.app
@@ -84,5 +87,5 @@ jobs:
         continue-on-error: true
         timeout-minutes: 75
         env:
-          TITLE: ${{ github.event.head_commit.message || inputs.title }}
+          TITLE: ${{ github.event.head_commit.message || format('{0} {1}', inputs.title, inputs.tests) }}
         run: bash ProBuild/smoke.sh "$RUNNER_TEMP/shots"
