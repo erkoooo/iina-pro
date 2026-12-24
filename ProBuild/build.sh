@@ -71,11 +71,12 @@ chmod +x deps/executable/youtube-dl
 ARCHS="${ONLY:-arm64 x86_64}" MORE=""
 # A quick build for one kind of Mac while testing.
 if [[ -n "${QUICK:-}" ]]; then ARCHS="${ONLY:-$(uname -m)}"; MORE="SWIFT_OPTIMIZATION_LEVEL=-Onone SWIFT_COMPILATION_MODE=singlefile -IDEBuildingContinueBuildingAfterErrors=YES"; fi
-# On some build machines a helper of Xcode falls asleep for ever. If nothing is written and nothing is compiled for four minutes, the build starts again and goes on where it was.
+# On some build machines a helper of Xcode falls asleep for ever. If nothing is written and nothing is compiled for two minutes, the build starts again and goes on where it was.
+# It is always ibtool, when several of them work at the same time. So from then on everything is done one after another.
 make_app() {
-  local log="$TMP/xcode.log" pid show size=0 old=0 idle=0 code=0 end=0
+  local log="$TMP/xcode.log" few="${1:-}" pid show size=0 old=0 idle=0 code=0 end=0
   : > "$log"
-  xcodebuild -project iina.xcodeproj -scheme iina -configuration Release -derivedDataPath "$TMP/out" MARKETING_VERSION=$V MACOSX_DEPLOYMENT_TARGET=12.0 CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=NO "ARCHS=$ARCHS" $MORE build > "$log" 2>&1 &
+  xcodebuild -project iina.xcodeproj -scheme iina -configuration Release -derivedDataPath "$TMP/out" MARKETING_VERSION=$V MACOSX_DEPLOYMENT_TARGET=12.0 CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=NO "ARCHS=$ARCHS" $MORE $few build > "$log" 2>&1 &
   pid=$!
   tail -n +1 -f "$log" &
   show=$!
@@ -84,7 +85,7 @@ make_app() {
     size=$(stat -f %z "$log")
     if [[ "$size" == "$old" ]] && ! pgrep -x "swift-frontend|clang|ld|actool" >/dev/null; then idle=$((idle + 1)); else idle=0; fi
     old=$size
-    if [[ $idle -ge 24 ]]; then
+    if [[ $idle -ge 12 ]]; then
       echo "OK noch einmal: Xcode antwortet nicht mehr"; ps -Ao pid,etime,time,comm | grep -iE "ibtool|xcodebuild|SWB|actool|coreml" | head -12
       kill -9 $pid 2>/dev/null || true; killall -9 ibtoold ibtool SWBBuildService 2>/dev/null || true
       code=142; break
@@ -96,7 +97,7 @@ make_app() {
   return $code
 }
 MADE=0; make_app || MADE=$?
-for again in 1 2; do [[ $MADE == 142 ]] || break; MADE=0; make_app || MADE=$?; done
+for again in 1 2 3; do [[ $MADE == 142 ]] || break; MADE=0; make_app "-jobs 1" || MADE=$?; done
 [[ $MADE == 0 ]] || { echo "error: Xcode $MADE"; exit "$MADE"; }
 APP="$TMP/out/Build/Products/Release/IINA Pro.app"
 test "$CORE" = ok || { echo "error: Kerntests nicht bestanden"; exit 1; }
