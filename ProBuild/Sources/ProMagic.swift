@@ -340,6 +340,7 @@ final class ProMagic {
                   "Effekte: " + ([self.wish.isSmooth ? "Butterweich" : nil, self.wish.style?.title, self.wish.isView ? "3D-Blick" : nil, self.wish.trail == nil ? nil : "Folgen"].compactMap { $0 }.joined(separator: ", "))]
       if self.pane != nil {
         rows.append("Gezeigt \(String(format: "%.1f", Double(b.all - a.all) / long)) Bilder je Sekunde, davon gerechnet \(String(format: "%.1f", Double(b.made - a.made) / long)), verpasst \(b.late - a.late)")
+        rows.append((self.pane?.clock ?? "") + String(format: ", Player bei %.3f", self.engine.time))
         rows.append("Grafikchip \(ms((b.chip - a.chip) / Double(all))) je Bild, längstes \(ms(b.longest))")
       }
       if let smooth = self.smooth { rows.append("Bewegung \(ms(smooth.effort)) je Bildpaar, Vorrat \(smooth.stock)") }

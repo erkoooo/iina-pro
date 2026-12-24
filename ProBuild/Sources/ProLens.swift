@@ -287,6 +287,8 @@ final class ProTap {
 /// Calls once for every picture of a display, from a thread of its own.
 final class ProBeat: NSObject {
   private var link: CVDisplayLink?, spare: AnyObject?
+  /// For the measurements: how far the time of the display lies ahead.
+  private(set) var ahead = 0.0
   /// The time when the picture will be seen, and how long one picture stays.
   var tick: ((UInt64, Double) -> Void)?
 
@@ -295,8 +297,12 @@ final class ProBeat: NSObject {
       CVDisplayLinkCreateWithActiveCGDisplays(&link)
       if let link = link {
         CVDisplayLinkSetOutputHandler(link) { [weak self] link, _, out, _, _ in
-          let period = CVDisplayLinkGetActualOutputVideoRefreshPeriod(link)
-          autoreleasepool { self?.tick?(out.pointee.hostTime, period > 0.002 && period < 0.1 ? period : 1.0 / 60) }
+          let real = CVDisplayLinkGetActualOutputVideoRefreshPeriod(link), period = real > 0.002 && real < 0.1 ? real : 1.0 / 60
+          let now = mach_absolute_time(), second = CVGetHostClockFrequency(), ahead = (Double(out.pointee.hostTime) - Double(now)) / second
+          self?.ahead = ahead
+          // Some displays tell a time that has nothing to do with the clock of the Mac.
+          let at = ahead > -0.03 && ahead < 0.12 ? out.pointee.hostTime : now + UInt64(period * second)
+          autoreleasepool { self?.tick?(at, period) }
           return kCVReturnSuccess
         }
       }
@@ -346,7 +352,7 @@ final class ProPane {
   let layer = CAMetalLayer(), tap = ProTap()
   private let gpu: ProGPU, brush: ProBrush, beat = ProBeat(), lock = NSLock()
   private var held = Scene(), pixels = CGSize.zero, fresh = true, hidden = true, awake = true
-  private var last: ProFrame?, count: Float = 0, drawn = false
+  private var last: ProFrame?, count: Float = 0, drawn = false, space: CGColorSpace?, place = 0.0
   /// The first picture is there. On the main thread.
   var ready: (() -> Void)?
   /// For the measurements: pictures drawn, pictures that were calculated, moments without a calculated one, and the time of the graphics chip.
@@ -372,13 +378,24 @@ final class ProPane {
     set { lock.lock(); held = newValue; fresh = true; lock.unlock() }
   }
 
-  /// The size in real pixels of the screen, not turned yet.
+  /// The size in real pixels of the screen, not turned yet. On the main thread, like everything that belongs to the layer.
   func resize(_ size: CGSize) {
     let limit = min(1, 3840 / max(1, max(size.width, size.height))), new = CGSize(width: max(2, (size.width * limit).rounded()), height: max(2, (size.height * limit).rounded()))
     lock.lock()
     if new != pixels { (pixels, fresh) = (new, true) }
     lock.unlock()
+    if layer.drawableSize != new { layer.drawableSize = new }
   }
+
+  /// Draws once more, although nothing has changed.
+  private func again() {
+    lock.lock()
+    fresh = true
+    lock.unlock()
+  }
+
+  /// For the measurements: the time of the display and the time of the film.
+  var clock: String { String(format: "Uhr %+.1f ms, Video bei %.3f", beat.ahead * 1000, place) }
 
   /// Nobody can see the window.
   var asleep: Bool {
@@ -397,13 +414,14 @@ final class ProPane {
   var frame: ProFrame? { lock.lock(); defer { lock.unlock() }; return last }
 
   private func tick(_ host: UInt64, _ period: Double) {
+    guard let time = tap.time(host), time.isNumeric else { return }
     lock.lock()
     let s = held, size = pixels, again = fresh, on = awake
-    fresh = false
+    if on, size.width > 2 { fresh = false }
     lock.unlock()
     guard on, size.width > 2 else { return }
-    guard let time = tap.time(host), time.isNumeric else { return }
     let second = time.seconds, new = tap.take(time, gpu)
+    place = second
     if let new = new {
       lock.lock()
       last = new
@@ -414,7 +432,14 @@ final class ProPane {
       between = smooth.at(second)
       if between == nil { lock.lock(); counts.late += 1; lock.unlock() }
     }
-    guard between != nil || new != nil || again, let frame = between?.pair.a ?? last, let work = gpu.queue.makeCommandBuffer() else { return }
+    guard between != nil || new != nil || again, let frame = between?.pair.a ?? last else { return }
+    if let own = frame.space, own != space {
+      // The meaning of the colours comes first, and only the main thread may tell the layer.
+      space = own
+      DispatchQueue.main.async { [weak self] in self?.layer.colorspace = own; self?.again() }
+      return
+    }
+    guard let work = gpu.queue.makeCommandBuffer() else { return }
     // The next picture has other grain, but one that is only drawn again stays the same.
     if new != nil || between != nil { count = count >= 4095 ? 1 : count + 1 }
     var film = frame.sheet, hold: [Any] = [frame]
@@ -440,9 +465,7 @@ final class ProPane {
       brush.draw("VIEW", to, [film, depth], work, SIMD4(s.eye.x, s.eye.y, 0.35, 0.955))
       film = to
     }
-    if layer.drawableSize != size { layer.drawableSize = size }
-    if let space = frame.space, layer.colorspace != space { layer.colorspace = space }
-    guard let paper = layer.nextDrawable() else { lock.lock(); fresh = true; lock.unlock(); return }
+    guard let paper = layer.nextDrawable() else { self.again(); return }
     brush.show(film, paper.texture, turn: turn, work)
     work.present(paper)
     let first = !drawn

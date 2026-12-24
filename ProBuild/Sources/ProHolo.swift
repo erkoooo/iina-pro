@@ -334,6 +334,7 @@ final class ProHolo: NSObject {
     let scale = window.screen?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2, limit = min(1, 3000 / max(1, max(size.width, size.height) * scale))
     let next = CGSize(width: (size.width * scale * limit).rounded(), height: (size.height * scale * limit).rounded())
     layer.contentsScale = scale
+    layer.drawableSize = next
     lock.lock()
     (pixels, fresh) = (next, true)
     lock.unlock()
@@ -373,7 +374,6 @@ final class ProHolo: NSObject {
     brush.draw("HALO0", start, [film], work, soft, k1, k2)
     brush.draw("HALOH", half, [start], work, soft, k1, k2)
     brush.draw("HALO", halo, [half], work, soft, k1, k2)
-    if layer.drawableSize != size { layer.drawableSize = size }
     guard let paper = layer.nextDrawable() else { return }
     let second = Float(CACurrentMediaTime().truncatingRemainder(dividingBy: 600))
     brush.draw("HOLO", paper.texture, [film, halo], work, SIMD4(Float(kind.rawValue), second, Float(layer.contentsScale), 1), k1, k2)
@@ -406,14 +406,16 @@ final class ProHolo: NSObject {
       work.addCompletedHandler { _ in withExtendedLifetime([frame.buffer, cut.solid] + [cut.colours].compactMap { $0 }) {} }
       work.commit()
       work.waitUntilCompleted()
-      let space = frame.space
-      if layer.colorspace != space { layer.colorspace = space }
+      if let own = frame.space, own != space {
+        space = own
+        DispatchQueue.main.sync { layer.colorspace = own }
+      }
       lock.lock()
       (key, self.cut, fresh) = (to, cut, true)
       tally = (tally.0 + 1, tally.1 + ProcessInfo.processInfo.systemUptime - began)
       lock.unlock()
     }
   }
-  private var number = 0
+  private var number = 0, space: CGColorSpace?
   private lazy var brushOfKeys = ProBrush(gpu)
 }

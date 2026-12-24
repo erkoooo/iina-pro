@@ -1,5 +1,6 @@
-["macos-26"]
-bauen teile
-#11
+["macos-26-intel"]
+bauen fenster
+#12
 
-takt matte tiefe job glatt
+
+[nur glatt] [nur bild]
