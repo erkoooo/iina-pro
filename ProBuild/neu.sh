@@ -170,4 +170,14 @@ neu_ende() {
   key 124 "command down" 0; echo "zurück am Anfang: $(shapes 30)"; sleep 3; exact "der erste hat seinen Zuschnitt wieder" "$A" 1890 1070 410 410 0 0; since | grep -iE "crop|File started|File loaded|plays this file" | cut -c1-150 | tail -30
   key 123 "command down" 0; echo "und wieder zurück: $(shapes 30)"; type_ w "command down" 1; fresh
 }
-case "$TITLE" in *"[nur"*) for i in bedienung schnitt roehre liste tasten ende; do case "$TITLE" in *"[nur $i]"*) neu_$i;; esac; done;; *) neu_bedienung; neu_schnitt; neu_roehre; neu_liste; neu_tasten; neu_ende;; esac
+# Next film just when the first one ends, a little before and a little later. The first one is 535 x 535 with its crop, 659 x 373 without, the second one 371 x 660.
+neu_rennen() {
+  echo "== Neu: weiter genau am Ende"
+  local D A B N=0; for D in 5.0 5.3 5.6 5.8 6.0 6.2 6.4 6.6 6.8 7.0 7.3 7.8 9.0 12.0 16.0; do N=$((N+1))
+    A=$(film kurz "r$N-1"); B=$(film r1080x1920 "r$N-2"); mark; open -a "$APP" "$A" "$B"; sleep 2.5; type_ " " "" 0.4; key 115 "" 0.4; size 945 535; video_ Crop 1:1 1.2; main_; O="${WW}x$HH"
+    type_ " " "" 0; sleep "$D"; key 124 "command down" 0; L=$(shapes 25); sleep 2; main_; echo "nach $D s: $O, dann $(tr ' ' '\n' <<< "$L" | uniq | tr '\n' ' ') am Ende ${WW}x$HH"
+    case "${WW}x$HH" in 535x535|371x660) good "weiter nach $D s";; *) bad "weiter nach $D s: ${WW}x$HH"; since | grep -iE "crop|File started|File loaded|plays this file|vf |File ended|Position|playlist" | cut -c1-170 | tail -40;; esac
+    type_ w "command down" 0.8
+  done; fresh
+}
+case "$TITLE" in *"[nur"*) for i in bedienung schnitt roehre liste tasten ende rennen; do case "$TITLE" in *"[nur $i]"*) neu_$i;; esac; done;; *) neu_bedienung; neu_schnitt; neu_roehre; neu_liste; neu_tasten; neu_ende; neu_rennen;; esac
