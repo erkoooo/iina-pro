@@ -1,6 +1,6 @@
 ["macos-26-intel"]
 fenster
-#22
+#23
 51621052254
 
-[nur wisch] [nur magnet] [nur glatt]
+[nur clips] [nur takt] [nur sichern]
