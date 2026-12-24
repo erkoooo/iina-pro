@@ -168,7 +168,7 @@ private final class ProSkinCard: NSView {
       line(NSRect(x: bar.minX + 6, y: bar.maxY - 5, width: bar.width - 12, height: 2), [.white, .white])
     } else {
       let bar = NSRect(x: film.minX, y: film.maxY + 5, width: film.width, height: 12)
-      ProGlass.capsule(bar, dark: skin == .dark, blurred: false)
+      ProGlass.capsule(bar, dark: skin == .dark)
       ProGlass.draw(.play, NSPoint(x: bar.minX + 11, y: bar.midY), 8, .white)
       line(NSRect(x: bar.minX + 22, y: bar.midY - 1, width: bar.width - 34, height: 2),
            skin == .dark ? [NSColor(pro: 0xA98BFF), NSColor(pro: 0x4FD5F3)] : [.white, .white])

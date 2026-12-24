@@ -171,6 +171,8 @@ func movies(_ raster: URL, _ media: URL, _ work: URL) throws {
     let length = list.reduce(0) { $0 + AVURLAsset(url: $1).tracks(withMediaType: .video)[0].timeRange.duration.seconds }
     let begin = Date(), job = ProMerge(list, stem: ProMerge.name() + " " + name, folder: work), file = try wait(job).get()
     print("Liste \(name): \(job.copied ? "kopiert" : "neu"), \(describe(file)), \(String(format: "%.2f", Date().timeIntervalSince(begin))) s")
+    let film = AVURLAsset(url: file).tracks(withMediaType: .video)[0]
+    check(film.segments.first?.isEmpty == false && abs(film.timeRange.duration.seconds - length) < 0.04, "Liste \(name): Bild beginnt mit dem Ton und ist genau so lang")
     let asset = AVURLAsset(url: file)
     check(abs(asset.duration.seconds - length) < 0.3, "Liste \(name): \(asset.duration.seconds) von \(length) s")
     check(job.copied == (name == "gleich"), "Liste \(name): \(job.copied ? "ohne Umrechnen" : "umgerechnet")")

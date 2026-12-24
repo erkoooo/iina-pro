@@ -395,14 +395,21 @@ final class ProMerge: ProMovieTask {
           continue
         }
         guard CMSampleBufferGetNumSamples(piece) > 0 else { continue }
-        let moved = try Self.move(piece, by: places[index] - clips[index].range.start)
+        let moved = try Self.move(piece, by: places[index] + Self.lead(clips[index]))
         guard input.append(moved) else { throw writer.error }
-        self?.report((places[index].seconds + CMSampleBufferGetPresentationTimeStamp(piece).seconds) / total)
+        self?.report(CMSampleBufferGetPresentationTimeStamp(moved).seconds / total)
         return true
       }
       return false
     }
     play?()
+  }
+
+  /// Pictures come with the time they have in the file. Often the first one is a little later than zero there, and a note in the file takes
+  /// that away again. Without looking at the note the picture would come after its sound.
+  private static func lead(_ clip: ProMovie.Clip) -> CMTime {
+    guard let map = clip.video.segments.first(where: { !$0.isEmpty })?.timeMapping else { return CMTime.zero - clip.range.start }
+    return map.target.start - map.source.start - clip.range.start
   }
 
   private static func move(_ piece: CMSampleBuffer, by offset: CMTime) throws -> CMSampleBuffer {

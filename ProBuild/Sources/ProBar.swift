@@ -124,8 +124,8 @@ enum ProGlass {
     NSGradient(colors: colors.map { $0.0 }, atLocations: colors.map { $0.1 }, colorSpace: .sRGB)?.draw(in: path, angle: angle)
   }
 
-  /// The body of the bar in a flipped view. `blurred` means that a frosted layer already lies behind it.
-  static func capsule(_ r: NSRect, dark: Bool, blurred: Bool) {
+  /// The body of the bar in a flipped view.
+  static func capsule(_ r: NSRect, dark: Bool) {
     let shape = NSBezierPath(roundedRect: r, xRadius: r.height / 2, yRadius: r.height / 2)
     if dark {
       if let glass = NSImage(named: "ProGlasDunkel") {
@@ -141,10 +141,7 @@ enum ProGlass {
       }
       return
     }
-    // In full screen there is no frosted layer, so the colours have to be a little stronger.
-    let a: CGFloat = blurred ? 1 : 1.35
-    func tone(_ c: NSColor) -> NSColor { c.withAlphaComponent(min(1, c.alphaComponent * a)) }
-    gradient([(tone(ProWater.top), 0), (tone(ProWater.middle), 0.5), (tone(ProWater.bottom), 1)], shape, 90)
+    gradient([(ProWater.top, 0), (ProWater.middle, 0.5), (ProWater.bottom, 1)], shape, 90)
     NSGraphicsContext.saveGraphicsState()
     shape.addClip()
     // Light runs along the inside of the edge and gathers at the bottom.
@@ -264,7 +261,6 @@ final class ProBarView: NSView {
   static let height: CGFloat = 28
 
   let images: Bool
-  var blurred = true { didSet { needsDisplay = true } }
   var state = State() { didSet { if state != oldValue { needsDisplay = true } } }
   var act: ((Part) -> Void)?
   var seek: ((Double, Bool) -> Void)?
@@ -340,7 +336,7 @@ final class ProBarView: NSView {
 
   override func draw(_ dirtyRect: NSRect) {
     let dark = ProSkin.isDark
-    ProGlass.capsule(bounds, dark: dark, blurred: blurred)
+    ProGlass.capsule(bounds, dark: dark)
     let white = NSColor(white: 1, alpha: 0.96), y = bounds.midY, room = images ? 1 : ProBarPlan.room(bounds.width), small = 12 + 3 * room, large = 13.5 + 3.5 * room
     if !dark {
       // White on bright glass needs a fine edge.
@@ -688,7 +684,6 @@ final class ProBarHost: NSObject {
     guard let content = w.contentView else { return }
     let size = content.bounds.size, place = inner(size), roomy = border() >= ProBarView.height + 12
     bar.removeFromSuperview()
-    bar.blurred = false
     content.addSubview(bar, positioned: .above, relativeTo: nil)
     bar.frame = NSRect(x: place.minX, y: content.isFlipped ? size.height - place.maxY : place.minY, width: place.width, height: place.height)
     reserve(roomy ? 0 : Self.need + 4)
@@ -712,7 +707,6 @@ final class ProBarHost: NSObject {
       return p
     }()
     bar.removeFromSuperview()
-    bar.blurred = true
     let host = NSView(frame: NSRect(x: 0, y: 0, width: 400, height: ProBarView.height))
     if !ProSkin.isDark {
       let frost = ProGlass.frost(host.bounds.size, ProBarView.height / 2)

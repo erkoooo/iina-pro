@@ -908,7 +908,6 @@ final class ProCutter: NSObject, NSWindowDelegate {
     middle.setContentHuggingPriority(.init(1), for: .vertical)
     ProLook.add(stack, middle, gap: 10)
 
-    bar.blurred = false
     bar.translatesAutoresizingMaskIntoConstraints = false
     bar.heightAnchor.constraint(equalToConstant: ProBarView.height).isActive = true
     ProLook.add(stack, bar, gap: 12)
