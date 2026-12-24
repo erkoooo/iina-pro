@@ -1100,7 +1100,7 @@ final class ProCutter: NSObject, NSWindowDelegate {
       let cut = try ProMedia.intervals(track, sound, spans), name = url.deletingPathExtension().lastPathComponent, folder = try ProProgress.desktop()
       let job: ProTask, title: String
       if isTube {
-        job = try ProTubeJob(cut, video: track, edges: edges, format: kind, stem: name + " – 4x3 " + (kind == .pal ? "PAL" : "NTSC"), folder: folder)
+        job = try ProTubeJob(cut, video: track, edges: edges, format: kind, stem: kind.name(name), folder: folder)
         title = "4:3 für Röhre"
       } else {
         job = try ProJob(cut, edit: free(cut), stem: name + " – Schnitt", folder: folder)

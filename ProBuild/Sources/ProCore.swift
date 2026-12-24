@@ -1321,6 +1321,24 @@ enum ProTube: Int, CaseIterable {
   var pixel: (Int, Int) { self == .pal ? (16, 15) : (8, 9) }
   var title: String { self == .pal ? "576p PAL" : "480p NTSC" }
 
+  /// The name of the new film: "titanic.german.1997.1080p" becomes "titanic.german.1997.FS.-PAL". The old size is no longer true, FS stands for fullscreen.
+  func name(_ stem: String) -> String {
+    let end = self == .pal ? "-PAL" : "-NTSC"
+    guard !stem.hasSuffix(end) else { return stem }
+    let size = #"(?<![\p{L}\p{N}])(?:[1-9]\d{2,3}[pi](?:\d{2,3})?|[1-9]\d{2,3} ?[x×] ?[1-9]\d{2,3}|[248]k|(?:u|f)?hd)(?![\p{L}\p{N}])"#
+    guard let search = try? NSRegularExpression(pattern: size, options: .caseInsensitive) else { return stem + end }
+    var name = stem, there = stem.range(of: #"(?<![\p{L}\p{N}])FS(?![\p{L}\p{N}])"#, options: .regularExpression) != nil
+    let found = search.matches(in: stem, range: NSRange(stem.startIndex..., in: stem))
+    // From the end, so that the places in front of it stay where they are.
+    for (i, one) in found.enumerated().reversed() {
+      guard var range = Range(one.range, in: name) else { continue }
+      if i == 0, !there { name.replaceSubrange(range, with: "FS"); there = true; continue }
+      while range.lowerBound > name.startIndex, " ._-".contains(name[name.index(before: range.lowerBound)]) { range = name.index(before: range.lowerBound)..<range.upperBound }
+      name.removeSubrange(range)
+    }
+    return name + (name.hasSuffix(".FS") ? "." : "") + end
+  }
+
   /// 0.056: everything looks 5.6 % taller than it is. Below 0 it looks wider.
   static func stretch(_ size: CGSize, _ edges: ProEdges) -> Double {
     let w = Double(size.width) - Double(edges.left + edges.right), h = Double(size.height) - Double(edges.top + edges.bottom)

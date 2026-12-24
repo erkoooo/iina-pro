@@ -352,6 +352,10 @@ func movies(_ raster: URL, _ media: URL, _ work: URL) throws {
       let order = ["one": 0, "two": 1, "three": 2][name]!
       check(pixel[order] > 90 && pixel[(order + 1) % 3] < 90, "Clip \(order + 1) an der richtigen Stelle \(pixel)")
     }
+    for (old, new) in [("titanic.german.1997.1080p", "titanic.german.1997.FS.-PAL"), ("titanic", "titanic-PAL"), ("Mein Film 720p", "Mein Film FS-PAL"), ("film.2160p.UHD.BluRay.x264-abc", "film.FS.BluRay.x264-abc-PAL"),
+                       ("clip_1920x1080_60", "clip_FS_60-PAL"), ("film.4K", "film.FS.-PAL"), ("film.1080p60", "film.FS.-PAL"), ("titanic.german.1997.FS.-PAL", "titanic.german.1997.FS.-PAL"), ("film.FS.480p", "film.FS.-PAL"), ("Hdmi 100 Tage 1997", "Hdmi 100 Tage 1997-PAL")] {
+      check(ProTube.pal.name(old) == new, "Name für die Röhre: \(old) wird \(ProTube.pal.name(old))")
+    }
     calculations()
     try movies(URL(fileURLWithPath: CommandLine.arguments[4]), media, work)
     try engines(URL(fileURLWithPath: CommandLine.arguments[3]))

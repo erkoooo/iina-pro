@@ -130,12 +130,12 @@ neu_roehre() {
   ev 'get {role, name, description, position} of every UI element of window 1' | cut -c1-2500
   ev 'click button "Echtes 4:3" of window 1'; sleep 0.6; shot neu-roehre-echt 900; ev 'click button "Kompromiss" of window 1'; sleep 0.5; ev 'click button "Kopieren" of window 1'; sleep 0.4; echo "kopiert: $(pbpaste)"
   sleep 2; ev "$SAVE"; saved_ '*PAL*.mp4'; shot neu-roehre-fertig 700; ls -la "$K"
-  t info "$K/roehre – 4x3 PAL.mp4" | grep -q "720x576 gezeigt 768x576" && good "Datei für die Röhre" || bad "Datei für die Röhre"
+  t info "$K/roehre-PAL.mp4" | grep -q "720x576 gezeigt 768x576" && good "Datei für die Röhre" || bad "Datei für die Röhre"
   cut_ 79 52; shot neu-cut-frei 900; ev "$SAVE"; saved_ '*Schnitt.mp4'; type_ w "command down" 1; type_ w "command down" 1; fresh
   # A film in MKV with DTS: macOS reads neither, so the app repacks it first.
   opened "$(film dts fremd mkv)"; sleep 1; type_ c "command down, shift down" 5; shot neu-mkv 1000; t win | head -3; ls -la "$TMPDIR" | grep iinapro-film
   cut_ 191 52; ev "$SAVE"; saved_ 'fremd*.mp4'
-  t info "$K/fremd – 4x3 PAL.mp4" | tr '\n' ' ' | grep -q "720x576 gezeigt 768x576.*soun" && good "MKV mit DTS für die Röhre" || bad "MKV mit DTS für die Röhre"; sleep 7; type_ w "command down" 1; sleep 1; [ -z "$(ls "$TMPDIR" | grep iinapro-film)" ] && good "Zwischendatei ist weg" || bad "Zwischendatei liegt noch da"; type_ w "command down" 1; fresh
+  t info "$K/fremd-PAL.mp4" | tr '\n' ' ' | grep -q "720x576 gezeigt 768x576.*soun" && good "MKV mit DTS für die Röhre" || bad "MKV mit DTS für die Röhre"; sleep 7; type_ w "command down" 1; sleep 1; [ -z "$(ls "$TMPDIR" | grep iinapro-film)" ] && good "Zwischendatei ist weg" || bad "Zwischendatei liegt noch da"; type_ w "command down" 1; fresh
 }
 
 neu_liste() {

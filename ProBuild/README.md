@@ -65,6 +65,7 @@ Drei trainierte Netze liegen in der App und arbeiten ohne Internet: Robust Video
 - „Frei zuschneiden“: Ausschnitt und A/B als neues Video auf den Schreibtisch.
 - „4:3 für Röhre“: links die Schnittkanten, rechts das Video, wie es auf dem Fernseher ankommt. Was nicht weggeschnitten wird, wird auf genau 4:3 gestreckt, die Anzeige sagt um wie viel. „Kompromiss“ lässt höchstens etwa 6 % stehen (200 Pixel bei Full HD), „Echtes 4:3“ streckt gar nicht (240 Pixel).
 - Das neue Video hat 720 × 576 (PAL) oder 720 × 480 Zeilen (NTSC) mit den Pixeln des Fernsehers (16:15 oder 8:9), H.264 und AAC. Movian auf der PS3 liest nur die Größe und die Pixelform, keine Schnittkanten links und oben, darum wird wirklich zugeschnitten. Die Werte für HandBrake stehen darunter.
+- Die Datei heißt wie das Original mit „-PAL“ (oder „-NTSC“) am Ende. Eine Auflösung im Namen wird zu FS (Fullscreen): `titanic.german.1997.1080p.mp4` → `titanic.german.1997.FS.-PAL.mp4`.
 - „Kopieren“ legt die Werte für HandBrake in die Zwischenablage. „Speichern“ schreibt eine neue Datei auf den Schreibtisch, die Quelle bleibt unverändert. Es bleibt der Ton, der im Player zu hören ist.
 - A und B kommen aus dem Player oder werden im Fenster gesetzt. „Auswahl behalten“ oder „Auswahl entfernen“, die übrigen Teile schließen direkt aneinander an.
 - Filme, die macOS nicht selbst öffnet (MKV, TS, AVI …), werden vorher mit FFmpeg umgepackt (`ProRemux.c`), ohne das Bild neu zu kodieren. Die Zwischendatei verschwindet danach. Dasselbe gilt für „Liste zusammenfügen“.
