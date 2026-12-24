@@ -1,6 +1,6 @@
 ["macos-26-intel"]
 bauen teile fenster
-#35
+#36
 
 fein vier
 [nur bild]
