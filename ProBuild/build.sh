@@ -71,10 +71,33 @@ chmod +x deps/executable/youtube-dl
 ARCHS="${ONLY:-arm64 x86_64}" MORE=""
 # A quick build for one kind of Mac while testing.
 if [[ -n "${QUICK:-}" ]]; then ARCHS="${ONLY:-$(uname -m)}"; MORE="SWIFT_OPTIMIZATION_LEVEL=-Onone SWIFT_COMPILATION_MODE=singlefile -IDEBuildingContinueBuildingAfterErrors=YES"; fi
-# On some build machines a helper of Xcode falls asleep for ever. Then the build goes on where it was.
-make_app() { perl -e 'alarm shift; exec { $ARGV[0] } @ARGV' "$1" xcodebuild -project iina.xcodeproj -scheme iina -configuration Release -derivedDataPath "$TMP/out" MARKETING_VERSION=$V MACOSX_DEPLOYMENT_TARGET=12.0 CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=NO "ARCHS=$ARCHS" $MORE build; }
-again() { echo "OK noch einmal: Xcode hat nicht mehr geantwortet"; killall -9 ibtoold SWBBuildService swift-frontend xcodebuild 2>/dev/null || true; sleep 5; }
-make_app 2700 || { [[ $? == 142 ]] && again && make_app 2700; }
+# On some build machines a helper of Xcode falls asleep for ever. If nothing is written and nothing is compiled for four minutes, the build starts again and goes on where it was.
+make_app() {
+  local log="$TMP/xcode.log" pid show size=0 old=0 idle=0 code=0 end=0
+  : > "$log"
+  xcodebuild -project iina.xcodeproj -scheme iina -configuration Release -derivedDataPath "$TMP/out" MARKETING_VERSION=$V MACOSX_DEPLOYMENT_TARGET=12.0 CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=NO "ARCHS=$ARCHS" $MORE build > "$log" 2>&1 &
+  pid=$!
+  tail -n +1 -f "$log" &
+  show=$!
+  while kill -0 $pid 2>/dev/null; do
+    sleep 10
+    size=$(stat -f %z "$log")
+    if [[ "$size" == "$old" ]] && ! pgrep -x "swift-frontend|clang|ld|actool" >/dev/null; then idle=$((idle + 1)); else idle=0; fi
+    old=$size
+    if [[ $idle -ge 24 ]]; then
+      echo "OK noch einmal: Xcode antwortet nicht mehr"; ps -Ao pid,etime,time,comm | grep -iE "ibtool|xcodebuild|SWB|actool|coreml" | head -12
+      kill -9 $pid 2>/dev/null || true; killall -9 ibtoold ibtool SWBBuildService 2>/dev/null || true
+      code=142; break
+    fi
+  done
+  wait $pid || end=$?
+  [[ $code != 0 ]] || code=$end
+  sleep 2; kill $show 2>/dev/null || true; wait $show 2>/dev/null || true
+  return $code
+}
+MADE=0; make_app || MADE=$?
+for again in 1 2; do [[ $MADE == 142 ]] || break; MADE=0; make_app || MADE=$?; done
+[[ $MADE == 0 ]] || { echo "error: Xcode $MADE"; exit "$MADE"; }
 APP="$TMP/out/Build/Products/Release/IINA Pro.app"
 test "$CORE" = ok || { echo "error: Kerntests nicht bestanden"; exit 1; }
 test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Contents/Info.plist")" = local.iinapro.player
