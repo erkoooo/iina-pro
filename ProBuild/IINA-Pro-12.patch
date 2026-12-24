@@ -3166,7 +3166,7 @@ index 9f90d24..2dc932b 100644
    @try {
      tryBlock();
 diff --git a/iina/PlayerCore.swift b/iina/PlayerCore.swift
-index e64bd6f..42d7011 100644
+index e64bd6f..5bd2a26 100644
 --- a/iina/PlayerCore.swift
 +++ b/iina/PlayerCore.swift
 @@ -87,7 +87,7 @@ class PlayerCore: NSObject {
@@ -3442,14 +3442,15 @@ index e64bd6f..42d7011 100644
    }
  
    func setCrop(fromFilter filter: MPVFilter) {
-@@ -1522,46 +1582,15 @@ class PlayerCore: NSObject {
-   ///
+@@ -1523,45 +1583,16 @@ class PlayerCore: NSObject {
    /// This method will prompt the user to change IINA's video preferences if hardware decoding is set to `auto`.
    /// - Parameter filter: The filter to add.
-+  /// - Parameter first: Put it in front of the others.
    /// - Returns: `true` if the filter was successfully added, `false` otherwise.
 -  func addVideoFilter(_ filter: String) -> Bool {
-+  func addVideoFilter(_ filter: String, first: Bool = false) -> Bool {
++  func addVideoFilter(_ filter: String) -> Bool { addVideoFilter(filter, first: false) }
++
++  /// Add a video filter, `first` puts it in front of the others.
++  func addVideoFilter(_ filter: String, first: Bool) -> Bool {
      log("Adding video filter \(filter)...")
 -    // check hwdec
 -    let askHwdec: (() -> Bool) = {
@@ -3494,7 +3495,7 @@ index e64bd6f..42d7011 100644
      if !result {
        log("Failed to add video filter \(filter)", level: .warning)
      } else {
-@@ -1888,6 +1917,12 @@ class PlayerCore: NSObject {
+@@ -1888,6 +1919,12 @@ class PlayerCore: NSObject {
    func fileStarted(path: String) {
      guard info.state.active else { return }
      log("File started")
@@ -3507,7 +3508,7 @@ index e64bd6f..42d7011 100644
      info.justStartedFile = true
      info.disableOSDForFileLoading = true
      currentMediaIsAudio = .unknown
-@@ -1941,7 +1976,6 @@ class PlayerCore: NSObject {
+@@ -1941,7 +1978,6 @@ class PlayerCore: NSObject {
            try checkTicket(currentTicket)
            setTrack(1, forType: .sub)
          }
@@ -3515,7 +3516,7 @@ index e64bd6f..42d7011 100644
        } catch TicketExpiredError.ticketExpired {
          log("Background task stopping due to ticket expiration")
        } catch let err {
-@@ -2036,12 +2070,30 @@ class PlayerCore: NSObject {
+@@ -2036,12 +2072,30 @@ class PlayerCore: NSObject {
          AppDelegate.shared.noteNewRecentDocumentURL(url)
        }
      }
@@ -3547,7 +3548,7 @@ index e64bd6f..42d7011 100644
      // if receive end-file when loading file, might be error
      // wait for idle
      if info.state == .loading || info.state == .starting {
-@@ -2060,12 +2112,14 @@ class PlayerCore: NSObject {
+@@ -2060,12 +2114,14 @@ class PlayerCore: NSObject {
  
    func aidChanged() {
      guard info.state.active else { return }
@@ -3563,7 +3564,7 @@ index e64bd6f..42d7011 100644
    }
  
    func chapterChanged() {
-@@ -2134,6 +2188,7 @@ class PlayerCore: NSObject {
+@@ -2134,6 +2190,7 @@ class PlayerCore: NSObject {
        }
      }
      if info.state != .loading {
@@ -3571,7 +3572,7 @@ index e64bd6f..42d7011 100644
        log("Playback has stopped")
        info.state = .idle
        postNotification(.iinaPlayerStopped)
-@@ -2189,7 +2244,8 @@ class PlayerCore: NSObject {
+@@ -2189,7 +2246,8 @@ class PlayerCore: NSObject {
      // restart even while paused. See issue #5337.
      syncUI(.time)
      reloadSavedIINAfilters()
@@ -3581,7 +3582,7 @@ index e64bd6f..42d7011 100644
      // The new video's size is guaranteed to be available. Reset the flags used for window resizing.
      // We can't put this in MPV_EVENT_VIDEO_RECONFIG because it can be emitted with the old video's size
      // after switching to a new video.
-@@ -2207,6 +2263,8 @@ class PlayerCore: NSObject {
+@@ -2207,6 +2265,8 @@ class PlayerCore: NSObject {
      // No need to refresh if playback is being stopped. Must not attempt to refresh if mpv is
      // terminating as accessing mpv once shutdown has been initiated can trigger a crash.
      guard info.state.active else { return }
@@ -3590,7 +3591,7 @@ index e64bd6f..42d7011 100644
      mainWindow.videoView.refreshEdrMode()
    }
  
-@@ -2319,9 +2377,10 @@ class PlayerCore: NSObject {
+@@ -2319,9 +2379,10 @@ class PlayerCore: NSObject {
  
    func vidChanged() {
      guard info.state.active else { return }
@@ -3602,7 +3603,7 @@ index e64bd6f..42d7011 100644
    }
  
    func windowScaleChanged() {
-@@ -2476,11 +2535,14 @@ class PlayerCore: NSObject {
+@@ -2476,11 +2537,14 @@ class PlayerCore: NSObject {
        AppDelegate.shared.openURLWindow.close()
      }
      if info.state == .loaded {
@@ -3618,7 +3619,7 @@ index e64bd6f..42d7011 100644
          mainWindow.toggleWindowFullScreen()
        }
      }
-@@ -2498,6 +2560,7 @@ class PlayerCore: NSObject {
+@@ -2498,6 +2562,7 @@ class PlayerCore: NSObject {
  
    @objc func syncUITime() {
      syncUI(.time)
@@ -3626,7 +3627,7 @@ index e64bd6f..42d7011 100644
    }
    
    func syncUI(_ options: [SyncUIOption]) {
-@@ -2699,6 +2762,8 @@ class PlayerCore: NSObject {
+@@ -2699,6 +2764,8 @@ class PlayerCore: NSObject {
          track.demuxChannels = mpv.getString(MPVProperty.trackListNDemuxChannels(index))
          track.demuxSamplerate = mpv.getInt(MPVProperty.trackListNDemuxSamplerate(index))
  
@@ -3635,7 +3636,7 @@ index e64bd6f..42d7011 100644
          // add to lists
          switch track.type {
          case .audio:
-@@ -2876,7 +2941,8 @@ class PlayerCore: NSObject {
+@@ -2876,7 +2943,8 @@ class PlayerCore: NSObject {
        switch label {
        case Constants.FilterName.crop:
          info.cropFilter = filter
@@ -3645,7 +3646,7 @@ index e64bd6f..42d7011 100644
        case Constants.FilterName.flip:
          info.flipFilter = filter
        case Constants.FilterName.mirror:
-@@ -2976,3 +3042,98 @@ extension PlayerCore: FFmpegControllerDelegate {
+@@ -2976,3 +3044,98 @@ extension PlayerCore: FFmpegControllerDelegate {
      }
    }
  }

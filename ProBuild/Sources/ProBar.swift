@@ -60,23 +60,11 @@ extension NSColor {
 
 // MARK: - Drawing
 
-/// The light glass, four versions of the same idea. The numbers are those of the sketch.
-struct ProLight {
-  struct Tone { var colour: UInt32, alpha: CGFloat }
-  var top: Tone, middle: Tone, bottom: Tone, glow: Tone
-  /// The shine at its upper and lower edge, and its share of the height.
-  var shine: (CGFloat, CGFloat), height: CGFloat
-  var rim: (CGFloat, CGFloat)
-
-  static let gloss = ProLight(top: Tone(colour: 0xBCC8E8, alpha: 0.8), middle: Tone(colour: 0x7082B6, alpha: 0.74), bottom: Tone(colour: 0x8CB0E2, alpha: 0.82),
-                              glow: Tone(colour: 0xC8E2FF, alpha: 0.7), shine: (0.66, 0.06), height: 0.45, rim: (1, 0.6))
-  static let aqua = ProLight(top: Tone(colour: 0xBED8FC, alpha: 0.74), middle: Tone(colour: 0x5C92DE, alpha: 0.62), bottom: Tone(colour: 0x7ED4FC, alpha: 0.8),
-                             glow: Tone(colour: 0xC4F4FF, alpha: 0.85), shine: (0.74, 0.06), height: 0.45, rim: (1, 0.8))
-  static let blue = ProLight(top: Tone(colour: 0x80B8F8, alpha: 0.86), middle: Tone(colour: 0x1C68DC, alpha: 0.84), bottom: Tone(colour: 0x54C4FF, alpha: 0.94),
-                             glow: Tone(colour: 0xBEF4FF, alpha: 0.9), shine: (0.8, 0.1), height: 0.45, rim: (1, 0.75))
-  static let water = ProLight(top: Tone(colour: 0xE2ECFF, alpha: 0.3), middle: Tone(colour: 0x96B0E2, alpha: 0.2), bottom: Tone(colour: 0xB0E6FF, alpha: 0.42),
-                              glow: Tone(colour: 0xA0EBFF, alpha: 0.75), shine: (0.62, 0.02), height: 0.36, rim: (1, 0.9))
-  static let current = water
+/// The light glass: a drop of water, almost clear, with shine and a bright edge.
+enum ProWater {
+  static let top = NSColor(pro: 0xE2ECFF, 0.3), middle = NSColor(pro: 0x96B0E2, 0.2), bottom = NSColor(pro: 0xB0E6FF, 0.42), glow = NSColor(pro: 0xA0EBFF, 0.75)
+  /// How much of the frosted layer lies below it. Without any of it nobody could read white signs on a white window.
+  static let frost: CGFloat = 0.5
 }
 
 enum ProGlass {
@@ -153,17 +141,29 @@ enum ProGlass {
       }
       return
     }
-    // Clear light glass like water: bright at the edges, a shine on the upper half and light that gathers at the bottom.
-    let look = ProLight.current, a: CGFloat = blurred ? 1 : 1.35
-    func tone(_ c: ProLight.Tone) -> NSColor { NSColor(pro: c.colour, min(1, c.alpha * a)) }
-    gradient([(tone(look.top), 0), (tone(look.middle), 0.5), (tone(look.bottom), 1)], shape, 90)
+    // In full screen there is no frosted layer, so the colours have to be a little stronger.
+    let a: CGFloat = blurred ? 1 : 1.35
+    func tone(_ c: NSColor) -> NSColor { c.withAlphaComponent(min(1, c.alphaComponent * a)) }
+    gradient([(tone(ProWater.top), 0), (tone(ProWater.middle), 0.5), (tone(ProWater.bottom), 1)], shape, 90)
     NSGraphicsContext.saveGraphicsState()
     shape.addClip()
-    let glow = NSColor(pro: look.glow.colour, look.glow.alpha), deep: CGFloat = 9
-    NSGradient(colors: [glow.withAlphaComponent(0), glow.withAlphaComponent(look.glow.alpha * 0.32), glow], atLocations: [0, 0.55, 1], colorSpace: .sRGB)?
+    // Light runs along the inside of the edge and gathers at the bottom.
+    NSGraphicsContext.saveGraphicsState()
+    let light = NSShadow(), outside = NSBezierPath(rect: r.insetBy(dx: -20, dy: -20))
+    light.shadowColor = NSColor(white: 1, alpha: 0.6)
+    light.shadowBlurRadius = 6
+    light.shadowOffset = .zero
+    light.set()
+    outside.append(NSBezierPath(roundedRect: r, xRadius: r.height / 2, yRadius: r.height / 2))
+    outside.windingRule = .evenOdd
+    NSColor.black.setFill()
+    outside.fill()
+    NSGraphicsContext.restoreGraphicsState()
+    let glow = ProWater.glow, deep: CGFloat = 8
+    NSGradient(colors: [glow.withAlphaComponent(0), glow.withAlphaComponent(glow.alphaComponent * 0.32), glow], atLocations: [0, 0.55, 1], colorSpace: .sRGB)?
       .draw(in: NSRect(x: r.minX, y: r.maxY - deep, width: r.width, height: deep), angle: 90)
-    let shine = NSRect(x: r.minX + 7, y: r.minY + 1.6, width: max(1, r.width - 14), height: r.height * look.height)
-    gradient([(NSColor(white: 1, alpha: look.shine.0), 0), (NSColor(white: 1, alpha: look.shine.1), 1)],
+    let shine = NSRect(x: r.minX + 7, y: r.minY + 1.6, width: max(1, r.width - 14), height: r.height * 0.36)
+    gradient([(NSColor(white: 1, alpha: 0.62), 0), (NSColor(white: 1, alpha: 0.02), 1)],
              NSBezierPath(roundedRect: shine, xRadius: min(9, shine.height / 2), yRadius: min(9, shine.height / 2)), 90)
     NSGraphicsContext.restoreGraphicsState()
     NSGraphicsContext.saveGraphicsState()
@@ -171,7 +171,7 @@ enum ProGlass {
     ring.append(NSBezierPath(roundedRect: inner, xRadius: inner.height / 2, yRadius: inner.height / 2))
     ring.windingRule = .evenOdd
     ring.addClip()
-    NSGradient(colors: [NSColor(white: 1, alpha: look.rim.0), NSColor(white: 1, alpha: 0.2), NSColor(white: 1, alpha: look.rim.1)], atLocations: [0, 0.45, 1], colorSpace: .sRGB)?
+    NSGradient(colors: [NSColor(white: 1, alpha: 1), NSColor(white: 1, alpha: 0.2), NSColor(white: 1, alpha: 0.9)], atLocations: [0, 0.45, 1], colorSpace: .sRGB)?
       .draw(in: r, angle: 90)
     NSGraphicsContext.restoreGraphicsState()
   }
@@ -708,6 +708,7 @@ final class ProBarHost: NSObject {
     let host = NSView(frame: NSRect(x: 0, y: 0, width: 400, height: ProBarView.height))
     if !ProSkin.isDark {
       let frost = ProGlass.frost(host.bounds.size, ProBarView.height / 2)
+      frost.alphaValue = ProWater.frost
       frost.autoresizingMask = [.width, .height]
       host.addSubview(frost)
     }

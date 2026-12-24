@@ -806,14 +806,14 @@ final class ProCutter: NSObject, NSWindowDelegate {
     same.state = .on
     ProLook.add(stack, ProLook.row([mode, ProLook.space(), ProLook.label("Leertaste: abspielen · Pfeile: ein Bild weiter", 12, dim: true)]), gap: 10)
 
-    let note = ProLook.label("Außerhalb der Linie kann die Röhre etwas verschlucken", 11, dim: true)
+    let note = ProLook.label("Außerhalb der Linie ist oft nichts zu sehen", 11, dim: true)
     note.alignment = .center
     let info = NSStackView(views: [ProLook.label("So kommt es auf dem Fernseher an", 12, dim: true), tube, note, pair("Gestreckt", stretch), pair("Es bleiben", rest)])
     info.orientation = .vertical
     info.alignment = .leading
     info.spacing = 8
     for v in info.arrangedSubviews { v.widthAnchor.constraint(equalTo: info.widthAnchor).isActive = true }
-    info.widthAnchor.constraint(equalToConstant: 330).isActive = true
+    info.widthAnchor.constraint(equalToConstant: 306).isActive = true
     info.setHuggingPriority(.required, for: .vertical)
     right = info
     let middle = ProLook.row([stage, info], spacing: 16)
@@ -974,6 +974,7 @@ final class ProCutter: NSObject, NSWindowDelegate {
     tube.part = stage.frameView.part
     let on = a > 0 && b > a, time = spans.reduce(0.0) { $0 + max(0, $1.end - $1.start) }
     live.range = on && keep.selectedSegment == 0 ? (a, b) : nil
+    keep.isEnabled = on
     let clock = time < 60 ? String(format: "%.1f s", time).replacingOccurrences(of: ".", with: ",") : ProGlass.time(time)
     status.stringValue = "Neues Video: " + (isTube ? "\(ProTube.width) × \(kind.lines)" : "\(r.w) × \(r.h)") + ", " + clock
     guard isTube else { return }

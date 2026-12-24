@@ -1,6 +1,8 @@
 # IINA Pro 1.4
 
-Basis: IINA 1.4.1 mit dem Patch `IINA-Pro-12.patch` und den Dateien in `Sources`. Gebaut wird automatisch bei jedem Upload in den Zweig `iina-pro-1.4`. Die Zweige `iina-pro-1.0` und `iina-pro-1.1` bleiben unverändert.
+Basis: IINA 1.4.1 mit dem Patch `IINA-Pro-12.patch` und den Dateien in `Sources`. Gebaut wird automatisch bei jedem Upload in den Zweig `iina-pro-1.4`. Die Zweige älterer Fassungen bleiben unverändert.
+
+Die Nummer steht nur in `build.sh`. Große Neuerungen: 1.3 → 1.4. Kleine Änderungen: 1.4 → 1.4.1, dafür reicht ein kurzer Bau mit `[kurz]` und dem Teil der Tests, der dazu gehört.
 
 ## Zwei Abspieler
 
@@ -13,11 +15,32 @@ Basis: IINA 1.4.1 mit dem Patch `IINA-Pro-12.patch` und den Dateien in `Sources`
 
 ## Leiste
 
-- Erscheint nur mit der Maus am unteren Rand. Im Fenster schwebt sie 8 Punkte unter dem Bild. Ist dort kein Platz, rutscht das Fenster hoch oder wird kleiner und geht danach zurück.
+- Erscheint nur, wenn die Maus dort steht, wo die Leiste selbst liegt: im Fenster 8 Punkte unter dem Bild, im Vollbild am unteren Rand. Über dem Bild bleibt alles frei. Ist unter dem Fenster kein Platz, reicht der unterste Rand des Bildes, dann rutscht das Fenster hoch oder wird kleiner und geht danach zurück.
 - Im Vollbild liegt sie im schwarzen Rand. Gibt es keinen, wird das Bild kurz etwas kleiner.
+- Die Balken für Lautstärke und Zeit sind immer genau gleich lang (`ProBarPlan`). In kleinen Fenstern werden die Knöpfe kleiner, in den kleinsten entfällt die Restzeit.
 - Der Glastropfen erscheint nur unter der Maus, bei der Zeit oder bei der Lautstärke. A und B lassen sich verschieben. Mausrad über dem Ton ändert die Lautstärke.
 - Skins: „IINA Pro Hell“, „IINA Pro Dunkel“, „IINA Original“. Rechtsklick auf die Leiste, Menü „IINA Pro → Leiste“ oder Einstellungen → IINA Pro.
-- Titel und Dateileiste erscheinen nur mit der Maus am oberen Rand. Rechtsklick auf das Video öffnet ein Menü.
+- Name und Fensterknöpfe erscheinen mit der Maus ganz oben. Die Dateileiste (Finder, Tags, Verschieben, Kopieren, Papierkorb) kommt erst, wenn das Bild einmal angeklickt wurde, und gilt bis zum nächsten Video.
+- Rechtsklick auf das Video hält an und spielt weiter. Das Menü liegt auf der Leiste.
+
+## Zuschneiden im Player
+
+- Video → Zuschneiden: eine Form oder „Eigener …“ mit einem Rahmen über dem Bild. An allen Kanten und Ecken ziehen, innen verschieben, außen neu aufziehen oder die Pixel eintippen. Enter übernimmt, Escape stellt alles wieder her.
+- Gerechnet wird mit dem, was man sieht, und erst am Ende mit den Pixeln der Datei (`ProSource`). So stimmen auch gedrehte, gespiegelte und Videos mit breiten Pixeln.
+- Ein Zuschnitt gehört nur zu seinem Video. Das nächste kommt ganz, das alte hat seinen Zuschnitt noch.
+- Kleine Fenster werden dafür größer und danach wieder klein.
+
+## Crop & Cut (⌘⇧C)
+
+- „Frei zuschneiden“: Ausschnitt und A/B als neues Video auf den Schreibtisch.
+- „4:3 für Röhre“: links die Schnittkanten, rechts das Video, wie es auf dem Fernseher ankommt. Was nicht weggeschnitten wird, wird auf genau 4:3 gestreckt, die Anzeige sagt um wie viel. „Kompromiss“ lässt höchstens etwa 6 % stehen (200 Pixel bei Full HD), „Echtes 4:3“ streckt gar nicht (240 Pixel).
+- Das neue Video hat 720 × 576 (PAL) oder 720 × 480 Zeilen (NTSC) mit den Pixeln des Fernsehers (16:15 oder 8:9), H.264 und AAC. Movian auf der PS3 liest nur die Größe und die Pixelform, keine Schnittkanten links und oben, darum wird wirklich zugeschnitten. Die Werte für HandBrake stehen darunter.
+- Liest alles, was AVFoundation exportieren kann, vor allem MP4 und MOV.
+
+## Liste zusammenfügen
+
+- Knopf unter der Wiedergabeliste: alle Videos in dieser Reihenfolge als `merged-24.12.26-05.06h.mp4` auf den Schreibtisch.
+- Sind alle Videos gleich aufgebaut, werden sie nur aneinandergehängt, das dauert Sekunden und verliert nichts. Sonst bestimmt das breiteste die Form und das höchste die Höhe, die anderen bekommen schwarze Balken. Nichts wird abgeschnitten.
 
 ## Prompts und Referenzen
 

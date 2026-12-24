@@ -57,7 +57,7 @@ mp2-ton.ts mpv
 hevc.ts mpv
 ac3.m2ts Apple
 truehd.mp4 mpv
-high10.mp4 mpv
+high10.mp4
 h264.mkv mpv
 vp9.webm mpv
 wmv.wmv mpv
