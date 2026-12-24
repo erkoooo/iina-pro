@@ -7,6 +7,7 @@ on:
     paths: ['ProBuild/lab/start.txt']
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: iina-pro-lab-${{ github.sha }}
 jobs:
@@ -15,12 +16,15 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       os: ${{ steps.read.outputs.os }}
+      use: ${{ steps.read.outputs.use }}
     steps:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
       - id: read
-        run: echo "os=$(sed -n 1p ProBuild/lab/start.txt)" >> "$GITHUB_OUTPUT"
+        run: |
+          echo "os=$(sed -n 1p ProBuild/lab/start.txt)" >> "$GITHUB_OUTPUT"
+          echo "use=$(sed -n 4p ProBuild/lab/start.txt)" >> "$GITHUB_OUTPUT"
   lab:
     needs: plan
     strategy:
@@ -33,7 +37,24 @@ jobs:
       - uses: actions/checkout@v5
         with:
           persist-credentials: false
+      # The app of an earlier experiment, so that it is not built again.
+      - uses: actions/download-artifact@v6
+        if: needs.plan.outputs.use
+        with:
+          pattern: labor-app*
+          merge-multiple: true
+          path: ProBuild
+          run-id: ${{ needs.plan.outputs.use }}
+          github-token: ${{ github.token }}
       - run: |
           SDK=$( (ls -d /Applications/Xcode_26*.app /Applications/Xcode_27*.app 2>/dev/null || ls -d /Applications/Xcode*.app) | grep -iv beta | sort -V | tail -1)
           export DEVELOPER_DIR="$SDK/Contents/Developer"
           bash ProBuild/lab/run.sh "$(sed -n 2p ProBuild/lab/start.txt)" "$RUNNER_TEMP/lab"
+      - uses: actions/upload-artifact@v6
+        if: ${{ always() && !needs.plan.outputs.use }}
+        continue-on-error: true
+        with:
+          name: labor-app-${{ matrix.os }}
+          path: ProBuild/IINA-Pro-*.dmg
+          if-no-files-found: ignore
+          retention-days: 3
