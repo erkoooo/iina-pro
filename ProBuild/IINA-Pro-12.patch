@@ -2568,7 +2568,7 @@ index a769ee4..a63195f 100644
      /// (although for some reason it is the opposite for `ESC`, `TAB`, `ENTER` or `RETURN`).
      /// Need to add an explicit check here for arrow keys to ensure that they always work when desired.
 diff --git a/iina/MainWindowController.swift b/iina/MainWindowController.swift
-index 17234a4..f3e310b 100644
+index 17234a4..163d868 100644
 --- a/iina/MainWindowController.swift
 +++ b/iina/MainWindowController.swift
 @@ -7,6 +7,7 @@
@@ -2924,7 +2924,7 @@ index 17234a4..f3e310b 100644
      pipStatus = .inPIP
      showUI()
  
-@@ -3257,3 +3376,164 @@ extension MainWindowController: PIPViewControllerDelegate {
+@@ -3257,3 +3376,167 @@ extension MainWindowController: PIPViewControllerDelegate {
  protocol SidebarViewController {
    var downShift: CGFloat { get set }
  }
@@ -2958,6 +2958,9 @@ index 17234a4..f3e310b 100644
 +    cropper.done = { [weak self] in
 +      self?.proCropper = nil
 +      self?.isInInteractiveMode = false
++      // The system draws the title anew when a window can be resized again, and then it would stay over the picture.
++      self?.titleTextField?.alphaValue = 0
++      DispatchQueue.main.async { self?.hideUI(force: true) }
 +    }
 +    cropper.begin()
 +  }
