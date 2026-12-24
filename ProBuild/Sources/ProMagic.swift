@@ -420,7 +420,8 @@ final class ProMagicMenu: NSObject, NSMenuDelegate {
       menu.addItem(.separator())
       add(menu, "Als 4K speichern", enabled: film) { ProRender.save(p, four: true) }
       add(menu, "Alle Effekte aus", enabled: film && !wish.plain) { p.magic.clear() }
-      if ProMagic.test {
+      // With the option key held down the numbers are there in every version.
+      if ProMagic.test || NSEvent.modifierFlags.contains(.option) {
         menu.addItem(.separator())
         add(menu, "Messwerte …", enabled: film) { p.magic.measure() }
       }

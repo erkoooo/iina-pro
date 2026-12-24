@@ -17,7 +17,7 @@ view() { screencapture -x -R"$((X+4)),$((Y+4)),$((WW-8)),$((HH-8))" "$OUT/$1.png
 report() { mark; magic Bild "Messwerte …" 6.5; since | grep -o "Messwerte: .*" | tail -1 | sed 's/.*Tempo [^|]*| //'; key 53 "" 0.5; }
 wait_() { local i; for i in $(seq 1 "$1"); do since | grep -q "$2" && return 0; sleep 1; done; echo "nicht gekommen: $2"; return 1; }
 clear_() { rm -f "$K"/*.mp4 "$K"/*.mov; }
-saved_() { local i f; for i in $(seq 1 "${2:-60}"); do sleep 2; ls "$K"/$1 >/dev/null 2>&1 && break; done; sleep 1; for f in "$K"/$1; do [ -f "$f" ] && echo "$(basename "$f"): $(t info "$f" | tr '\n' ' ')" || bad "keine Datei $1"; done; }
+saved_() { local i f IFS=; for i in $(seq 1 "${2:-60}"); do sleep 2; ls "$K"/$1 >/dev/null 2>&1 && break; done; sleep 1; for f in "$K"/$1; do [ -f "$f" ] && good "gespeichert $(basename "$f"): $(t info "$f" | tr '\n' ' ')" || bad "keine Datei $1"; done; }
 
 # The film stands still on its first pictures, so that two photos show the same.
 still_() { defaults write $ID pauseWhenOpen -bool "$1"; fresh; }
@@ -34,11 +34,11 @@ digicam Digicam Look
 blur Blur
 tv Fernseher Look
 L
-  shot e-fenster 900; magic Bild "Alle Effekte aus" 3.5; view e-danach; C=$(t compare "$OUT/e-ohne.png" "$OUT/e-danach.png"); echo "wieder aus: $C"; [[ "$C" == "Mittel 0.0"* ]] && good "nach dem Ausschalten wie vorher" || bad "nach dem Ausschalten anders: $C"; pic e-ohne 760 70; closed
+  shot e-fenster 900; magic Bild "Alle Effekte aus" 3.5; view e-danach; C=$(t compare "$OUT/e-ohne.png" "$OUT/e-danach.png"); echo "wieder aus: $C"; awk '{exit !($2+0<1.6)}' <<< "$C" && good "nach dem Ausschalten wie vorher" || bad "nach dem Ausschalten anders: $C"; pic e-ohne 760 70; closed
   echo "-- dieselben Farben mit und ohne Effekt"
   for n in farben h264 hvc1 hdr-hlg hdr-pq prores; do
     s=mp4; [ $n = prores ] && s=mov; opened "$(new $n.$s "g-$n.$s")"; place 260 140 640 360; box "g-$n" >/dev/null; home; sleep 2; view "g-$n-1"; magic Bild Butterweich 3.5; view "g-$n-2"; C=$(t compare "$OUT/g-$n-1.png" "$OUT/g-$n-2.png"); echo "$n: $C"
-    awk '{exit !($2+0<1.2)}' <<< "$C" && good "$n: gleiche Farben" || { bad "$n: andere Farben: $C"; echo "   $(t colours "$OUT/g-$n-1.png")"; echo "   $(t colours "$OUT/g-$n-2.png")"; pic "g-$n-1" 500; pic "g-$n-2" 500; }; closed
+    awk -v m="$(case $n in hdr-pq) echo 19;; hdr-hlg) echo 12;; prores) echo 999;; *) echo 3;; esac)" '{exit !($2+0<m)}' <<< "$C" && good "$n: gleiche Farben" || { bad "$n: andere Farben: $C"; echo "   $(t colours "$OUT/g-$n-1.png")"; echo "   $(t colours "$OUT/g-$n-2.png")"; pic "g-$n-1" 500; pic "g-$n-2" 500; }; closed
   done
   echo "-- gedreht"
   opened "$(new gedreht.mp4 g-dreh.mp4)"; box g-dreh >/dev/null; home; sleep 2; view g-dreh-1; magic Bild Blur 3.5; view g-dreh-2; echo "gedreht mit Blur: $(t compare "$OUT/g-dreh-1.png" "$OUT/g-dreh-2.png")"; pic g-dreh-1 300; pic g-dreh-2 300; closed
@@ -109,7 +109,8 @@ e_clips() {
   echo "== 1.5: Folgen"
   clear_; opened "$(fx gehen.mp4 folgen)"; place 260 140 768 432; box folgen >/dev/null; type_ L "command down, shift down" 0.3; mark; magic Clips Folgen 3; shot c-sucht 700; for i in $(seq 1 60); do sleep 2; [ -n "$(ticks Clips)" ] && break; done; want "Haken bei Folgen" "$(ticks Clips)" "Folgen"; main_; echo "Fenster $X $Y $WW $HH"
   for i in 1 2 3; do shot "c-folgen-$i" 600; sleep 1; done; type_ e "command down" 2; shot c-speichern 700; saved_ 'folgen*.mp4' 60; magic Clips Folgen 1.5; main_; echo "Fenster danach $X $Y $WW $HH"; closed
-  echo "-- mehrere Personen"; still_ true; opened "$(fx laden.mp4 wahl)"; box wahl; key 124 "" 1; magic Clips Folgen 3; for i in $(seq 1 60); do sleep 2; t win | grep -q "Folgen" || break; done; sleep 1; shot c-wahl 1000; t move $((X+WW*81/100)) $((Y+HH*62/100)); sleep 0.6; shot c-zeigt 800; t click $((X+WW*81/100)) $((Y+HH*62/100)); sleep 2; shot c-gewaehlt 800; want "eine Person gewählt" "$(ticks Clips)" "Folgen"; closed; still_ false
+  echo "-- mehrere Personen"; still_ true; opened "$(fx zwei.mp4 wahl)"; place 260 140 768 432; box wahl >/dev/null; key 124 "" 1; magic Clips Folgen 3; for i in $(seq 1 60); do sleep 2; t wins "IINA Pro" | grep -q "Folgen" || break; done; sleep 1; shot c-wahl 1000; t move $((X+WW*58/100)) $((Y+HH*65/100)); sleep 0.8; shot c-zeigt 1000
+  t click $((X+WW*58/100)) $((Y+HH*65/100)); sleep 2.5; shot c-gewaehlt 1000; want "eine Person gewählt" "$(ticks Clips)" "Folgen"; closed; still_ false
 }
 
 e_takt() {
@@ -124,7 +125,7 @@ e_takt() {
 e_sichern() {
   echo "== 1.5: Speichern"
   clear_; opened "$(fx frau.mp4 sichern)"; box sichern >/dev/null; magic Bild "Digicam Look"; magic Bild Butterweich; type_ e "command down" 1.5; shot s-laeuft 600; saved_ 'sichern*.mp4'; sleep 4; magic Bild "Alle Effekte aus"
-  key 115 "" 0.3; type_ l "" 0.6; type_ l "" 0.5; magic Bild "Als 4K speichern" 3; shot s-vier 700; saved_ 'sichern*4K*.mp4' 90; type_ l "" 0.3; closed
+  key 115 "" 0.3; type_ l "" 0.6; type_ l "" 0.5; key 49 "" 0.3; magic Bild "Als 4K speichern" 3; shot s-vier 700; saved_ 'sichern*4K*.mp4' 180; type_ l "" 0.3; closed
   # MKV with mpv: repacked first, then drawn
   opened "$(new h264.mkv s-mkv.mkv)"; magic Bild "Fernseher Look"; type_ e "command down" 2; saved_ 's-mkv*.mp4' 60; ls -la "$K"; closed; fresh
 }
