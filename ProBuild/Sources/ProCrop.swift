@@ -608,7 +608,7 @@ extension ProCopy {
 }
 
 /// Repacking with a progress window.
-private final class ProOpening: ProTask {
+final class ProOpening: ProTask {
   private(set) var copy: ProCopy?
   private let source: URL, sound: Int, lock = NSLock()
   private var stopped = false

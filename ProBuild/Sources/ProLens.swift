@@ -428,7 +428,7 @@ final class ProSmooth {
   /// What lies between the time in the file and the time of the film.
   private let lead: Double
   private let queue = DispatchQueue(label: "IINAPro.smooth", qos: .userInitiated), lock = NSCondition()
-  private var ring = [Pair](), run = 0, place = 0.0, round: (Double, Double)?, spare = [MTLTexture](), closed = false
+  private var ring = [Pair](), run = 0, place = 0.0, round: (Double, Double)?, spare = [MTLTexture](), closed = false, finished = false
   private let most: Int
   /// How long the last pair took, in seconds.
   private(set) var effort = 0.0
@@ -438,10 +438,13 @@ final class ProSmooth {
     (self.asset, self.track, self.gpu) = (asset, track, gpu)
     brush = ProBrush(gpu)
     plain = track.hasMediaCharacteristic(.containsHDRVideo)
-    let map = track.segments.first { !$0.isEmpty }?.timeMapping
-    lead = map.map { ($0.target.start - $0.source.start).seconds } ?? 0
+    lead = Self.lead(track)
     // Large pictures need a lot of memory.
     most = track.naturalSize.width * track.naturalSize.height > 4_000_000 ? 4 : 7
+  }
+
+  static func lead(_ track: AVAssetTrack) -> Double {
+    track.segments.first { !$0.isEmpty }.map { ($0.timeMapping.target.start - $0.timeMapping.source.start).seconds } ?? 0
   }
 
   /// Starts again at another place.
@@ -450,10 +453,17 @@ final class ProSmooth {
     run += 1
     let mine = run
     ring = []
+    finished = false
     place = second
     lock.broadcast()
     lock.unlock()
-    queue.async { [weak self] in self?.work(mine, second) }
+    queue.async { [weak self] in
+      guard let self = self else { return }
+      self.work(mine, second)
+      self.lock.lock()
+      if self.run == mine { self.finished = true }
+      self.lock.unlock()
+    }
   }
 
   func close() {
@@ -483,6 +493,19 @@ final class ProSmooth {
     if i > 0 { ring.removeFirst(i); lock.broadcast() }
     let pair = ring[0]
     return (pair, Float(max(0, min(1, (second - pair.from) / max(0.001, pair.to - pair.from)))))
+  }
+
+  /// The same, but it waits until the pair is there. nil: the film is over.
+  func wait(_ second: Double) -> (Pair, Float)? {
+    for _ in 0..<6000 {
+      if let found = at(second) { return found }
+      lock.lock()
+      let over = closed || finished && ring.isEmpty
+      lock.unlock()
+      if over { return nil }
+      Thread.sleep(forTimeInterval: 0.005)
+    }
+    return nil
   }
 
   /// How many pairs are ready.

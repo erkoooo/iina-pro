@@ -1,2 +1,2 @@
-["macos-26-intel", "macos-15"]
+["macos-26-intel"]
 linse

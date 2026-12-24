@@ -18,6 +18,7 @@ enum ProShader {
 #define luma(c) dot((c), vec3(0.299, 0.587, 0.114))
 vec3 toYUV(vec3 c) { float y = luma(c); return vec3(y, c.b - y, c.r - y); }
 vec3 toRGB(vec3 c) { float r = c.x + c.z, b = c.x + c.y; return vec3(r, (c.x - 0.299 * r - 0.114 * b) / 0.587, b); }
+vec2 turned(vec2 p, float n) { return n < 0.5 ? p : n < 1.5 ? vec2(p.y, 1.0 - p.x) : n < 2.5 ? 1.0 - p : vec2(1.0 - p.y, p.x); }
 float bell(float x, float s) { return exp(-0.5 * x * x / (s * s)); }
 float dct(float k, float n) { return (k < 0.5 ? 0.35355339 : 0.5) * cos((2.0 * n + 1.0) * k * 0.19634954); }
 vec2 noise(vec2 p, float t) {
@@ -254,10 +255,19 @@ vec2 p = (pos - 0.5) * k0.w + 0.5, q = p; float d = 1.0, h = 0.0, back = 0.0, ro
 for (int i = 0; i <= 40; i++) { d = 1.0 - float(i) / 40.0; q = p + k0.xy * (d - k0.z); h = T(DEPTH1, q).x; if (h >= d) break; back = h; room = d - h; }
 float jump = h - d; vec2 near = p + k0.xy * (mix(d, d + 0.025, jump / max(jump + room, 1e-4)) - k0.z), far = p + k0.xy * (back - k0.z);
 return mix(T(IMG, near), T(IMG, far), smoothstep(0.03, 0.09, jump));
-//# pass HALO0 halo MASK
-// The shape of the person with room around it. k1 is where the film lies in the window: left, top, width, height.
-vec2 p = (pos * k1.xy - k2.xy) / k2.zw, q = clamp(p, 0.0, 1.0); float a = clamp(T(MASK, q).x * 1.09 - 0.06, 0.0, 1.0);
-return vec4(vec3(p == q ? a : 0.0), 1.0);
+//# pass FIT net IMG
+// The whole upright picture in the middle of another shape, its edges go on to the rim. k0.x: quarter turns to the right, k1: where it lies.
+vec2 size = S(IMG), rate = mod(k0.x, 2.0) > 0.5 ? (size.yx / (own * k1.zw)).yx : size / (own * k1.zw), gap = max(vec2(0.0), rate - 1.0) / 4.0, p = turned(clamp((pos - k1.xy) / k1.zw, 0.0, 1.0), k0.x); vec4 sum = vec4(0.0);
+for (int j = 0; j < 4; j++) for (int i = 0; i < 4; i++) sum += T(IMG, p + (vec2(float(i), float(j)) - 1.5) * gap / size);
+return vec4(sum.rgb / 16.0, 1.0);
+//# pass KEY key IMG PHA FGR
+// The person without the background. At the edges the colours come from the network, because there the background shines through.
+vec2 q = k1.xy + pos * k1.zw; float a = T(PHA, q).x; vec3 c = T(IMG, turned(pos, k0.x)).rgb;
+return vec4(k0.y > 0.5 ? c : mix(T(FGR, q).rgb, c, smoothstep(0.80, 1.0, a)), a);
+//# pass HALO0 halo KEY
+// The shape of the person with room around it. k1: the size of the window, k2: where the film lies in it.
+vec2 p = (pos * k1.xy - k2.xy) / k2.zw, q = clamp(p, 0.0, 1.0); float a = clamp(T(KEY, q).a * 1.09 - 0.06, 0.0, 1.0);
+return vec4(vec3(abs(p.x - q.x) + abs(p.y - q.y) < 1e-6 ? a : 0.0), 1.0);
 //# pass HALOH halo HALO0
 vec2 sum = vec2(0.0), all = vec2(0.0);
 for (int i = -24; i <= 24; i++) { vec2 w = vec2(bell(float(i), k0.x), bell(float(i), k0.y)); sum += w * T(HALO0, pos + vec2(float(i), 0.0) / own).x; all += w; }
@@ -266,18 +276,18 @@ return vec4(sum / all, 0.0, 1.0);
 vec2 sum = vec2(0.0), all = vec2(0.0);
 for (int i = -24; i <= 24; i++) { vec2 w = vec2(bell(float(i), k0.x), bell(float(i), k0.y)); sum += w * T(HALOH, pos + vec2(0.0, float(i)) / own).xy; all += w; }
 return vec4(sum / all, 0.0, 1.0);
-//# pass HOLO out FILM MASK HALO
+//# pass HOLO out KEY HALO
 // k0: kind, seconds, size of a point, brightness of the beam. The colours are already multiplied with how solid they are.
 vec2 p = (pos * k1.xy - k2.xy) / k2.zw; float t = k0.y, y = p.y;
 if (k0.x > 2.5) { float b = fract(t * 0.37); if (abs(p.y - b) < 0.013) p.x -= 0.013; }
-vec2 q = clamp(p, 0.0, 1.0), hem = min(q, 1.0 - q) * vec2(k2.z / k2.w, 1.0); float a = p == q ? clamp(T(MASK, q).x * 1.09 - 0.06, 0.0, 1.0) * smoothstep(0.0, 0.03, min(hem.x, hem.y)) : 0.0;
-vec3 c = T(FILM, q).rgb; vec2 g = T(HALO, pos).xy; vec3 out_ = vec3(0.0); float solid = 0.0;
+vec2 q = clamp(p, 0.0, 1.0), hem = min(q, 1.0 - q) * vec2(k2.z / k2.w, 1.0); float a = abs(p.x - q.x) + abs(p.y - q.y) < 1e-6 ? clamp(T(KEY, q).a * 1.09 - 0.06, 0.0, 1.0) * smoothstep(0.0, 0.03, min(hem.x, hem.y)) : 0.0;
+vec3 c = T(KEY, q).rgb; vec2 g = T(HALO, pos).xy; vec3 out_ = vec3(0.0); float solid = 0.0;
 if (k0.x > 0.5 && k0.x < 1.5) { solid = 0.5 * T(HALO, pos - vec2(0.046, 0.018) * k2.w / k1.xy).x; out_ = vec3(0.016, 0.024, 0.094) * solid; }
 if (k0.x > 1.5) {
   vec3 cool = mix(vec3(0.310, 0.835, 0.953), vec3(0.663, 0.545, 1.0), clamp(y, 0.0, 1.0));
   vec3 light = cool * (k0.x > 2.5 ? 0.5 * g.x : 0.95 * g.x + 0.9 * g.y);
   if (k0.x > 2.5) {
-    float to = (k1.y - 0.35 * k2.y - k2.y) / k2.w, down = clamp((y - 0.70) / max(0.05, to - 0.70), 0.0, 1.0), wide = mix(0.36, 0.035, down) * k2.z / k2.w, off = abs((pos.x * k1.x - k2.x) / k2.z - 0.5) * k2.z / k2.w;
+    float to = (k1.y - 0.35 * k2.y - k2.y) / k2.w, down = clamp((y - 0.70) / max(0.05, to - 0.70), 0.0, 1.0), wide = mix(min(0.36 * k2.z / k2.w, 0.42), 0.055, down), off = abs((pos.x * k1.x - k2.x) / k2.z - 0.5) * k2.z / k2.w;
     float beam = (1.0 - smoothstep(wide * 0.72, wide * 1.12, off)) * pow(down, 1.25) * (1.0 + 0.10 * sin(t * 9.0)) * (y < to ? 1.0 : 0.0); vec2 disc = vec2(off, y - to) / vec2(0.055, 0.012);
     light += vec3(0.373, 0.745, 0.961) * k0.w * (0.62 * beam + 1.1 * exp(-dot(disc, disc)));
   }
@@ -291,7 +301,7 @@ if (k0.x > 2.5) {
 return vec4(out_ * (1.0 - a) + c * a, solid * (1.0 - a) + a);
 //# pass SHOW out IMG
 // Onto the screen: larger with soft curves, smaller without losing anything. k0.x: quarter turns to the right, k1: the part that is seen, k0.y and k0.z: mirrored.
-vec2 p = k1.xy + (vec2(k0.y > 0.5 ? 1.0 - pos.x : pos.x, k0.z > 0.5 ? 1.0 - pos.y : pos.y)) * k1.zw; p = k0.x < 0.5 ? p : k0.x < 1.5 ? vec2(p.y, 1.0 - p.x) : k0.x < 2.5 ? 1.0 - p : vec2(1.0 - p.y, p.x);
+vec2 p = turned(k1.xy + (vec2(k0.y > 0.5 ? 1.0 - pos.x : pos.x, k0.z > 0.5 ? 1.0 - pos.y : pos.y)) * k1.zw, k0.x);
 vec2 size = S(IMG), rate = size * (mod(k0.x, 2.0) > 0.5 ? k1.wz / own.yx : k1.zw / own);
 if (max(rate.x, rate.y) > 1.01) { vec2 gap = max(rate, vec2(1.0)) / 4.0; vec4 sum = vec4(0.0); for (int j = 0; j < 4; j++) for (int i = 0; i < 4; i++) sum += T(IMG, p + (vec2(float(i), float(j)) - 1.5) * gap / size); return sum / 16.0; }
 vec2 q = p * size, b = floor(q - 0.5) + 0.5, f = q - b, w0 = f * (-0.5 + f * (1.0 - 0.5 * f)), w1 = 1.0 + f * f * (-2.5 + 1.5 * f), w3 = f * f * (-0.5 + 0.5 * f), w2 = 1.0 - w0 - w1 - w3, w = w1 + w2, m = (b + w2 / w) / size, l = (b - 1.0) / size, r = (b + 2.0) / size;
@@ -362,6 +372,7 @@ return clamp(c, 0.0, 1.0);
     var out = """
       #include <metal_stdlib>
       using namespace metal;
+      #pragma clang diagnostic ignored "-Wunused-variable"
       #define vec2 float2
       #define vec3 float3
       #define vec4 float4
@@ -376,8 +387,8 @@ return clamp(c, 0.0, 1.0);
       """ + common + "\n"
     for step in steps.values.sorted(by: { $0.name < $1.name }) {
       let reads = step.reads.enumerated().map { "texture2d<float> \($1) [[texture(\($0))]]" }
-      out += "fragment float4 f_\(step.name)(Way way [[stage_in]], constant Values &v [[buffer(0)]]" + reads.map { ", " + $0 }.joined() + ") {\n"
-        + "float2 px = floor(way.position.xy), own = v.own, pos = (px + 0.5) / own; float4 k0 = v.k0, k1 = v.k1, k2 = v.k2; float seed = v.seed;\n" + step.body + "}\n"
+      out += "fragment float4 f_\(step.name)(Way way_ [[stage_in]], constant Values &in_ [[buffer(0)]]" + reads.map { ", " + $0 }.joined() + ") {\n"
+        + "float2 px = floor(way_.position.xy), own = in_.own, pos = (px + 0.5) / own; float4 k0 = in_.k0, k1 = in_.k1, k2 = in_.k2; float seed = in_.seed;\n" + step.body + "}\n"
     }
     return out
   }()

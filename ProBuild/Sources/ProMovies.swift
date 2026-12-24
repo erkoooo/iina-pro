@@ -19,6 +19,8 @@ final class ProWriter {
   private var failure: Error?
   private var stopped = false
   private var readers = [AVAssetReader]()
+  /// Where the movie ends exactly, for picture and sound.
+  var end: CMTime?
 
   init(_ file: URL) throws {
     writer = try AVAssetWriter(outputURL: file, fileType: .mp4)
@@ -106,6 +108,7 @@ final class ProWriter {
         done(bad ?? ProMovieError.cancelled)
         return
       }
+      if let end = end { writer.endSession(atSourceTime: end) }
       writer.finishWriting { [self] in done(writer.status == .completed ? nil : error) }
     }
   }
@@ -175,33 +178,33 @@ final class ProCopy {
 
 /// The parts that all our own movies share: a temporary file, progress, the place on the desktop.
 class ProMovieTask: ProTask {
-  fileprivate let folder: URL, stem: String, temp: URL
-  fileprivate var writer: ProWriter?
+  let folder: URL, stem: String, temp: URL
+  private var writer: ProWriter?
   /// The part of the way that was already done before the movie itself.
   fileprivate var ahead = 0.0
   private var share = 0.0, timer: Timer?, cancelled = false
   private let lock = NSLock()
 
-  fileprivate init(stem: String, folder: URL) {
+  init(stem: String, folder: URL) {
     self.stem = stem
     self.folder = folder
     temp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString).appendingPathExtension("mp4")
   }
 
-  fileprivate func report(_ value: Double) {
+  func report(_ value: Double) {
     lock.lock()
     share = ahead + (1 - ahead) * max(0, min(1, value))
     lock.unlock()
   }
 
-  fileprivate var stopped: Bool {
+  var stopped: Bool {
     lock.lock()
     defer { lock.unlock() }
     return cancelled
   }
 
   /// Prepares all lanes and starts them.
-  fileprivate func work(_ writer: ProWriter) throws {}
+  func work(_ writer: ProWriter) throws {}
 
   func start(progress: @escaping (Double) -> Void, done: @escaping (Result<URL, Error>) -> Void) {
     let ticker = Timer(timeInterval: 0.2, repeats: true) { [weak self] _ in
@@ -360,7 +363,7 @@ final class ProMerge: ProMovieTask {
     DispatchQueue.main.async { self.encoder?.cancel() }
   }
 
-  override fileprivate func work(_ writer: ProWriter) throws {
+  override func work(_ writer: ProWriter) throws {
     guard let first = clips.first, let (format, _) = Self.recipe(first.video) else { throw CocoaError(.fileReadCorruptFile) }
     let input = AVAssetWriterInput(mediaType: .video, outputSettings: nil, sourceFormatHint: format)
     input.transform = first.video.preferredTransform
@@ -462,7 +465,7 @@ final class ProTubeJob: ProMovieTask {
       AVVideoPixelAspectRatioKey: [AVVideoPixelAspectRatioHorizontalSpacingKey: format.pixel.0, AVVideoPixelAspectRatioVerticalSpacingKey: format.pixel.1]] as [String: Any]]
   }
 
-  override fileprivate func work(_ writer: ProWriter) throws {
+  override func work(_ writer: ProWriter) throws {
     guard let track = movie.tracks(withMediaType: .video).first else { throw CocoaError(.fileReadCorruptFile) }
     let edit = AVMutableVideoComposition(), layer = AVMutableVideoCompositionLayerInstruction(assetTrack: track), whole = AVMutableVideoCompositionInstruction()
     edit.renderSize = region.size
