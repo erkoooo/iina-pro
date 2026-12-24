@@ -161,4 +161,13 @@ neu_tasten() {
   # The same without touching anything in between, like somebody in a hurry.
   opened "$(new lang.mp4 alt2.mp4)"; sleep 1; fresh; open -a "$APP"; sleep 5; for i in 1 2 3; do opened "$(new lang.mp4 "eilig$i.mp4")"; sleep 0.7; type_ w "command down" 1.5; echo "Fenster nach Film $i: $(open_), vorne: $(who) | $(focus)"; done; want "eilig: nur das alte Fenster ist noch da" "$(open_)" 1; shot neu-tasten 700; fresh
 }
-case "$TITLE" in *"[nur"*) for i in bedienung schnitt roehre liste tasten; do case "$TITLE" in *"[nur $i]"*) neu_$i;; esac; done;; *) neu_bedienung; neu_schnitt; neu_roehre; neu_liste; neu_tasten;; esac
+# A film with a crop plays to its end, the next one comes by itself, and from there it goes round to the first one again.
+shapes() { local i; for i in $(seq 1 "$1"); do t win | awk '$3>100 && $4!=82 && $4!=28{printf "%sx%s ",$3,$4;exit}'; sleep 0.1; done; echo; }
+neu_ende() {
+  echo "== Neu: Zuschnitt, wenn ein Film von selbst zu Ende geht"
+  A=$(film kurz ende-1); B=$(film r1080x1920 ende-2); mark; open -a "$APP" "$A" "$B"; sleep 2; type_ " " "" 0.5; main_; size 945 535; video_ Crop 1:1; exact "zugeschnitten" "$A" 1890 1070 410 410 0 0
+  type_ " " "" 0.2; echo "bis zum Ende: $(shapes 40)"; sleep 4; exact "danach kommt das nächste ganz" "$B" 1080 1920 0 0 0 0
+  key 124 "command down" 0; echo "zurück am Anfang: $(shapes 30)"; sleep 3; exact "der erste hat seinen Zuschnitt wieder" "$A" 1890 1070 410 410 0 0; since | grep -iE "crop|File started|File loaded|plays this file" | cut -c1-150 | tail -30
+  key 123 "command down" 0; echo "und wieder zurück: $(shapes 30)"; type_ w "command down" 1; fresh
+}
+case "$TITLE" in *"[nur"*) for i in bedienung schnitt roehre liste tasten ende; do case "$TITLE" in *"[nur $i]"*) neu_$i;; esac; done;; *) neu_bedienung; neu_schnitt; neu_roehre; neu_liste; neu_tasten; neu_ende;; esac
