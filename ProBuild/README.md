@@ -1,6 +1,6 @@
-# IINA Pro 1.3
+# IINA Pro 1.4
 
-Basis: IINA 1.4.1 mit dem Patch `IINA-Pro-12.patch` und den Dateien in `Sources`. Gebaut wird automatisch bei jedem Upload in den Zweig `iina-pro-1.3`. Die Zweige `iina-pro-1.0` und `iina-pro-1.1` bleiben unverändert.
+Basis: IINA 1.4.1 mit dem Patch `IINA-Pro-12.patch` und den Dateien in `Sources`. Gebaut wird automatisch bei jedem Upload in den Zweig `iina-pro-1.4`. Die Zweige `iina-pro-1.0` und `iina-pro-1.1` bleiben unverändert.
 
 ## Zwei Abspieler
 

@@ -1,7 +1,7 @@
 name: IINA Pro Bedientest
 on:
   push:
-    branches: [iina-pro-1.3]
+    branches: [iina-pro-1.4]
     paths: ['ProBuild/run.txt']
 permissions:
   contents: read

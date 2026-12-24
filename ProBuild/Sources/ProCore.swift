@@ -1195,6 +1195,216 @@ enum ProDiff {
 
 // MARK: - Exports
 
+// MARK: - Cutting a picture
+
+/// A part of a picture, in pixels as they are stored in the file.
+struct ProCut: Equatable {
+  var x: Int, y: Int, w: Int, h: Int
+
+  init(x: Int, y: Int, w: Int, h: Int) { (self.x, self.y, self.w, self.h) = (x, y, w, h) }
+
+  /// The way it is remembered: @width:height:x:y
+  var text: String { "@\(w):\(h):\(x):\(y)" }
+
+  init?(_ text: String) {
+    guard text.hasPrefix("@") else { return nil }
+    let parts = text.dropFirst().split(separator: ":", omittingEmptySubsequences: false), n = parts.compactMap { Int($0) }
+    guard parts.count == 4, n.count == 4, n[0] > 0, n[1] > 0, n[2] >= 0, n[3] >= 0 else { return nil }
+    self.init(x: n[2], y: n[3], w: n[0], h: n[1])
+  }
+}
+
+/// A picture as it lies in the file, and how it is seen.
+struct ProPicture: Equatable {
+  var width: Int, height: Int
+  /// Width of one stored pixel divided by its height.
+  var pixel = 1.0
+  /// Turned to the right on the way to the screen.
+  var turn = 0
+  var mirror = false, flip = false
+
+  init(width: Int, height: Int, pixel: Double = 1, turn: Int = 0, mirror: Bool = false, flip: Bool = false) {
+    (self.width, self.height) = (max(2, width), max(2, height))
+    self.pixel = pixel.isFinite && pixel > 0.05 && pixel < 20 ? pixel : 1
+    self.turn = ((turn % 360) + 360) % 360
+    self.mirror = mirror
+    self.flip = flip
+  }
+
+  /// The upright size in square pixels.
+  var seen: CGSize {
+    let w = (Double(width) * max(1, pixel)).rounded(), h = (Double(height) * max(1, 1 / pixel)).rounded()
+    return turn % 180 == 0 ? CGSize(width: w, height: h) : CGSize(width: h, height: w)
+  }
+
+  static let whole = CGRect(x: 0, y: 0, width: 1, height: 1)
+
+  /// From a part of what is seen, 0 to 1 from the upper left corner, to whole pixels in the file.
+  func cut(_ part: CGRect) -> ProCut {
+    var r = part.standardized.intersection(Self.whole)
+    if r.isNull { r = Self.whole }
+    switch turn {
+    case 90: r = CGRect(x: r.minY, y: 1 - r.maxX, width: r.height, height: r.width)
+    case 180: r = CGRect(x: 1 - r.maxX, y: 1 - r.maxY, width: r.width, height: r.height)
+    case 270: r = CGRect(x: 1 - r.maxY, y: r.minX, width: r.height, height: r.width)
+    default: break
+    }
+    if mirror { r.origin.x = 1 - r.maxX }
+    if flip { r.origin.y = 1 - r.maxY }
+    /// Even numbers, because colour is stored for two pixels at a time.
+    func span(_ from: CGFloat, _ to: CGFloat, _ total: Int) -> (Int, Int) {
+      let top = total / 2 * 2, least = min(16, top)
+      func even(_ v: CGFloat) -> Int { min(top, max(0, Int((Double(v) * Double(total) / 2).rounded()) * 2)) }
+      let a = min(even(from), top - least)
+      return (a, max(least, even(to) - a))
+    }
+    let (x, w) = span(r.minX, r.maxX, width), (y, h) = span(r.minY, r.maxY, height)
+    return ProCut(x: x, y: y, w: w, h: h)
+  }
+
+  /// Where a cut lies in what is seen.
+  func part(_ cut: ProCut) -> CGRect {
+    let w = Double(width), h = Double(height)
+    var r = CGRect(x: Double(cut.x) / w, y: Double(cut.y) / h, width: Double(cut.w) / w, height: Double(cut.h) / h).intersection(Self.whole)
+    if r.isNull || r.isEmpty { return Self.whole }
+    if mirror { r.origin.x = 1 - r.maxX }
+    if flip { r.origin.y = 1 - r.maxY }
+    switch turn {
+    case 90: return CGRect(x: 1 - r.maxY, y: r.minX, width: r.height, height: r.width)
+    case 180: return CGRect(x: 1 - r.maxX, y: 1 - r.maxY, width: r.width, height: r.height)
+    case 270: return CGRect(x: r.minY, y: 1 - r.maxX, width: r.height, height: r.width)
+    default: return r
+    }
+  }
+
+  func isWhole(_ cut: ProCut) -> Bool { cut.x <= 1 && cut.y <= 1 && width - cut.w - cut.x <= 1 && height - cut.h - cut.y <= 1 }
+
+  /// The largest part with this shape, taken from the middle.
+  func middle(_ shape: Double) -> CGRect {
+    let s = seen, now = Double(s.width / s.height)
+    guard shape.isFinite, shape > 0 else { return Self.whole }
+    let w = min(1, shape / now), h = min(1, now / shape)
+    return CGRect(x: (1 - w) / 2, y: (1 - h) / 2, width: w, height: h)
+  }
+}
+
+/// What goes away at the four sides, in pixels as they are seen.
+struct ProEdges: Equatable {
+  var left = 0, right = 0, top = 0, bottom = 0
+
+  init(left: Int = 0, right: Int = 0, top: Int = 0, bottom: Int = 0) { (self.left, self.right, self.top, self.bottom) = (left, right, top, bottom) }
+
+  init(_ part: CGRect, _ size: CGSize) {
+    func n(_ v: CGFloat) -> Int { max(0, Int(v.rounded())) }
+    self.init(left: n(part.minX * size.width), right: n((1 - part.maxX) * size.width), top: n(part.minY * size.height), bottom: n((1 - part.maxY) * size.height))
+  }
+
+  /// At least 16 pixels stay in both directions.
+  func part(_ size: CGSize) -> CGRect {
+    func span(_ a: Int, _ b: Int, _ total: CGFloat) -> (CGFloat, CGFloat) {
+      let rest = max(0, total - 16), from = min(CGFloat(max(0, a)), rest), to = min(CGFloat(max(0, b)), rest - from)
+      return (from / total, (total - from - to) / total)
+    }
+    let (x, w) = span(left, right, max(16, size.width)), (y, h) = span(top, bottom, max(16, size.height))
+    return CGRect(x: x, y: y, width: w, height: h)
+  }
+}
+
+/// A picture for tube televisions: always 4:3, cut a little and stretched a little.
+enum ProTube: Int, CaseIterable {
+  case pal, ntsc
+
+  static let shape = 4.0 / 3.0
+  static let width = 720
+  var lines: Int { self == .pal ? 576 : 480 }
+  /// Shape of the pixels, so that 720 of them fill 4:3 exactly.
+  var pixel: (Int, Int) { self == .pal ? (16, 15) : (8, 9) }
+  var title: String { self == .pal ? "576p PAL" : "480p NTSC" }
+
+  /// 0.056: everything looks 5.6 % taller than it is. Below 0 it looks wider.
+  static func stretch(_ size: CGSize, _ edges: ProEdges) -> Double {
+    let w = Double(size.width) - Double(edges.left + edges.right), h = Double(size.height) - Double(edges.top + edges.bottom)
+    guard w > 0, h > 0 else { return 0 }
+    return w / h / shape - 1
+  }
+
+  /// How much both sides, or top and bottom, have to lose until this stretch is left. Always even.
+  static func side(_ size: CGSize, stretch: Double) -> Int {
+    let w = Double(size.width), h = Double(size.height)
+    let extra = wide(size) ? w - h * shape * (1 + stretch) : h - w / shape * (1 + stretch)
+    return max(0, Int((extra / 4).rounded()) * 2)
+  }
+
+  /// Whether the picture is wider than the television.
+  static func wide(_ size: CGSize) -> Bool { size.width / size.height >= CGFloat(shape) }
+
+  static func edges(_ size: CGSize, _ side: Int) -> ProEdges {
+    wide(size) ? ProEdges(left: side, right: side) : ProEdges(top: side, bottom: side)
+  }
+
+  /// A good start: hardly visible stretching, in round numbers. 200 for Full HD.
+  static func compromise(_ size: CGSize) -> Int {
+    let exact = side(size, stretch: 0.055), step = max(size.width, size.height) >= 1000 ? 10 : 2
+    return min(side(size, stretch: 0), Int((Double(exact) / Double(step)).rounded()) * step)
+  }
+
+  static func judge(_ stretch: Double) -> String {
+    let s = abs(stretch)
+    return s < 0.004 ? "echtes 4:3" : s <= 0.062 ? "fällt kaum auf" : s <= 0.1 ? "leicht sichtbar" : "deutlich sichtbar"
+  }
+}
+
+/// Where the parts of the slim bar lie. The lines for volume and time always have the same length.
+struct ProBarPlan: Equatable {
+  struct Span: Equatable {
+    var x: CGFloat, width: CGFloat
+    var end: CGFloat { x + width }
+  }
+  let previous, play, next, speaker, volume, time: Span
+  let divider, clock: CGFloat
+  /// Right edge of the remaining time, nil if there is no room for it.
+  let rest: CGFloat?
+  /// Free space on both sides of a line.
+  let inset: CGFloat
+  /// 0 in the smallest window, 1 from 440 points on.
+  let room: CGFloat
+
+  static func room(_ width: CGFloat) -> CGFloat { max(0, min(1, (width - 285) / 155)) }
+
+  init(width: CGFloat, clock: CGFloat, rest: CGFloat) {
+    let r = Self.room(width)
+    func mix(_ small: CGFloat, _ large: CGFloat) -> CGFloat { small + (large - small) * r }
+    var x = mix(9, 11)
+    func next(_ width: CGFloat) -> Span { defer { x += width }; return Span(x: x, width: width) }
+    let side = mix(20, 27)
+    previous = next(side)
+    play = next(mix(22, 29))
+    self.next = next(side)
+    speaker = next(mix(21, 27))
+    let gap = mix(11, 16), after = mix(4, 8), right = mix(11, 15)
+    func each(_ last: CGFloat) -> CGFloat { (width - x - gap - clock - after - last - right) / 2 }
+    var length = each(rest + after), last: CGFloat? = width - right
+    // Long films in tiny windows: the lines are more important than the remaining time.
+    if length < 36 { length = each(0); last = nil }
+    length = max(12, length)
+    volume = Span(x: x, width: length)
+    divider = x + length + gap * 0.3
+    self.clock = x + length + gap
+    time = Span(x: self.clock + clock + after, width: length)
+    self.rest = last
+    inset = mix(4, 6)
+    room = r
+  }
+}
+
+// MARK: - New movies
+
+protocol ProTask: AnyObject {
+  /// Both closures run on the main thread.
+  func start(progress: @escaping (Double) -> Void, done: @escaping (Result<URL, Error>) -> Void)
+  func cancel()
+}
+
 enum ProMovieError: LocalizedError {
   case unsupported(String), cancelled, tooShort
   var errorDescription: String? {
@@ -1225,34 +1435,50 @@ enum ProMovie {
     return out
   }
 
-  /// Clips one after another. The first clip sets the picture size, others get black bars.
-  static func join(_ urls: [URL]) throws -> (AVMutableComposition, AVMutableVideoComposition) {
+  /// The widest clip gives the shape, the tallest one the height. So nothing is ever cut off or made smaller, the others get black bars.
+  /// Not more than 4K, because hardly anything plays larger movies.
+  static func canvas(_ sizes: [CGSize]) -> CGSize {
+    let good = sizes.filter { $0.width >= 2 && $0.height >= 2 }
+    guard let shape = good.map({ $0.width / $0.height }).max(), let height = good.map({ $0.height }).max() else { return .zero }
+    let width = height * shape, limit = min(1, 3840 / max(width, height), 2160 / min(width, height))
+    func even(_ v: CGFloat) -> CGFloat { max(2, (v * limit / 2).rounded() * 2) }
+    return CGSize(width: even(width), height: even(height))
+  }
+
+  /// One clip of a longer movie.
+  struct Clip {
+    let url: URL, asset: AVURLAsset, video: AVAssetTrack, box: CGRect
+    var range: CMTimeRange { video.timeRange }
+
+    init(_ url: URL) throws {
+      self.url = url
+      asset = AVURLAsset(url: url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
+      guard asset.isExportable, let video = asset.tracks(withMediaType: .video).first,
+            video.timeRange.duration.seconds > 0 else { throw ProMovieError.unsupported(url.lastPathComponent) }
+      self.video = video
+      box = CGRect(origin: .zero, size: video.naturalSize).applying(video.preferredTransform).standardized
+      guard box.width >= 2, box.height >= 2 else { throw ProMovieError.unsupported(url.lastPathComponent) }
+    }
+  }
+
+  /// Clips one after another.
+  static func join(_ urls: [URL]) throws -> (AVMutableComposition, AVMutableVideoComposition) { try join(urls.map(Clip.init)) }
+
+  static func join(_ clips: [Clip]) throws -> (AVMutableComposition, AVMutableVideoComposition) {
     let out = AVMutableComposition()
     guard let picture = out.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid) else {
       throw CocoaError(.fileWriteUnknown)
     }
+    let size = canvas(clips.map { $0.box.size })
     var sound: AVMutableCompositionTrack?
-    var size = CGSize.zero
     var fps: Float = 0
     var cursor = CMTime.zero
     var instructions = [AVMutableVideoCompositionInstruction]()
-    for url in urls {
-      let asset = AVURLAsset(url: url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
-      guard asset.isExportable, let video = asset.tracks(withMediaType: .video).first,
-            video.timeRange.duration.seconds > 0 else { throw ProMovieError.unsupported(url.lastPathComponent) }
-      let box = CGRect(origin: .zero, size: video.naturalSize).applying(video.preferredTransform).standardized
-      guard box.width >= 2, box.height >= 2 else { throw ProMovieError.unsupported(url.lastPathComponent) }
-      if size == .zero { size = CGSize(width: floor(box.width / 2) * 2, height: floor(box.height / 2) * 2) }
+    for clip in clips {
+      let video = clip.video, box = clip.box, range = clip.range
       fps = max(fps, video.nominalFrameRate)
-      let range = video.timeRange
       try picture.insertTimeRange(range, of: video, at: cursor)
-      if let audio = asset.tracks(withMediaType: .audio).first {
-        let shared = range.intersection(audio.timeRange)
-        if shared.duration.seconds > 0 {
-          if sound == nil { sound = out.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) }
-          try sound?.insertTimeRange(shared, of: audio, at: cursor + (shared.start - range.start))
-        }
-      }
+      try add(clip, to: out, &sound, at: cursor)
       let scale = min(size.width / box.width, size.height / box.height)
       let fit = video.preferredTransform
         .concatenating(CGAffineTransform(translationX: -box.minX, y: -box.minY))
@@ -1274,10 +1500,19 @@ enum ProMovie {
     edit.instructions = instructions
     return (out, edit)
   }
+
+  /// The first sound track of a clip, exactly where its picture is. Without one it stays silent there.
+  static func add(_ clip: Clip, to out: AVMutableComposition, _ sound: inout AVMutableCompositionTrack?, at cursor: CMTime) throws {
+    guard let audio = clip.asset.tracks(withMediaType: .audio).first else { return }
+    let shared = clip.range.intersection(audio.timeRange)
+    guard shared.duration.seconds > 0 else { return }
+    if sound == nil { sound = out.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) }
+    try sound?.insertTimeRange(shared, of: audio, at: cursor + (shared.start - clip.range.start))
+  }
 }
 
 /// Writes to a temporary file first, then moves the finished movie without replacing anything.
-final class ProJob {
+final class ProJob: ProTask {
   private let session: AVAssetExportSession
   private let folder: URL
   private let stem: String
@@ -1302,7 +1537,6 @@ final class ProJob {
     task.shouldOptimizeForNetworkUse = true
   }
 
-  /// Both closures run on the main thread.
   func start(progress: @escaping (Double) -> Void, done: @escaping (Result<URL, Error>) -> Void) {
     let ticker = Timer(timeInterval: 0.2, repeats: true) { [weak self] _ in
       if let self = self { progress(Double(self.session.progress)) }

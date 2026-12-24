@@ -1,0 +1,32 @@
+# Only the parts without windows: calculations, export, prompts and the choice of the engine. Takes a minute instead of a quarter of an hour.
+name: IINA Pro Kern
+on:
+  push:
+    branches: [iina-pro-1.4]
+    paths: ['ProBuild/Sources/ProCore.swift', 'ProBuild/Sources/ProMovies.swift', 'ProBuild/Sources/ProFormat.swift', 'ProBuild/test_core.swift', 'ProBuild/raster/**', 'ProBuild/testmedia/**']
+permissions:
+  contents: read
+concurrency:
+  group: iina-pro-kern
+  cancel-in-progress: true
+jobs:
+  core:
+    if: github.repository == 'erkoooo/iina-pro'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26-intel, macos-26]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: |
+          set -eo pipefail
+          SDK=$( (ls -d /Applications/Xcode_26*.app 2>/dev/null || ls -d /Applications/Xcode*.app) | sort -V | tail -1)
+          export DEVELOPER_DIR="$SDK/Contents/Developer"
+          cd ProBuild; T="$RUNNER_TEMP"
+          python3 testpages.py testmedia "$T/pages" >/dev/null
+          xcrun swiftc -O -swift-version 5 -parse-as-library -target "$(uname -m)-apple-macos12.0" Sources/ProCore.swift Sources/ProFormat.swift Sources/ProMovies.swift test_core.swift -o "$T/core" 2>&1 | grep -E "error|warning: var" || true
+          "$T/core" testmedia "$T/pages" formate raster

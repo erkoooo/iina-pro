@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 # The number of the app. The disk image gets its name from it too. Something big: 1.3 to 1.4, something small: 1.3 to 1.3.1.
-V=1.3
+V=1.4
 cd "$(dirname "$0")"
 ROOT="$PWD"
 TMP="$(mktemp -d)"
@@ -20,8 +20,8 @@ xcrun clang -std=c11 -Wall -Werror -Iiina "$ROOT/test_logic.c" -o "$TMP/check-pr
 "$TMP/check-pro"
 python3 "$ROOT/testpages.py" "$ROOT/testmedia" "$TMP/pages"
 CORE=ok
-{ xcrun swiftc -O -swift-version 5 -parse-as-library -target "$(uname -m)-apple-macos12.0" "$ROOT/Sources/ProCore.swift" "$ROOT/Sources/ProFormat.swift" "$ROOT/test_core.swift" -o "$TMP/check-core" &&
-  "$TMP/check-core" "$ROOT/testmedia" "$TMP/pages" "$ROOT/formate"; } || CORE=failed
+{ xcrun swiftc -O -swift-version 5 -parse-as-library -target "$(uname -m)-apple-macos12.0" "$ROOT/Sources/ProCore.swift" "$ROOT/Sources/ProFormat.swift" "$ROOT/Sources/ProMovies.swift" "$ROOT/test_core.swift" -o "$TMP/check-core" &&
+  "$TMP/check-core" "$ROOT/testmedia" "$TMP/pages" "$ROOT/formate" "$ROOT/raster"; } || CORE=failed
 for size in 16 32 128 256 512; do
   for scale in 1 2; do
     suffix=""
@@ -29,7 +29,7 @@ for size in 16 32 128 256 512; do
     sips -Z "$((size * scale))" "$ROOT/Icon-voll.png" --out "iina/Assets.xcassets/AppIcon.appiconset/icon_${size}x${size}${suffix}.png"
   done
 done
-xcrun swiftc -frontend -parse iina/{PlaylistViewController,MenuController,MainMenuActions,MainWindow,MainWindowController,PlayerCore,AutoFileMatcher,MPVController,PlayerWindowController,AppDelegate,Preference,ProCore,ProPromptUI,ProGallery,ProBar,ProImages,ProSettings,ProFormat,ProEngine}.swift
+xcrun swiftc -frontend -parse iina/{PlaylistViewController,MenuController,MainMenuActions,MainWindow,MainWindowController,PlayerCore,AutoFileMatcher,MPVController,PlayerWindowController,AppDelegate,Preference,ProCore,ProPromptUI,ProGallery,ProBar,ProImages,ProSettings,ProFormat,ProEngine,ProMovies,ProCrop}.swift
 mkdir -p deps/lib deps/executable "$TMP/mount"
 curl -fsSL --retry 3 https://github.com/iina/iina/releases/download/v1.4.1/IINA.v1.4.1.dmg -o "$TMP/upstream.dmg"
 hdiutil attach -readonly -nobrowse -mountpoint "$TMP/mount" "$TMP/upstream.dmg"

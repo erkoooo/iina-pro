@@ -6,7 +6,7 @@ func check(_ ok: Bool, _ what: String) {
   print("OK: " + what)
 }
 
-func wait(_ job: ProJob) -> Result<URL, Error> {
+func wait(_ job: ProTask) -> Result<URL, Error> {
   var result: Result<URL, Error>?
   job.start(progress: { _ in }) { result = $0 }
   while result == nil { RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.05)) }
@@ -55,6 +55,122 @@ func engines(_ folder: URL) throws {
     }
   }
   check(wrong.isEmpty, "Apple oder mpv, bei \(apple.count + other.count) Formaten richtig \(wrong)")
+}
+
+/// Crop, 4:3 and bar for many sizes. Every result is checked against the picture itself, not against the same formula.
+func calculations() {
+  var cuts = 0, seed: UInt64 = 7
+  func random(_ n: Int) -> Int { seed = seed &* 6364136223846793005 &+ 1442695040888963407; return Int((seed >> 33) % UInt64(max(1, n))) }
+  let sizes = [(1920, 1080), (1890, 1070), (1080, 1920), (1081, 607), (720, 576), (640, 480), (2560, 1080), (3840, 2160), (854, 480), (1366, 768), (200, 1000), (1000, 34), (64, 64), (1279, 719)]
+  for (w, h) in sizes { for turn in [0, 90, 180, 270] { for pixel in [1.0, 64.0 / 45, 8.0 / 9] { for side in 0..<4 {
+    let picture = ProPicture(width: w, height: h, pixel: pixel, turn: turn, mirror: side & 1 == 1, flip: side & 2 == 2)
+    /// Where a point of the file is seen, step by step like the player does it.
+    func seen(_ px: Double, _ py: Double) -> (Double, Double) {
+      var x = px / Double(w), y = py / Double(h)
+      if picture.mirror { x = 1 - x }
+      if picture.flip { y = 1 - y }
+      for _ in 0..<turn / 90 { (x, y) = (1 - y, x) }
+      return (x, y)
+    }
+    for round in 0..<6 {
+      var part = CGRect(x: Double(random(900)) / 1000, y: Double(random(900)) / 1000, width: 0, height: 0)
+      part.size = CGSize(width: Double(random(1000)) / 1000 * (1 - part.minX), height: Double(random(1000)) / 1000 * (1 - part.minY))
+      if round == 0 { part = ProPicture.whole }
+      if round == 1 { part.size = .zero }
+      if round == 2 { part = picture.middle([4.0 / 3, 16.0 / 9, 1, 2.35][random(4)]) }
+      let cut = picture.cut(part)
+      cuts += 1
+      let inside = cut.x >= 0 && cut.y >= 0 && cut.w >= min(16, w / 2 * 2) && cut.h >= min(16, h / 2 * 2) && cut.x + cut.w <= w && cut.y + cut.h <= h
+      let even = cut.x % 2 == 0 && cut.y % 2 == 0 && cut.w % 2 == 0 && cut.h % 2 == 0
+      guard inside, even, ProCut(cut.text) == cut else { check(false, "Zuschnitt \(picture) \(part) -> \(cut)") }
+      let (ax, ay) = seen(Double(cut.x), Double(cut.y)), (bx, by) = seen(Double(cut.x + cut.w), Double(cut.y + cut.h))
+      let back = picture.part(cut), exact = CGRect(x: min(ax, bx), y: min(ay, by), width: abs(ax - bx), height: abs(ay - by))
+      let same = abs(back.minX - exact.minX) < 1e-9 && abs(back.minY - exact.minY) < 1e-9 && abs(back.width - exact.width) < 1e-9 && abs(back.height - exact.height) < 1e-9
+      let tx = 2.1 / Double(turn % 180 == 0 ? w : h), ty = 2.1 / Double(turn % 180 == 0 ? h : w)
+      let small = part.width * CGFloat(turn % 180 == 0 ? w : h) < 20 || part.height * CGFloat(turn % 180 == 0 ? h : w) < 20
+      let near = abs(exact.minX - part.minX) < tx && abs(exact.minY - part.minY) < ty && abs(exact.maxX - part.maxX) < tx && abs(exact.maxY - part.maxY) < ty
+      guard same, near || small else { check(false, "Stelle \(picture) \(part) -> \(cut) \(exact)") }
+      if round == 0 { guard picture.isWhole(cut) else { check(false, "ganzes Bild \(picture) \(cut)") } }
+      if round == 2, !small {
+        let got = exact.width * picture.seen.width / (exact.height * picture.seen.height), want = part.width * picture.seen.width / (part.height * picture.seen.height)
+        guard abs(got / want - 1) < 0.2 else { check(false, "Form \(picture) \(got) statt \(want)") }
+      }
+    }
+  } } } }
+  check(cuts > 3000, "\(cuts) Zuschnitte in 14 Größen, gedreht, gespiegelt und mit breiten Pixeln")
+  check(ProCut("@10:0:0:0") == nil && ProCut("4:3") == nil && ProCut("@1:2:3") == nil && ProCut("@1:2:3:x") == nil, "kaputte Angaben zum Zuschnitt")
+
+  let full = CGSize(width: 1920, height: 1080)
+  check(ProTube.side(full, stretch: 0) == 240 && ProTube.compromise(full) == 200, "Full HD: echtes 4:3 bei 240, Kompromiss bei 200")
+  check(abs(ProTube.stretch(full, ProEdges(left: 200, right: 200)) - 0.0556) < 0.0002, "200 Pixel weg heißt 5,6 % gestreckt")
+  check(ProTube.side(CGSize(width: 1890, height: 1070), stretch: 0) == 232, "1890 × 1070: echtes 4:3 bei 232")
+  for size in [full, CGSize(width: 1080, height: 1920), CGSize(width: 2560, height: 1080), CGSize(width: 640, height: 480), CGSize(width: 1000, height: 1000)] {
+    let side = ProTube.side(size, stretch: 0), left = ProTube.stretch(size, ProTube.edges(size, side)), some = ProTube.compromise(size)
+    guard abs(left) < 0.006, some <= side, abs(ProTube.stretch(size, ProTube.edges(size, some))) < 0.07 else { check(false, "4:3 aus \(size): \(side) \(left) \(some)") }
+  }
+  check(ProTube.allCases.allSatisfy { abs(Double(ProTube.width * $0.pixel.0) / Double($0.lines * $0.pixel.1) - ProTube.shape) < 1e-9 }, "576 und 480 Zeilen füllen genau 4:3")
+
+  for width in stride(from: CGFloat(285), through: 2600, by: 0.5) { for (clock, rest) in [(CGFloat(26), CGFloat(34)), (34, 42), (52, 60)] {
+    let plan = ProBarPlan(width: width, clock: clock, rest: rest)
+    let order = [plan.previous.x, plan.play.x, plan.next.x, plan.speaker.x, plan.volume.x, plan.divider, plan.clock, plan.time.x, plan.time.end]
+    guard plan.volume.width == plan.time.width, plan.volume.width >= 36, zip(order, order.dropFirst()).allSatisfy({ $0 < $1 }), plan.time.x >= plan.clock + clock,
+          plan.time.end + (plan.rest == nil ? 0 : rest) <= (plan.rest ?? width), plan.time.end < width - 8 else { check(false, "Leiste \(width) \(clock): \(plan)") }
+  } }
+  check(true, "Leiste von 285 bis 2600 Punkten: beide Balken gleich lang")
+
+  func canvas(_ list: (Int, Int)...) -> CGSize { ProMovie.canvas(list.map { CGSize(width: $0.0, height: $0.1) }) }
+  check(canvas((1280, 720), (1920, 1080)) == CGSize(width: 1920, height: 1080), "das größere Video bestimmt das Bild")
+  check(canvas((1080, 1080), (1920, 1080), (1440, 1080)) == CGSize(width: 1920, height: 1080), "das breiteste bestimmt die Form")
+  check(canvas((1920, 1080), (1080, 1920)) == CGSize(width: 3414, height: 1920), "quer und hochkant: \(canvas((1920, 1080), (1080, 1920)))")
+  check(canvas((3840, 2160), (2160, 3840)) == CGSize(width: 3840, height: 2160), "höchstens 4K")
+}
+
+/// The boxes of a movie file that matter for a player: size, shape of the pixels, profile and the description of the picture.
+func describe(_ file: URL) -> String {
+  let asset = AVURLAsset(url: file), track = asset.tracks(withMediaType: .video)[0], format = track.formatDescriptions[0] as! CMFormatDescription
+  let atoms = CMFormatDescriptionGetExtension(format, extensionKey: kCMFormatDescriptionExtension_SampleDescriptionExtensionAtoms) as? [String: Any]
+  let shape = CMFormatDescriptionGetExtension(format, extensionKey: kCMFormatDescriptionExtension_PixelAspectRatio)
+  let d = CMVideoFormatDescriptionGetDimensions(format)
+  return "\(d.width)x\(d.height), gezeigt \(track.naturalSize), \(asset.duration.seconds) s, \(track.nominalFrameRate) Bilder, Pixel \(String(describing: shape)), avcC \((atoms?["avcC"] as? Data)?.base64EncodedString() ?? "-")"
+}
+
+/// Small files can be read from the log and checked with other programs.
+func show(_ file: URL, _ name: String) {
+  guard let data = try? Data(contentsOf: file), data.count < 3_000_000 else { return }
+  print("@@FILE \(name)")
+  let text = data.base64EncodedString()
+  var at = text.startIndex
+  while at < text.endIndex {
+    let next = text.index(at, offsetBy: 4000, limitedBy: text.endIndex) ?? text.endIndex
+    print(text[at..<next])
+    at = next
+  }
+  print("@@END")
+}
+
+func movies(_ raster: URL, _ media: URL, _ work: URL) throws {
+  // 4:3 for the tube
+  for (name, format, edges) in [("r1890x1070", ProTube.pal, ProEdges(left: 190, right: 190)), ("gedreht", .ntsc, ProEdges(top: 550, bottom: 550)), ("r720x576", .pal, ProEdges(left: 100, right: 60))] {
+    let asset = AVURLAsset(url: raster.appendingPathComponent(name + ".mp4")), track = asset.tracks(withMediaType: .video)[0], movie = AVMutableComposition()
+    try movie.insertTimeRange(CMTimeRange(start: .zero, duration: CMTime(seconds: 3, preferredTimescale: 600)), of: asset, at: .zero)
+    let begin = Date(), file = try wait(ProTubeJob(movie, video: track, edges: edges, format: format, stem: "Röhre " + name, folder: work)).get()
+    print("Röhre \(name): \(describe(file)), \(String(format: "%.2f", Date().timeIntervalSince(begin))) s")
+    let size = AVURLAsset(url: file).tracks(withMediaType: .video)[0].naturalSize
+    check(abs(size.width / size.height - 4 / 3) < 0.002, "Röhre \(name) füllt 4:3")
+    show(file, "roehre-" + name)
+  }
+  // Clips of the same kind are copied, others are drawn anew
+  let one = media.appendingPathComponent("one.mp4"), two = media.appendingPathComponent("two.mp4"), three = media.appendingPathComponent("three.mp4")
+  for (name, list) in [("gleich", [one, one, one]), ("gemischt", [two, one, three, raster.appendingPathComponent("r1080x1920.mp4")])] {
+    let length = list.reduce(0) { $0 + AVURLAsset(url: $1).tracks(withMediaType: .video)[0].timeRange.duration.seconds }
+    let begin = Date(), job = ProMerge(list, stem: ProMerge.name() + " " + name, folder: work), file = try wait(job).get()
+    print("Liste \(name): \(job.copied ? "kopiert" : "neu"), \(describe(file)), \(String(format: "%.2f", Date().timeIntervalSince(begin))) s")
+    let asset = AVURLAsset(url: file)
+    check(abs(asset.duration.seconds - length) < 0.3, "Liste \(name): \(asset.duration.seconds) von \(length) s")
+    check(job.copied == (name == "gleich"), "Liste \(name): \(job.copied ? "ohne Umrechnen" : "umgerechnet")")
+    show(file, "liste-" + name)
+  }
+  check(ProMerge.name(Date(timeIntervalSince1970: 1798085160)).hasPrefix("merged-24.12.26-") && ProMerge.name().hasSuffix("h"), "Name der Datei " + ProMerge.name())
 }
 
 @main enum Tests {
@@ -215,7 +331,7 @@ func engines(_ folder: URL) throws {
     let joined = try wait(ProJob(movie, edit: edit, stem: "Schnitt", folder: work)).get()
     let asset = AVURLAsset(url: joined), size = asset.tracks(withMediaType: .video)[0].naturalSize
     print("Verbunden:", asset.duration.seconds, size)
-    check(abs(asset.duration.seconds - 7) < 0.25 && size == CGSize(width: 640, height: 360), "drei Clips verbunden, Größe vom ersten")
+    check(abs(asset.duration.seconds - 7) < 0.25 && size == ProMovie.canvas([one, two, three].map { let t = AVURLAsset(url: $0).tracks(withMediaType: .video)[0]; return CGRect(origin: .zero, size: t.naturalSize).applying(t.preferredTransform).standardized.size }), "drei Clips verbunden, \(size)")
     check(joined.lastPathComponent == "Schnitt 2.mp4", "vorhandene Datei bleibt erhalten")
     let probe = AVAssetImageGenerator(asset: asset)
     probe.requestedTimeToleranceBefore = .zero
@@ -228,6 +344,8 @@ func engines(_ folder: URL) throws {
       let order = ["one": 0, "two": 1, "three": 2][name]!
       check(pixel[order] > 90 && pixel[(order + 1) % 3] < 90, "Clip \(order + 1) an der richtigen Stelle \(pixel)")
     }
+    calculations()
+    try movies(URL(fileURLWithPath: CommandLine.arguments[4]), media, work)
     try engines(URL(fileURLWithPath: CommandLine.arguments[3]))
     print("OK: alle Kerntests")
   }
