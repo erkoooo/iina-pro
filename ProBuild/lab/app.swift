@@ -348,6 +348,14 @@ enum ProLab {
     for (i, a) in all.enumerated() { say(names[i].padding(toLength: 12, withPad: " ", startingAt: 0) + all.map { b in a.flatMap { x in b.map { String(format: "%6.2f", x.far($0)) } } ?? "  -  " }.joined()) }
   }
 
+  /// Says what is wrong with an edit.
+  final class Judge: NSObject, AVVideoCompositionValidationHandling {
+    func videoComposition(_ v: AVVideoComposition, shouldContinueValidatingAfterFindingInvalidValueForKey key: String) -> Bool { say("  UNGÜLTIG: Wert \(key)"); return true }
+    func videoComposition(_ v: AVVideoComposition, shouldContinueValidatingAfterFindingEmptyTimeRange r: CMTimeRange) -> Bool { say("  UNGÜLTIG: leer \(r.start.seconds) bis \(r.end.seconds)"); return true }
+    func videoComposition(_ v: AVVideoComposition, shouldContinueValidatingAfterFindingInvalidTimeRangeIn i: AVVideoCompositionInstructionProtocol) -> Bool { say("  UNGÜLTIG: Zeit \(i.timeRange.start.seconds) bis \(i.timeRange.end.seconds)"); return true }
+    func videoComposition(_ v: AVVideoComposition, shouldContinueValidatingAfterFindingInvalidTrackIDIn i: AVVideoCompositionInstructionProtocol, layerInstruction: AVVideoCompositionLayerInstruction, asset: AVAsset) -> Bool { say("  UNGÜLTIG: Spur"); return true }
+  }
+
   // MARK: The film on the beat
 
   static func taktFilm() throws {
@@ -358,7 +366,7 @@ enum ProLab {
     for (every, whole) in [(4, false), (2, false), (4, true)] {
       let shots = ProTaktFilm.plan(clips.enumerated().map { $0.offset == 2 ? nil : $0.element.range.duration.seconds }, rhythm, every: every, song: long, whole: whole)
       let begin = rhythm.changes(every).first ?? 0, (movie, edit) = try ProTaktFilm.make(shots, clips, song: song, from: begin)
-      say("alle \(every), \(whole ? "ganzes Lied" : "jeder einmal"): \(shots.count) Schnitte, erster Schlag \(String(format: "%.3f", begin)), Film \(String(format: "%.3f", movie.duration.seconds)) s, \(Int(edit.renderSize.width))x\(Int(edit.renderSize.height)), gültig \(edit.isValid(for: movie, timeRange: CMTimeRange(start: .zero, duration: movie.duration), validationDelegate: nil))")
+      say("alle \(every), \(whole ? "ganzes Lied" : "jeder einmal"): \(shots.count) Schnitte, erster Schlag \(String(format: "%.3f", begin)), Film \(String(format: "%.3f", movie.duration.seconds)) s, \(Int(edit.renderSize.width))x\(Int(edit.renderSize.height)), gültig \(edit.isValid(for: movie, timeRange: CMTimeRange(start: .zero, duration: movie.duration), validationDelegate: Judge())), Spuren \(movie.tracks.map { "\($0.mediaType.rawValue) \($0.timeRange.duration.value)/\($0.timeRange.duration.timescale)" }), Ende \(edit.instructions.last.map { "\($0.timeRange.end.value)/\($0.timeRange.end.timescale)" } ?? "-")")
       if whole { continue }
       let job = try ProJob(movie.copy() as! AVComposition, edit: edit, stem: "takt-\(every)", folder: URL(fileURLWithPath: out)), done = DispatchSemaphore(value: 0)
       var file: URL?

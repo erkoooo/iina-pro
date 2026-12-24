@@ -433,9 +433,16 @@ final class ProMagicMenu: NSObject, NSMenuDelegate {
       add(kinds, "Normales Fenster", enabled: now != nil) { now?.close() }
       holo.submenu = kinds
       holo.isEnabled = film
+      holo.state = now != nil ? .on : .off
       menu.addItem(holo)
       add(menu, "Magnet-Fenster", on: ProMagnet.on) { ProMagnet.on.toggle() }
-      add(menu, "Wisch-Vergleich", on: ProWipe.of(p) != nil, enabled: film) { ProWipe.toggle(p) }
+      let wipe = NSMenuItem(title: "Wisch-Vergleich", action: nil, keyEquivalent: ""), others = NSMenu(title: "Wisch-Vergleich")
+      others.autoenablesItems = false
+      ProWipe.fill(others, p)
+      wipe.submenu = others
+      wipe.isEnabled = film
+      wipe.state = ProWipe.of(p) != nil ? .on : .off
+      menu.addItem(wipe)
     case .clips:
       add(menu, "Nahtlose Schleife", enabled: film) { ProSeam.find(p) }
       add(menu, "Folgen", on: film && wish.trail != nil, enabled: film) { ProFollow.toggle(p) }

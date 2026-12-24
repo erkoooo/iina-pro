@@ -219,15 +219,28 @@ final class ProWipe: NSObject {
   private static var open = [ProWipe]()
   static func of(_ p: PlayerCore) -> ProWipe? { open.first { $0.player === p } }
 
-  static func toggle(_ p: PlayerCore) {
-    if let now = of(p) { now.close(); p.magic.tell("Wisch-Vergleich aus"); return }
-    guard p.info.state.loaded, let url = p.info.currentURL, url.isFileURL else { NSSound.beep(); return }
-    // A reference that belongs to this film comes first.
-    if let store = ProPrompts.shared.store, let page = store.find(url), let i = page.items(.used).firstIndex(where: { $0.kind == .video }),
-       let file = try? store.export(page.items(.used)[i], label: "Referenz") {
-      begin(p, file, "Referenz")
-      return
+  /// What a film can be compared with: its own references, the films in the other windows, or any file.
+  static func fill(_ menu: NSMenu, _ p: PlayerCore) {
+    guard p.info.state.loaded, let url = p.info.currentURL, url.isFileURL else { return }
+    let now = of(p)
+    func add(_ name: String, _ work: @escaping () -> Void) {
+      ProMagicMenu.add(menu, name.count > 46 ? String(name.prefix(28)) + " … " + String(name.suffix(14)) : name, on: now?.name == name, work)
     }
+    if let store = ProPrompts.shared.store, let page = store.find(url) {
+      for item in page.items(.used) where item.kind == .video {
+        let name = "Referenz " + page.label(item)
+        add(name) { do { begin(p, try store.export(item, label: name), name) } catch { ProMedia.notify(error.localizedDescription) } }
+      }
+    }
+    for other in PlayerCore.playerCores where other !== p && other.mainWindow.isWindowLoaded && other.info.state.loaded && other.info.vid != 0 {
+      if let file = other.info.currentURL, file.isFileURL, file != url { add(file.lastPathComponent) { begin(p, file, file.lastPathComponent) } }
+    }
+    if menu.numberOfItems > 0 { menu.addItem(.separator()) }
+    ProMagicMenu.add(menu, "Datei wählen …") { choose(p, url) }
+    ProMagicMenu.add(menu, "Aus", enabled: now != nil) { of(p)?.close(); p.magic.tell("Wisch-Vergleich aus") }
+  }
+
+  private static func choose(_ p: PlayerCore, _ url: URL) {
     let panel = NSOpenPanel()
     panel.message = "Mit welchem Video vergleichen?"
     panel.prompt = "Vergleichen"
@@ -243,16 +256,20 @@ final class ProWipe: NSObject {
       ProMedia.notify("„\(name)“ lässt sich nicht vergleichen. MP4 und MOV funktionieren.")
       return
     }
-    let new = ProWipe(p, asset, track, content)
+    of(p)?.close()
+    let new = ProWipe(p, asset, track, content, name)
     open.append(new)
     p.magic.tell("Links: " + name)
   }
 
+  /// The other film, as it is called in the menu.
+  let name: String
   private let player: PlayerCore, other: AVPlayer, item: AVPlayerItem, view: ProWipeView, length: Double, url: URL?
   private var timer: Timer?, seeking = false, notes = [NSObjectProtocol]()
 
-  private init(_ p: PlayerCore, _ asset: AVURLAsset, _ track: AVAssetTrack, _ content: NSView) {
+  private init(_ p: PlayerCore, _ asset: AVURLAsset, _ track: AVAssetTrack, _ content: NSView, _ name: String) {
     player = p
+    self.name = name
     item = AVPlayerItem(asset: asset)
     other = AVPlayer(playerItem: item)
     other.isMuted = true

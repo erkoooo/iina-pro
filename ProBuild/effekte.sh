@@ -19,32 +19,33 @@ wait_() { local i; for i in $(seq 1 "$1"); do since | grep -q "$2" && return 0; 
 clear_() { rm -f "$K"/*.mp4 "$K"/*.mov; }
 saved_() { local i f; for i in $(seq 1 "${2:-60}"); do sleep 2; ls "$K"/$1 >/dev/null 2>&1 && break; done; sleep 1; for f in "$K"/$1; do [ -f "$f" ] && echo "$(basename "$f"): $(t info "$f" | tr '\n' ' ')" || bad "keine Datei $1"; done; }
 
+# The film stands still on its first pictures, so that two photos show the same.
+still_() { defaults write $ID pauseWhenOpen -bool "$1"; fresh; }
 e_bild() {
-  echo "== 1.5: Menü und Bild"
-  opened "$(fx frau.mp4 frau)"; place 260 140 768 432; box frau >/dev/null; home; key 49 "" 0.8
+  echo "== 1.5: Menü und Bild"; still_ true
+  opened "$(fx frau.mp4 frau)"; place 260 140 768 432; box frau >/dev/null; home; for i in 1 2 3; do key 124 "" 0.3; done; sleep 1
   ev "get name of every menu item of $ROOT_"; for g in Bild Fenster Clips; do ev "get name of every menu item of menu 1 of menu item \"$g\" of $ROOT_"; done
-  view e-ohne; want "am Anfang ist nichts an" "$(ticks Bild)" ""
+  sleep 2; view e-ohne; want "am Anfang ist nichts an" "$(ticks Bild)" ""
   local n s i=0; while read -r n s <&4; do
-    magic Bild "$s" 3; view "e-$n"; echo "$n: $(t compare "$OUT/e-ohne.png" "$OUT/e-$n.png")"; want "Haken bei $s" "$(ticks Bild)" "$s"; pic "e-$n" 760 70
+    magic Bild "$s" 3.5; view "e-$n"; echo "$n: $(t compare "$OUT/e-ohne.png" "$OUT/e-$n.png")"; want "Haken bei $s" "$(ticks Bild)" "$s"; pic "e-$n" 760 70
   done 4<<'L'
 sharp Schärfer in 4K
 digicam Digicam Look
 blur Blur
 tv Fernseher Look
 L
-  shot e-fenster 900; magic Bild "Alle Effekte aus" 1.5; view e-danach; C=$(t compare "$OUT/e-ohne.png" "$OUT/e-danach.png"); echo "wieder aus: $C"; [[ "$C" == "Mittel 0.0"* ]] && good "nach dem Ausschalten wie vorher" || bad "nach dem Ausschalten anders: $C"; pic e-ohne 760 70
-  key 49 "" 0.3; closed
+  shot e-fenster 900; magic Bild "Alle Effekte aus" 3.5; view e-danach; C=$(t compare "$OUT/e-ohne.png" "$OUT/e-danach.png"); echo "wieder aus: $C"; [[ "$C" == "Mittel 0.0"* ]] && good "nach dem Ausschalten wie vorher" || bad "nach dem Ausschalten anders: $C"; pic e-ohne 760 70; closed
   echo "-- dieselben Farben mit und ohne Effekt"
-  for n in farben h264 hvc1 hdr-hlg prores; do
-    s=mp4; [ $n = prores ] && s=mov; opened "$(new $n.$s "g-$n.$s")"; place 260 140 640 360; box "g-$n" >/dev/null; home; key 49 "" 0.8; key 115 "" 0.8; view "g-$n-1"; magic Bild Butterweich 2.5; view "g-$n-2"; C=$(t compare "$OUT/g-$n-1.png" "$OUT/g-$n-2.png"); echo "$n: $C, $(report)"
+  for n in farben h264 hvc1 hdr-hlg hdr-pq prores; do
+    s=mp4; [ $n = prores ] && s=mov; opened "$(new $n.$s "g-$n.$s")"; place 260 140 640 360; box "g-$n" >/dev/null; home; sleep 2; view "g-$n-1"; magic Bild Butterweich 3.5; view "g-$n-2"; C=$(t compare "$OUT/g-$n-1.png" "$OUT/g-$n-2.png"); echo "$n: $C"
     awk '{exit !($2+0<1.2)}' <<< "$C" && good "$n: gleiche Farben" || { bad "$n: andere Farben: $C"; echo "   $(t colours "$OUT/g-$n-1.png")"; echo "   $(t colours "$OUT/g-$n-2.png")"; pic "g-$n-1" 500; pic "g-$n-2" 500; }; closed
   done
   echo "-- gedreht"
-  opened "$(new gedreht.mp4 g-dreh.mp4)"; box g-dreh >/dev/null; home; key 49 "" 0.8; view g-dreh-1; magic Bild Blur 2.5; view g-dreh-2; echo "gedreht mit Blur: $(t compare "$OUT/g-dreh-1.png" "$OUT/g-dreh-2.png")"; pic g-dreh-2 300; closed
+  opened "$(new gedreht.mp4 g-dreh.mp4)"; box g-dreh >/dev/null; home; sleep 2; view g-dreh-1; magic Bild Blur 3.5; view g-dreh-2; echo "gedreht mit Blur: $(t compare "$OUT/g-dreh-1.png" "$OUT/g-dreh-2.png")"; pic g-dreh-1 300; pic g-dreh-2 300; closed
   echo "-- mpv zeichnet dieselben Looks"
-  opened "$(new h264.mp4 m-apple.mp4)"; place 260 140 640 360; box m-apple >/dev/null; home; key 49 "" 0.8; key 115 "" 1; for s in Blur "Digicam Look" "Fernseher Look"; do magic Bild "$s" 2.5; view "m-1-${s:0:4}"; done; magic Bild "Alle Effekte aus"; view m-1-ohne; closed
-  opened "$(new h264.mkv m-mpv.mkv)"; place 260 140 640 360; box m-mpv >/dev/null; home; key 49 "" 0.8; key 115 "" 1; for s in Blur "Digicam Look" "Fernseher Look"; do magic Bild "$s" 2.5; view "m-2-${s:0:4}"; echo "$s: Apple gegen mpv $(t compare "$OUT/m-1-${s:0:4}.png" "$OUT/m-2-${s:0:4}.png")"; pic "m-2-${s:0:4}" 420; done; magic Bild "Alle Effekte aus"; view m-2-ohne; echo "ohne Effekt: Apple gegen mpv $(t compare "$OUT/m-1-ohne.png" "$OUT/m-2-ohne.png")"
-  since | grep -iE "shader|glsl|hook" | grep -iE "error|fail|warn" | head -5 | cut -c1-200; magic Bild Butterweich 0.7; shot m-butterweich 700; closed
+  opened "$(new h264.mp4 m-apple.mp4)"; place 260 140 640 360; box m-apple >/dev/null; home; sleep 2; view m-1-ohne; for s in Blur "Digicam Look" "Fernseher Look"; do magic Bild "$s" 3; view "m-1-${s:0:4}"; done; closed
+  opened "$(new h264.mkv m-mpv.mkv)"; place 260 140 640 360; box m-mpv >/dev/null; home; sleep 2; view m-2-ohne; echo "ohne Effekt: Apple gegen mpv $(t compare "$OUT/m-1-ohne.png" "$OUT/m-2-ohne.png")"; for s in Blur "Digicam Look" "Fernseher Look"; do magic Bild "$s" 3; view "m-2-${s:0:4}"; echo "$s: Apple gegen mpv $(t compare "$OUT/m-1-${s:0:4}.png" "$OUT/m-2-${s:0:4}.png")"; pic "m-2-${s:0:4}" 420; done
+  since | grep -iE "shader|glsl|hook" | grep -iE "error|fail|warn" | head -5 | cut -c1-200; magic Bild Butterweich 0.7; shot m-butterweich 700; closed; still_ false; defaults delete $ID pauseWhenOpen
 }
 
 e_merken() {
@@ -82,21 +83,24 @@ e_holo() {
 
 e_magnet() {
   echo "== 1.5: Magnet-Fenster"
-  opened "$(fx frau.mp4 links)"; ev 'set size of window 1 to {500, 281}'; ev 'set position of window 1 to {120, 200}'; opened "$(fx gehen.mp4 rechts)"; ev 'set size of window 1 to {640, 360}'; ev 'set position of window 1 to {760, 260}'; sleep 1; t wins "IINA Pro"
+  opened "$(fx frau.mp4 links)"; type_ L "command down, shift down" 0.3; ev 'set size of window 1 to {500, 281}'; ev 'set position of window 1 to {120, 200}'; opened "$(fx gehen.mp4 rechts)"; type_ L "command down, shift down" 0.3; ev 'set size of window 1 to {640, 360}'; ev 'set position of window 1 to {760, 260}'; sleep 1; t wins "IINA Pro"
   read -r X Y WW HH <<< "$(t win rechts)"; t drag $((X+320)) $((Y+150)) $((X+320-128)) $((Y+150-40)); sleep 1.5; t wins "IINA Pro"; shot n-zusammen 900
   read -r AX AY AW AH _ <<< "$(t win links)"; read -r BX BY BW BH _ <<< "$(t win rechts)"; [ "$BX" = $((AX+AW)) ] && [ "$BH" = "$AH" ] && [ "$BY" = "$AY" ] && good "kleben zusammen, gleich hoch" || bad "kleben nicht: $AX $AY $AW $AH / $BX $BY $BW $BH"
-  moves_() { local a b; screencapture -x -R"$1,$2,$3,$4" /tmp/m1.png; sleep 0.7; screencapture -x -R"$1,$2,$3,$4" /tmp/m2.png; t compare /tmp/m1.png /tmp/m2.png; }
+  # Only the lower half, at the top the app writes what it does.
+  moves_() { local r="$1,$(($2+$4/2)),$3,$(($4/2-4))"; screencapture -x -R"$r" /tmp/m1.png; sleep 0.7; screencapture -x -R"$r" /tmp/m2.png; [[ "$(t compare /tmp/m1.png /tmp/m2.png)" == "Mittel 0.0"* ]] && echo steht || echo läuft; }
   echo "links $(moves_ $AX $AY $AW $AH) / rechts $(moves_ $BX $BY $BW $BH)"; key 49 "" 0.8; echo "nach der Leertaste: links $(moves_ $AX $AY $AW $AH) / rechts $(moves_ $BX $BY $BW $BH)"; key 49 "" 0.8; echo "nach der Leertaste: links $(moves_ $AX $AY $AW $AH) / rechts $(moves_ $BX $BY $BW $BH)"
   t drag $((BX+200)) $((BY+100)) $((BX+500)) $((BY+260)); sleep 1; t wins "IINA Pro"; key 49 "" 0.8; echo "getrennt, nach der Leertaste: links $(moves_ $AX $AY $AW $AH)"
   magic Fenster Magnet-Fenster 1; want "ausgeschaltet" "$(ticks Fenster)" ""; magic Fenster Magnet-Fenster 1; want "wieder an" "$(ticks Fenster)" "Magnet-Fenster"; closed; closed; fresh
 }
 
-pick_() { sleep 1.5; type_ "g" "command down, shift down" 1.5; type_ "$1" "" 1; key 36 "" 1.5; key 36 "" "${2:-2}"; }
+# The panel for files of the system hangs on some of these machines, so everything here goes without it.
+wipe_() { ev "click menu item \"$1\" of menu 1 of menu item \"Wisch-Vergleich\" of menu 1 of menu item \"Fenster\" of $ROOT_"; sleep "${2:-2}"; }
 e_wisch() {
   echo "== 1.5: Wisch-Vergleich"
-  B=$(fx frau.mp4 neben); opened "$(fx gehen.mp4 wisch)"; place 260 140 768 432; box wisch >/dev/null; type_ L "command down, shift down" 0.3; magic Fenster Wisch-Vergleich 1; shot v-frage 800; pick_ "$B"; home; shot v-halb 1000; want "Haken" "$(ticks Fenster)" "Magnet-Fenster, Wisch-Vergleich"
-  t drag $((X+WW/2)) $((Y+200)) $((X+WW/4)) $((Y+200)); sleep 0.6; home; view v-viertel; pic v-viertel 760 65; t drag $((X+WW/4)) $((Y+200)) $((X+WW*3/4)) $((Y+200)); sleep 0.6; home; view v-dreiviertel; pic v-dreiviertel 760 65
-  key 49 "" 0.8; view v-pause; key 124 "" 1; view v-sprung; echo "Pause gegen Sprung: $(t compare "$OUT/v-pause.png" "$OUT/v-sprung.png")"; pic v-sprung 760 65; magic Fenster Wisch-Vergleich 1; view v-aus; pic v-aus 500; want "Haken weg" "$(ticks Fenster)" "Magnet-Fenster"; closed; fresh
+  opened "$(fx frau.mp4 neben)"; key 49 "" 0.4; ev 'set position of window 1 to {1100, 640}'; opened "$(fx gehen.mp4 wisch)"; place 260 140 768 432; box wisch >/dev/null; type_ L "command down, shift down" 0.3
+  ev "get name of every menu item of menu 1 of menu item \"Wisch-Vergleich\" of menu 1 of menu item \"Fenster\" of $ROOT_"; wipe_ neben.mp4; home; shot v-halb 1000; want "Haken" "$(ticks Fenster)" "Magnet-Fenster, Wisch-Vergleich"
+  t drag $((X+WW/2)) $((Y+200)) $((X+WW/4)) $((Y+200)); sleep 0.6; home; box wisch; view v-viertel; pic v-viertel 760 65; t drag $((X+WW/4)) $((Y+200)) $((X+WW*3/4)) $((Y+200)); sleep 0.6; home; view v-dreiviertel; pic v-dreiviertel 760 65
+  key 49 "" 0.8; view v-pause; key 124 "" 1.5; view v-sprung; echo "Pause gegen Sprung: $(t compare "$OUT/v-pause.png" "$OUT/v-sprung.png")"; pic v-pause 500; pic v-sprung 760 65; type_ f "" 2; shot v-gross 700; type_ f "" 2; wipe_ Aus 1; view v-aus; pic v-aus 500; want "Haken weg" "$(ticks Fenster)" "Magnet-Fenster"; closed; closed; fresh
 }
 
 e_clips() {
@@ -113,7 +117,7 @@ e_takt() {
   G="$E/galerie"; rm -rf "$G"; mkdir -p "$G"; for n in gehen frau laden kreis fahrt gerade; do cp "effekte/$n.mp4" "$G/$n.mp4"; done; cp effekte/frau.mp4 "$G/frau 2.mp4"; cp "effekte/takt-120.m4a" "$W/lied.m4a"; clear_
   opened "$G/frau.mp4"; magic Clips "Mehr davon" 8; shot k-mehr 1100; type_ w "command down" 1; magic Clips "Im Takt …" 4; shot k-wahl 1100; t win
   read -r GX GY GW GH _ <<< "$(t wins "IINA Pro" | sort -k3 -n | tail -1)"; echo "Galerie $GX $GY $GW $GH"; ev 'get {role, name, position, size} of every UI element of window 1' | cut -c1-2500
-  t click $((GX+130)) $((GY+190)); sleep 0.6; t click $((GX+380)) $((GY+190)); sleep 0.6; t click $((GX+620)) $((GY+190)); sleep 0.6; shot k-drei 1100; ev 'click (first button of window 1 whose name starts with "Im Takt")'; pick_ "$W/lied.m4a" 14; shot k-takt 1100
+  t click $((GX+130)) $((GY+190)); sleep 0.6; t click $((GX+380)) $((GY+190)); sleep 0.6; t click $((GX+620)) $((GY+190)); sleep 0.6; shot k-drei 1100; defaults write $ID ProTaktSong "$W/lied.m4a"; ev 'click (first button of window 1 whose name starts with "Im Takt")'; sleep 20; shot k-takt 1100
   ev 'click button "Speichern" of window "Im Takt"'; saved_ 'Im Takt*.mp4' 60; shot k-fertig 800; type_ w "command down" 1; type_ w "command down" 1; closed; fresh
 }
 

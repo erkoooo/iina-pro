@@ -64,7 +64,7 @@ struct ProTiny {
     reader.add(output)
     reader.timeRange = CMTimeRange(start: CMTime(seconds: max(0, a), preferredTimescale: 60000), end: CMTime(seconds: b, preferredTimescale: 60000))
     guard reader.startReading() else { throw reader.error ?? CocoaError(.fileReadCorruptFile) }
-    let lead = track.segments.first { !$0.isEmpty }.map { ($0.timeMapping.target.start - $0.timeMapping.source.start).seconds } ?? 0
+    let lead = ProSmooth.lead(asset, track)
     var next = -1.0, going = true
     while going {
       try autoreleasepool {

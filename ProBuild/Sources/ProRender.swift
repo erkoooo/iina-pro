@@ -138,7 +138,7 @@ final class ProFilmJob: ProMovieTask {
     output.alwaysCopiesSampleData = false
     guard reader.canAdd(output) else { throw CocoaError(.fileReadCorruptFile) }
     reader.add(output)
-    let lead = ProSmooth.lead(track), step = 1 / Double(track.nominalFrameRate > 1 ? track.nominalFrameRate : 25)
+    let lead = ProSmooth.lead(asset, track), step = 1 / Double(track.nominalFrameRate > 1 ? track.nominalFrameRate : 25)
     // A little more on both sides, the picture that is seen at the first moment may have begun before it.
     let room = 3 * step + abs(lead)
     reader.timeRange = CMTimeRange(start: CMTime(seconds: max(0, plan.from - room), preferredTimescale: 60000), end: CMTime(seconds: plan.to + room, preferredTimescale: 60000))
