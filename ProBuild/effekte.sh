@@ -124,8 +124,8 @@ e_takt() {
 
 e_sichern() {
   echo "== 1.5: Speichern"
-  clear_; opened "$(fx frau.mp4 sichern)"; box sichern >/dev/null; magic Bild "Digicam Look"; magic Bild Butterweich; type_ e "command down" 1.5; shot s-laeuft 600; saved_ 'sichern*.mp4'; sleep 4; magic Bild "Alle Effekte aus"
-  key 115 "" 0.3; type_ l "" 0.6; type_ l "" 0.5; key 49 "" 0.3; magic Bild "Als 4K speichern" 3; shot s-vier 700; saved_ 'sichern*4K*.mp4' 180; type_ l "" 0.3; closed
+  clear_; opened "$(fx frau.mp4 sichern)"; box sichern >/dev/null; magic Bild "Digicam Look"; magic Bild Butterweich; type_ e "command down" 1.5; shot s-laeuft 600; saved_ 'sichern*.mp4'; sleep 4; closed
+  opened "$(fx gehen.mp4 vier)"; type_ l "" 0.4; type_ l "" 0.4; key 49 "" 0.3; magic Bild "Als 4K speichern" 3; shot s-vier 700; saved_ 'vier*4K*.mp4' 180; closed
   # MKV with mpv: repacked first, then drawn
   opened "$(new h264.mkv s-mkv.mkv)"; magic Bild "Fernseher Look"; type_ e "command down" 2; saved_ 's-mkv*.mp4' 60; ls -la "$K"; closed; fresh
 }
