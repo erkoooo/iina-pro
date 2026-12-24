@@ -1,6 +1,6 @@
 ["macos-26-intel"]
-fenster
-#18
+zeiten
+#19
 51616256690
 
-[nur clips] [nur takt] [nur sichern]
+
