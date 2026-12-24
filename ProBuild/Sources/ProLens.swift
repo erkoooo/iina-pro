@@ -52,6 +52,7 @@ final class ProGPU {
   static func warm(_ steps: [String] = ["SHOW"], _ format: MTLPixelFormat = .rgba16Float, then: ((Bool) -> Void)? = nil) {
     DispatchQueue.global(qos: .userInitiated).async {
       let gpu = shared
+      nowKnown()
       steps.forEach { _ = gpu?.state($0, $0 == "SHOW" ? .bgra8Unorm : format) }
       if let then = then { DispatchQueue.main.async { then(gpu != nil) } }
     }
@@ -386,14 +387,20 @@ final class ProPane {
     }
     let side = s.turn % 180 != 0, out = side ? CGSize(width: size.height, height: size.width) : size, seen = side ? CGSize(width: s.seen.height, height: s.seen.width) : s.seen
     if let style = s.style { film = brush.look(style, film, seen: seen, out: out, seed: count, work) }
-    if let depth = s.depth, let to = brush.sheet("V", (Int(out.width), Int(out.height)), .bgra8Unorm) {
+    var turn = s.turn
+    if let depth = s.depth, let to = brush.sheet("V", (Int(size.width), Int(size.height)), .bgra8Unorm) {
+      // The depth stands upright, so the picture has to stand upright as well.
+      if turn % 360 != 0, let flat = brush.sheet("U", (Int(size.width), Int(size.height)), .bgra8Unorm) {
+        brush.show(film, flat, turn: turn, work)
+        (film, turn) = (flat, 0)
+      }
       brush.draw("VIEW", to, [film, depth], work, SIMD4(s.eye.x, s.eye.y, 0.35, 0.955))
       film = to
     }
     if layer.drawableSize != size { layer.drawableSize = size }
     if let space = frame.space, layer.colorspace != space { layer.colorspace = space }
     guard let paper = layer.nextDrawable() else { lock.lock(); fresh = true; lock.unlock(); return }
-    brush.show(film, paper.texture, turn: s.turn, work)
+    brush.show(film, paper.texture, turn: turn, work)
     work.present(paper)
     let first = !drawn
     drawn = true
@@ -471,6 +478,7 @@ final class ProSmooth {
     run += 1
     closed = true
     ring = []
+    spare = []
     lock.broadcast()
     lock.unlock()
   }
@@ -513,7 +521,9 @@ final class ProSmooth {
 
   private func goes(_ mine: Int) -> Bool { lock.lock(); defer { lock.unlock() }; return run == mine }
 
+  /// Opens the film a little before a place and up to a little after another one. Whatever is too much is left out later.
   private func reader(_ from: Double, _ to: Double?) throws -> (AVAssetReader, AVAssetReaderTrackOutput) {
+    let room = 3 / Double(track.nominalFrameRate > 1 ? track.nominalFrameRate : 25) + abs(lead)
     let reader = try AVAssetReader(asset: asset)
     var settings = ProGPU.pixels
     if plain {
@@ -524,41 +534,77 @@ final class ProSmooth {
     output.alwaysCopiesSampleData = false
     guard reader.canAdd(output) else { throw CocoaError(.fileReadCorruptFile) }
     reader.add(output)
-    let start = CMTime(seconds: max(0, from), preferredTimescale: 90000)
-    reader.timeRange = CMTimeRange(start: start, end: to.map { CMTime(seconds: $0, preferredTimescale: 90000) } ?? .positiveInfinity)
+    let start = CMTime(seconds: max(0, from - room), preferredTimescale: 90000)
+    reader.timeRange = CMTimeRange(start: start, end: to.map { CMTime(seconds: $0 + room, preferredTimescale: 90000) } ?? .positiveInfinity)
     guard reader.startReading() else { throw reader.error ?? CocoaError(.fileReadCorruptFile) }
     return (reader, output)
   }
 
-  private struct Look { let frame: ProFrame; let tiny: [UInt8]; let slot: Int }
+  private struct Look { let frame: ProFrame; let tiny: [UInt8]; var slot: Int }
+
+  /// The first pictures of a loop stay in memory. Opening the film again at that place takes a moment, and nobody should notice that.
+  private var head = [Look](), headOf = -1.0
+  private let side = DispatchQueue(label: "IINAPro.smooth.next", qos: .userInitiated)
+
+  private func next(_ output: AVAssetReaderTrackOutput, _ from: Double, _ end: Double?) -> Look? {
+    autoreleasepool {
+      while let piece = output.copyNextSampleBuffer() {
+        guard let buffer = CMSampleBufferGetImageBuffer(piece) else { continue }
+        let time = CMSampleBufferGetPresentationTimeStamp(piece).seconds + lead
+        if time < from - 0.0005 { continue }
+        if let end = end, time >= end - 0.0005 { return nil }
+        guard let frame = ProFrame(buffer, time, gpu) else { continue }
+        return Look(frame: frame, tiny: Self.tiny(buffer), slot: 0)
+      }
+      return nil
+    }
+  }
 
   private func work(_ mine: Int, _ start: Double) {
-    let rate = Double(track.nominalFrameRate > 1 ? track.nominalFrameRate : 25), length = asset.duration.seconds
-    var from = max(0, start - 2.5 / rate), last: Look?, slot = 0, fails = 0
+    let rate = Double(track.nominalFrameRate > 1 ? track.nominalFrameRate : 25), length = asset.duration.seconds, many = most > 5 ? 12 : 6
+    var from = max(0, start - 1.6 / rate), last: Look?, slot = 0, fails = 0
+
+    /// One more picture, and with the one before it a pair.
+    func take(_ one: Look, _ loop: (Double, Double)?) {
+      slot = 1 - slot
+      var now = one
+      now.slot = slot
+      if let old = last {
+        // A new round follows the end of the last one.
+        let to = now.frame.time > old.frame.time ? now.frame.time : min(loop?.1 ?? length, old.frame.time + 1 / rate)
+        add(mine, old, now, max(old.frame.time + 0.001, to), rate)
+      }
+      last = now
+    }
+
     while goes(mine) {
       let loop = lap
-      guard let (reader, output) = try? reader(from, loop.map { $0.1 }) else { return }
-      var seen = 0
-      while goes(mine) {
-        let next: Look? = autoreleasepool {
-          while let piece = output.copyNextSampleBuffer() {
-            guard let buffer = CMSampleBufferGetImageBuffer(piece) else { continue }
-            let time = CMSampleBufferGetPresentationTimeStamp(piece).seconds + lead
-            if let (_, b) = loop, time >= b - 0.0005 { return nil }
-            guard let frame = ProFrame(buffer, time, gpu) else { continue }
-            slot += 1
-            return Look(frame: frame, tiny: Self.tiny(buffer), slot: slot % 2)
-          }
-          return nil
-        }
-        guard let now = next else { break }
+      var ready: (AVAssetReader, AVAssetReaderTrackOutput)?, seen = 0, whole = false
+      if let (a, b) = loop, from == a, headOf == a, let end = head.last {
+        // While the first pictures are used the film is opened behind them.
+        var opened: (AVAssetReader, AVAssetReaderTrackOutput)?
+        let group = DispatchGroup()
+        side.async(group: group) { opened = try? self.reader(end.frame.time, b) }
+        for one in head where goes(mine) && one.frame.time < b - 0.0005 { take(one, loop); seen += 1 }
+        group.wait()
+        ready = opened
+      } else {
+        ready = try? reader(from, loop.map { $0.1 })
+        whole = loop.map { from <= $0.0 } ?? false
+        if whole, let (a, _) = loop { (head, headOf) = ([], a) }
+      }
+      guard let (reader, output) = ready else { return }
+      let after = seen > 0 ? (head.last?.frame.time ?? 0) + 0.002 : from
+      while goes(mine), let one = next(output, after, loop?.1) {
         seen += 1
-        if let old = last {
-          // A new round follows the end of the last one.
-          let to = now.frame.time > old.frame.time ? now.frame.time : min(loop?.1 ?? length, old.frame.time + 1 / rate)
-          add(mine, old, now, max(old.frame.time + 0.001, to), rate)
+        if whole, head.count < many, one.frame.time >= headOf - 0.0005 { head.append(one) }
+        take(one, loop)
+        // The start of the loop is fetched as soon as there is time for it.
+        if !whole, seen == most + 2, let (a, b) = loop, headOf != a, let (early, first) = try? self.reader(a, b) {
+          (head, headOf) = ([], a)
+          while head.count < many, goes(mine), let piece = next(first, a, b) { head.append(piece) }
+          early.cancelReading()
         }
-        last = now
       }
       reader.cancelReading()
       guard goes(mine), let (a, _) = loop ?? lap else {

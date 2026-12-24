@@ -315,7 +315,7 @@ final class ProMagic {
 
   /// For the measurements while testing.
   var report: String {
-    let t = pane?.tally ?? (0, 0, 0)
+    let t = pane?.tally ?? (all: 0, made: 0, late: 0)
     return "Bilder \(t.all), dazwischen \(t.made), zu spät \(t.late), Vorrat \(smooth?.stock ?? 0), Rechenzeit \(String(format: "%.1f", (smooth?.effort ?? 0) * 1000)) ms"
   }
 

@@ -135,8 +135,9 @@ final class ProFilmJob: ProMovieTask {
     guard reader.canAdd(output) else { throw CocoaError(.fileReadCorruptFile) }
     reader.add(output)
     let lead = ProSmooth.lead(track), step = 1 / Double(track.nominalFrameRate > 1 ? track.nominalFrameRate : 25)
-    // One picture more at the front, the one that is seen at the first moment may have begun before it.
-    reader.timeRange = CMTimeRange(start: CMTime(seconds: max(0, plan.from - 2 * step), preferredTimescale: 60000), end: CMTime(seconds: plan.to + step, preferredTimescale: 60000))
+    // A little more on both sides, the picture that is seen at the first moment may have begun before it.
+    let room = 3 * step + abs(lead)
+    reader.timeRange = CMTimeRange(start: CMTime(seconds: max(0, plan.from - room), preferredTimescale: 60000), end: CMTime(seconds: plan.to + room, preferredTimescale: 60000))
     try writer.read(reader)
     var early: (Double, ProFrame)?, last = -1.0
     return { [self] in
@@ -325,11 +326,11 @@ enum ProRender {
     var plan = ProFilmJob.Plan(url: url)
     let wish = p.magic.wish, a = p.abLoopA, b = p.abLoopB
     if a > 0, b > 0 { (plan.from, plan.to) = (min(a, b), max(a, b)) }
-    plan.style = wish.style
+    // "Schärfer in 4K" means the same as saving in 4K.
+    plan.four = four || wish.style == .sharp
+    plan.style = wish.style == .sharp ? nil : wish.style
     plan.smooth = wish.isSmooth
     plan.trail = wish.trail
-    plan.four = four || wish.style == .sharp
-    if four, wish.style == .sharp { plan.style = nil }
     if let picture = p.proPicture, let cut = p.proCutNow { plan.part = upright(picture, cut) }
     plan.mirror = p.info.mirrorFilter != nil
     plan.flip = p.info.flipFilter != nil

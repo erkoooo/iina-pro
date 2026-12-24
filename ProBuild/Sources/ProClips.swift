@@ -95,8 +95,7 @@ enum ProLoopFinder {
 
   static func find(_ film: [ProTiny], least: Double) -> Loop? {
     let n = film.count
-    guard n > 8, let first = film.first, let last = film.last else { return nil }
-    let total = last.time - first.time
+    guard n > 8 else { return nil }
     // The usual difference between neighbours, without the scene changes.
     let steps = (1..<n).map { ProTiny.gap(film[$0 - 1], film[$0], fine: true) }.sorted(), usual = max(0.35, steps[steps.count / 2])
     var some = [(Double, Int, Int)]()
@@ -123,7 +122,6 @@ enum ProLoopFinder {
     // Among the ones that are nearly as good the longest wins.
     let room = best.0 * 1.2 + usual * 0.12
     guard let pick = good.filter({ $0.0 <= room }).max(by: { film[$0.2].time - film[$0.1].time < film[$1.2].time - film[$1.1].time }) else { return nil }
-    _ = total
     return Loop(from: film[pick.1].time, to: film[pick.2].time, jump: pick.0 / usual)
   }
 }
@@ -164,12 +162,16 @@ enum ProTracker {
       for p in all.indices.sorted(by: { last[$0] > last[$1] }) where n - last[p] <= 15 {
         guard let old = all[p].boxes[last[p]] else { continue }
         let room = 0.55 + 0.08 * Double(n - last[p])
-        let near = free.enumerated().map { ($0.offset, abs($0.element.x - old.x) / max(old.w, $0.element.w), abs($0.element.y - old.y) / max(old.h, $0.element.h), max(old.h, $0.element.h) / max(0.001, min(old.h, $0.element.h))) }
-          .filter { $0.1 < room && $0.2 < room && $0.3 < 1.9 }.min { $0.1 + $0.2 < $1.1 + $1.2 }
-        guard let hit = near else { continue }
-        all[p].boxes[n] = free[hit.0]
+        var hit = -1, least = Double.infinity
+        for (i, one) in free.enumerated() {
+          let dx = abs(one.x - old.x) / max(old.w, one.w), dy = abs(one.y - old.y) / max(old.h, one.h)
+          let grown = max(old.h, one.h) / max(0.001, min(old.h, one.h))
+          if dx < room, dy < room, grown < 1.9, dx + dy < least { (hit, least) = (i, dx + dy) }
+        }
+        guard hit >= 0 else { continue }
+        all[p].boxes[n] = free[hit]
         last[p] = n
-        free.remove(at: hit.0)
+        free.remove(at: hit)
       }
       for box in free { all.append(Person(boxes: [n: box])); last.append(n) }
     }

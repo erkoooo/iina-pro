@@ -175,7 +175,6 @@ enum ProTaktFilm {
     var marks = rhythm.changes(every)
     if marks.count < 2 { marks = Array(stride(from: 0, to: max(2, song), by: 2)) }
     var at = 0.0, shots = [Shot](), used = lengths.map { _ in 0.0 }, number = 0
-    let begin = marks[0]
     while number + 1 < marks.count || number < lengths.count {
       if !whole, number >= lengths.count { break }
       let a = number < marks.count ? marks[number] : marks[marks.count - 1] + Double(number - marks.count + 1) * 2
@@ -192,7 +191,6 @@ enum ProTaktFilm {
       at += need
       number += 1
     }
-    _ = begin
     return shots
   }
 

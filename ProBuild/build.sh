@@ -59,7 +59,7 @@ test -f deps/executable/youtube-dl || curl -fsSL --retry 3 https://github.com/yt
 chmod +x deps/executable/youtube-dl
 ARCHS="arm64 x86_64" MORE=""
 # A quick build for one kind of Mac while testing.
-if [[ -n "${QUICK:-}" ]]; then ARCHS="$(uname -m)"; MORE="SWIFT_OPTIMIZATION_LEVEL=-Onone SWIFT_COMPILATION_MODE=singlefile"; fi
+if [[ -n "${QUICK:-}" ]]; then ARCHS="$(uname -m)"; MORE="SWIFT_OPTIMIZATION_LEVEL=-Onone SWIFT_COMPILATION_MODE=singlefile -IDEBuildingContinueBuildingAfterErrors=YES"; fi
 xcodebuild -project iina.xcodeproj -scheme iina -configuration Release -derivedDataPath "$TMP/out" MARKETING_VERSION=$V MACOSX_DEPLOYMENT_TARGET=12.0 CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=NO "ARCHS=$ARCHS" $MORE build
 APP="$TMP/out/Build/Products/Release/IINA Pro.app"
 test "$CORE" = ok || { echo "error: Kerntests nicht bestanden"; exit 1; }

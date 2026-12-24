@@ -1378,7 +1378,7 @@ final class ProScreen: NSView {
       one.position = CGPoint(x: size.width / 2, y: size.height / 2)
       one.setAffineTransform(place.transform)
     }
-    let scale = window?.backingScaleFactor ?? 2
-    pane?.resize(CGSize(width: film.bounds.width * scale, height: film.bounds.height * scale))
+    let dense = window?.backingScaleFactor ?? 2
+    pane?.resize(CGSize(width: film.bounds.width * dense, height: film.bounds.height * dense))
   }
 }
