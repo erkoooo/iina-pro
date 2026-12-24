@@ -1,6 +1,6 @@
 # Small experiments: what a machine can do, and single parts of the app without building all of it.
 name: IINA Pro Labor
-run-name: Labor ${{ github.event.head_commit.message }}
+run-name: IINA Pro Labor ${{ github.run_number }}
 on:
   push:
     branches: [iina-pro-1.5]
