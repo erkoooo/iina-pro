@@ -1406,10 +1406,12 @@ protocol ProTask: AnyObject {
 }
 
 enum ProMovieError: LocalizedError {
-  case unsupported(String), cancelled, tooShort
+  case unsupported(String), cancelled, tooShort, space(String, Int64), broken(String, String)
   var errorDescription: String? {
     switch self {
     case .unsupported(let name): return "„\(name)“ lässt sich mit macOS nicht exportieren. MP4, MOV, MP3 und WAV funktionieren."
+    case .space(let name, let bytes): return "Für „\(name)“ fehlen \(ByteCountFormatter.string(fromByteCount: max(1, bytes), countStyle: .file)) freier Platz auf dem Mac."
+    case .broken(let name, let why): return "„\(name)“ lässt sich nicht lesen (\(why))."
     case .cancelled: return "Abgebrochen"
     case .tooShort: return "A und B liegen zu nah beieinander. Setze B etwas später."
     }

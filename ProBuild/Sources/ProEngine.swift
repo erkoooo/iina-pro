@@ -77,6 +77,9 @@ final class ProEngine: NSObject {
     super.init()
   }
 
+  /// The sound that Apple plays now.
+  var soundTrack: CMPersistentTrackID? { active ? reel?.sounds[sound] : nil }
+
   /// The small note in the information about a video.
   var label: String { active ? "Apple" : reason.isEmpty ? "mpv" : "mpv (\(reason))" }
   var holds: Bool { hold != nil }

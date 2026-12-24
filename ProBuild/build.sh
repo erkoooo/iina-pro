@@ -12,7 +12,7 @@ git -C "$TMP/iina" submodule update --init --recursive
 cd "$TMP/iina"
 git apply --check "$ROOT/IINA-Pro-12.patch"
 git apply "$ROOT/IINA-Pro-12.patch"
-cp "$ROOT"/Sources/*.swift iina/
+cp "$ROOT"/Sources/*.{swift,c,h} iina/
 cp -R "$ROOT/IconPro.icon" iina/
 cp -R "$ROOT/Assets/ProGlasDunkel.imageset" iina/Assets.xcassets/
 python3 "$ROOT/verify.py" .

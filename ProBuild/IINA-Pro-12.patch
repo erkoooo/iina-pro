@@ -49,10 +49,10 @@ index 6a19a57..6cddabb 100644
 -SWIFT_OBJC_BRIDGING_HEADER = $(TARGET_NAME)/$(TARGET_NAME)-Bridging-Header.h
 +SWIFT_OBJC_BRIDGING_HEADER = $(TARGET_NAME)/ProBridge.h
 diff --git a/iina.xcodeproj/project.pbxproj b/iina.xcodeproj/project.pbxproj
-index 0172cd5..dfb02cc 100644
+index 0172cd5..7567eb8 100644
 --- a/iina.xcodeproj/project.pbxproj
 +++ b/iina.xcodeproj/project.pbxproj
-@@ -213,6 +213,16 @@
+@@ -213,6 +213,17 @@
  		8418A2F5213F5791003166AC /* OpenURLWindowController.xib in Resources */ = {isa = PBXBuildFile; fileRef = 8418A2F7213F5791003166AC /* OpenURLWindowController.xib */; };
  		841A599D1E1FF5800079E177 /* SleepPreventer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 841A599C1E1FF5800079E177 /* SleepPreventer.swift */; };
  		841B14281E941DFF00744AB8 /* TimeLabelOverflowedStackView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 841B14271E941DFF00744AB8 /* TimeLabelOverflowedStackView.swift */; };
@@ -62,6 +62,7 @@ index 0172cd5..dfb02cc 100644
 +		80D311ABC99EBE0AE89A9272 /* ProImages.swift in Sources */ = {isa = PBXBuildFile; fileRef = F78DE7D3B56A0236B5BBAECF /* ProImages.swift */; };
 +		DAB7D612A4C52B8BFA847FEC /* ProFormat.swift in Sources */ = {isa = PBXBuildFile; fileRef = E857CAA1873588088839890D /* ProFormat.swift */; };
 +		C8D68724480F1F9175FDEEE3 /* ProEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36039C8D9B8E9974826E9F4C /* ProEngine.swift */; };
++		437C712B8ACC63B541837513 /* ProRemux.c in Sources */ = {isa = PBXBuildFile; fileRef = 611C6D45BDBF575F858E9053 /* ProRemux.c */; };
 +		4EA6BA52ECE823C2F17BF7A4 /* ProCrop.swift in Sources */ = {isa = PBXBuildFile; fileRef = E664C9DB04E4F78142D9628F /* ProCrop.swift */; };
 +		01201E2DE8D3BE55A2A20890 /* ProMovies.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2C8B369232FBB132BD301034 /* ProMovies.swift */; };
 +		37E45BFB8B90172BF6EE2997 /* ProSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8973EAD4642CE9E00DA651A5 /* ProSettings.swift */; };
@@ -69,7 +70,7 @@ index 0172cd5..dfb02cc 100644
  		842904E21F0EC01600478376 /* AutoFileMatcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 842904E11F0EC01600478376 /* AutoFileMatcher.swift */; };
  		842F55A51EA17E7E0081D475 /* IINACommand.swift in Sources */ = {isa = PBXBuildFile; fileRef = 842F55A41EA17E7E0081D475 /* IINACommand.swift */; };
  		8434BAA71D5DF2DA003BECF2 /* Extensions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8434BAA61D5DF2DA003BECF2 /* Extensions.swift */; };
-@@ -296,6 +306,7 @@
+@@ -296,6 +307,7 @@
  		84E5221323FF3D080006FDA1 /* JavascriptAPIPlaylist.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84E5221223FF3D080006FDA1 /* JavascriptAPIPlaylist.swift */; };
  		84E745D61DFDD4FD00588DED /* KeyCodeHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84E745D51DFDD4FD00588DED /* KeyCodeHelper.swift */; };
  		84EB1EDA1D2F51D3004FA5A1 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84EB1ED91D2F51D3004FA5A1 /* AppDelegate.swift */; };
@@ -77,7 +78,7 @@ index 0172cd5..dfb02cc 100644
  		84EB1EDC1D2F51D3004FA5A1 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 84EB1EDB1D2F51D3004FA5A1 /* Assets.xcassets */; };
  		84EB1F051D2F5C5B004FA5A1 /* AppData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84EB1F041D2F5C5B004FA5A1 /* AppData.swift */; };
  		84EB1F071D2F5E76004FA5A1 /* Utility.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84EB1F061D2F5E76004FA5A1 /* Utility.swift */; };
-@@ -1380,6 +1391,16 @@
+@@ -1380,6 +1392,17 @@
  		8418A2F8213F5794003166AC /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/OpenURLWindowController.strings"; sourceTree = "<group>"; };
  		841A599C1E1FF5800079E177 /* SleepPreventer.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SleepPreventer.swift; sourceTree = "<group>"; };
  		841B14271E941DFF00744AB8 /* TimeLabelOverflowedStackView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = TimeLabelOverflowedStackView.swift; sourceTree = "<group>"; };
@@ -87,6 +88,7 @@ index 0172cd5..dfb02cc 100644
 +		F78DE7D3B56A0236B5BBAECF /* ProImages.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ProImages.swift; sourceTree = "<group>"; };
 +		E857CAA1873588088839890D /* ProFormat.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ProFormat.swift; sourceTree = "<group>"; };
 +		36039C8D9B8E9974826E9F4C /* ProEngine.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ProEngine.swift; sourceTree = "<group>"; };
++		611C6D45BDBF575F858E9053 /* ProRemux.c */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.c; path = ProRemux.c; sourceTree = "<group>"; };
 +		E664C9DB04E4F78142D9628F /* ProCrop.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ProCrop.swift; sourceTree = "<group>"; };
 +		2C8B369232FBB132BD301034 /* ProMovies.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ProMovies.swift; sourceTree = "<group>"; };
 +		8973EAD4642CE9E00DA651A5 /* ProSettings.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ProSettings.swift; sourceTree = "<group>"; };
@@ -94,7 +96,7 @@ index 0172cd5..dfb02cc 100644
  		842904E11F0EC01600478376 /* AutoFileMatcher.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = AutoFileMatcher.swift; sourceTree = "<group>"; };
  		842F55A41EA17E7E0081D475 /* IINACommand.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = IINACommand.swift; sourceTree = "<group>"; };
  		8434BAA61D5DF2DA003BECF2 /* Extensions.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = Extensions.swift; sourceTree = "<group>"; };
-@@ -1681,6 +1702,7 @@
+@@ -1681,6 +1704,7 @@
  		84EA52E22404E83C00F7617A /* ca */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ca; path = ca.lproj/KeyBinding.strings; sourceTree = "<group>"; };
  		84EB1ED61D2F51D3004FA5A1 /* IINA.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = IINA.app; sourceTree = BUILT_PRODUCTS_DIR; };
  		84EB1ED91D2F51D3004FA5A1 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
@@ -102,7 +104,7 @@ index 0172cd5..dfb02cc 100644
  		84EB1EDB1D2F51D3004FA5A1 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
  		84EB1EE01D2F51D3004FA5A1 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
  		84EB1F041D2F5C5B004FA5A1 /* AppData.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = AppData.swift; sourceTree = "<group>"; };
-@@ -2366,6 +2388,7 @@
+@@ -2366,6 +2390,7 @@
  				6100FF2A1EDF9806002CF0FB /* dsa_pub.pem */,
  				C78987311E34EF170005769F /* InfoPlist.strings */,
  				84E745D71DFDE8C100588DED /* config */,
@@ -110,7 +112,7 @@ index 0172cd5..dfb02cc 100644
  				84EB1EDB1D2F51D3004FA5A1 /* Assets.xcassets */,
  				84EB1EE01D2F51D3004FA5A1 /* Info.plist */,
  				845AC09E1E1AE6C10080B614 /* Localizable.strings */,
-@@ -2473,6 +2496,16 @@
+@@ -2473,6 +2498,17 @@
  				84C6D3611EAF8D63009BF721 /* HistoryController.swift */,
  				84FBCB361EEACDDD0076C77C /* FFmpegController.h */,
  				84FBCB371EEACDDD0076C77C /* FFmpegController.m */,
@@ -120,6 +122,7 @@ index 0172cd5..dfb02cc 100644
 +				F78DE7D3B56A0236B5BBAECF /* ProImages.swift */,
 +				E857CAA1873588088839890D /* ProFormat.swift */,
 +				36039C8D9B8E9974826E9F4C /* ProEngine.swift */,
++				611C6D45BDBF575F858E9053 /* ProRemux.c */,
 +				E664C9DB04E4F78142D9628F /* ProCrop.swift */,
 +				2C8B369232FBB132BD301034 /* ProMovies.swift */,
 +				8973EAD4642CE9E00DA651A5 /* ProSettings.swift */,
@@ -127,7 +130,7 @@ index 0172cd5..dfb02cc 100644
  				842904E11F0EC01600478376 /* AutoFileMatcher.swift */,
  				846121BC1F35FCA500ABB39C /* DraggingDetect.swift */,
  				5114FA932DC704CE00D02435 /* NowPlayingInfoManager.swift */,
-@@ -2996,6 +3029,7 @@
+@@ -2996,6 +3032,7 @@
  				1326717E20852D0D000FA7E2 /* SubChooseViewController.xib in Resources */,
  				84C3AB8B1E7BF22300FEFB7A /* MPVCommandFormat.strings in Resources */,
  				8400D5C91E1AB2F9006785F5 /* QuickSettingViewController.xib in Resources */,
@@ -135,7 +138,7 @@ index 0172cd5..dfb02cc 100644
  				84EB1EDC1D2F51D3004FA5A1 /* Assets.xcassets in Resources */,
  				E374161120F3C0AB00B4F7F9 /* PrefUtilsViewController.xib in Resources */,
  				8400D5E41E1AB333006785F5 /* PrefControlViewController.xib in Resources */,
-@@ -3160,6 +3194,16 @@
+@@ -3160,6 +3197,17 @@
  				E3383689202651CF00ABC812 /* PrefOSCToolbarDraggingItemViewController.swift in Sources */,
  				519872FF26879B9B00F84BCC /* AccessibilityPreferences.swift in Sources */,
  				511BF43E2E1305C800E9721E /* MiniPlaySlider.swift in Sources */,
@@ -145,6 +148,7 @@ index 0172cd5..dfb02cc 100644
 +				80D311ABC99EBE0AE89A9272 /* ProImages.swift in Sources */,
 +				DAB7D612A4C52B8BFA847FEC /* ProFormat.swift in Sources */,
 +				C8D68724480F1F9175FDEEE3 /* ProEngine.swift in Sources */,
++				437C712B8ACC63B541837513 /* ProRemux.c in Sources */,
 +				4EA6BA52ECE823C2F17BF7A4 /* ProCrop.swift in Sources */,
 +				01201E2DE8D3BE55A2A20890 /* ProMovies.swift in Sources */,
 +				37E45BFB8B90172BF6EE2997 /* ProSettings.swift in Sources */,
@@ -166,7 +170,7 @@ index 46752d0..ecc3269 100644
    }
  
 diff --git a/iina/AppDelegate.swift b/iina/AppDelegate.swift
-index b391c1f..41f366a 100644
+index b391c1f..6f84eb1 100644
 --- a/iina/AppDelegate.swift
 +++ b/iina/AppDelegate.swift
 @@ -1,3 +1,4 @@
@@ -330,7 +334,7 @@ index b391c1f..41f366a 100644
    }
  
    // MARK: - FFmpeg version parsing
-@@ -1328,3 +1349,881 @@ class RemoteCommandController {
+@@ -1328,3 +1349,894 @@ class RemoteCommandController {
        remoteCommand.togglePlayPauseCommand]
    }
  }
@@ -458,6 +462,7 @@ index b391c1f..41f366a 100644
 +  private var touched = false
 +
 +  func install() {
++    ProCopy.install()
 +    readStore()
 +    let item = NSMenuItem(title:menu.title,action:nil,keyEquivalent:"")
 +    NSApp.mainMenu?.addItem(item)
@@ -1096,12 +1101,24 @@ index b391c1f..41f366a 100644
 +      a.runModal()
 +    }
 +  }
-+  static func intervals(_ asset:AVAsset, _ spans:[ProSpan]) throws -> AVMutableComposition {
++  /// The parts that stay, one after another, with one picture and one sound.
++  static func intervals(_ picture:AVAssetTrack, _ sound:AVAssetTrack?, _ spans:[ProSpan]) throws -> AVMutableComposition {
 +    let out=AVMutableComposition()
++    guard let film=out.addMutableTrack(withMediaType:.video,preferredTrackID:kCMPersistentTrackID_Invalid) else { throw CocoaError(.fileWriteUnknown) }
++    let tone=sound == nil ? nil : out.addMutableTrack(withMediaType:.audio,preferredTrackID:kCMPersistentTrackID_Invalid)
++    var cursor=CMTime.zero
 +    for span in spans where span.end>span.start {
-+      let range=CMTimeRange(start:time(span.start),end:time(span.end))
-+      try out.insertTimeRange(range,of:asset,at:out.duration)
++      let range=CMTimeRange(start:time(span.start),end:time(span.end)).intersection(picture.timeRange)
++      guard range.duration.seconds>0 else { continue }
++      try film.insertTimeRange(range,of:picture,at:cursor)
++      if let sound=sound {
++        let part=range.intersection(sound.timeRange)
++        if part.duration.seconds>0 { try tone?.insertTimeRange(part,of:sound,at:cursor+(part.start-range.start)) }
++      }
++      cursor=cursor+range.duration
 +    }
++    guard cursor.seconds>0 else { throw ProMovieError.tooShort }
++    film.preferredTransform=picture.preferredTransform
 +    return out
 +  }
 +  static func urls(_ dir:URL, _ kind:ProKind = .video) throws -> [URL] {
@@ -3938,12 +3955,13 @@ index 20666f6..ff802fc 100644
        ["keybindings", "PrefKeyBindingViewController"],
 diff --git a/iina/ProBridge.h b/iina/ProBridge.h
 new file mode 100644
-index 0000000..e91ecf6
+index 0000000..3e233e0
 --- /dev/null
 +++ b/iina/ProBridge.h
-@@ -0,0 +1,2 @@
+@@ -0,0 +1,3 @@
 +#import "iina-Bridging-Header.h"
 +#include "ProLogic.h"
++#include "ProRemux.h"
 diff --git a/iina/ProLogic.h b/iina/ProLogic.h
 new file mode 100644
 index 0000000..c01dd0e

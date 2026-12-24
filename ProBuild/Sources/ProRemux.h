@@ -1,0 +1,15 @@
+#pragma once
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/// Puts a film from another container (MKV, TS, AVI ...) into a MOV that macOS can read. The picture is copied and never encoded.
+/// Sound that macOS doesn't know becomes plain stereo. `sound` is the wanted stream or -1.
+/// Without a target it only looks whether that would work.
+/// `tick` hears the progress from 0 to 1 and stops everything if it doesn't return 0.
+/// Returns 0 if all went well, 1 if macOS can't show this kind of picture, 2 if it was stopped, otherwise a negative number of FFmpeg.
+int pro_remux(const char *source, const char *target, int sound, int (*tick)(void *, double), void *context);
+
+#ifdef __cplusplus
+}
+#endif

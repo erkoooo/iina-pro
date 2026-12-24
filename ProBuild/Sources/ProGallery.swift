@@ -376,7 +376,7 @@ extension ProMerge {
     let all = videos(player), name = ProMerge.name()
     guard all.count > 1 else { NSSound.beep(); return }
     DispatchQueue.global(qos: .userInitiated).async {
-      let good = all.filter { (try? ProMovie.Clip($0)) != nil }, bad = all.filter { !good.contains($0) }
+      let good = all.filter { (try? ProMovie.Clip($0)) != nil || ProCopy.possible($0) }, bad = all.filter { !good.contains($0) }
       DispatchQueue.main.async {
         do {
           guard bad.isEmpty || ask(bad, good.count) else { return }
@@ -389,7 +389,7 @@ extension ProMerge {
   private static func ask(_ bad: [URL], _ good: Int) -> Bool {
     let alert = NSAlert(), names = bad.prefix(6).map { "• " + $0.lastPathComponent } + (bad.count > 6 ? ["… und \(bad.count - 6) weitere"] : [])
     alert.messageText = bad.count == 1 ? "Eine Datei lässt sich nicht zusammenfügen" : "\(bad.count) Dateien lassen sich nicht zusammenfügen"
-    alert.informativeText = names.joined(separator: "\n") + "\n\nmacOS kann hier nur MP4 und MOV lesen."
+    alert.informativeText = names.joined(separator: "\n") + "\n\nDas Bild darin kann macOS nicht lesen."
     guard good > 1 else { alert.runModal(); return false }
     alert.addButton(withTitle: "Ohne sie zusammenfügen")
     alert.addButton(withTitle: "Abbrechen")
@@ -570,10 +570,8 @@ final class ProTile: NSView {
       DispatchQueue.global(qos: .userInitiated).async {
         let asset = AVURLAsset(url: file)
         let seconds = asset.duration.seconds
-        guard seconds.isFinite, seconds > 0,
-              let clip = try? ProMedia.intervals(asset, [Int32(0), 1, 2].map { pro_teaser(seconds, $0) }) else { return }
-        if let track = clip.tracks(withMediaType: .video).first as? AVMutableCompositionTrack,
-           let original = asset.tracks(withMediaType: .video).first { track.preferredTransform = original.preferredTransform }
+        guard seconds.isFinite, seconds > 0, let track = asset.tracks(withMediaType: .video).first,
+              let clip = try? ProMedia.intervals(track, nil, [Int32(0), 1, 2].map { pro_teaser(seconds, $0) }) else { return }
         DispatchQueue.main.async {
           guard tile.hoverID == serial, tile.window?.isKeyWindow == true else { return }
           let player = AVQueuePlayer()

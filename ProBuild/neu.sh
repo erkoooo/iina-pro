@@ -108,11 +108,15 @@ neu_roehre() {
   ev 'click button "Speichern" of window 1'; for i in $(seq 1 60); do sleep 2; ls "$K"/*PAL*.mp4 >/dev/null 2>&1 && break; done; shot neu-roehre-fertig 700; ls -la "$K"; for f in "$K"/*PAL*.mp4; do echo "$f: $(t info "$f")"; done
   t info "$K/roehre – 4x3 PAL.mp4" | grep -q "720x576 gezeigt 768x576" && good "Datei für die Röhre" || bad "Datei für die Röhre"
   ev 'click radio button "480p NTSC" of radio group 1 of window 1'; ev 'click radio button "Frei zuschneiden" of radio group 1 of window 1'; sleep 0.6; shot neu-cut-frei 900; type_ w "command down" 1; type_ w "command down" 1; fresh
+  # A film in MKV with DTS: macOS reads neither, so the app repacks it first.
+  opened "$(film dts fremd mkv)"; sleep 1; type_ c "command down, shift down" 5; shot neu-mkv 1000; t win | head -3; ls -la "$TMPDIR" | grep iinapro-film
+  ev 'click radio button "4:3 für Röhre" of radio group 1 of window 1'; sleep 0.6; ev 'click button "Speichern" of window 1'; for i in $(seq 1 30); do sleep 2; ls "$K"/fremd*.mp4 >/dev/null 2>&1 && break; done; for f in "$K"/fremd*.mp4; do echo "$f: $(t info "$f" | tr '\n' ' ')"; done
+  t info "$K/fremd – 4x3 PAL.mp4" | tr '\n' ' ' | grep -q "720x576 gezeigt 768x576.*soun" && good "MKV mit DTS für die Röhre" || bad "MKV mit DTS für die Röhre"; sleep 7; type_ w "command down" 1; sleep 1; [ -z "$(ls "$TMPDIR" | grep iinapro-film)" ] && good "Zwischendatei ist weg" || bad "Zwischendatei liegt noch da"; type_ w "command down" 1; fresh
 }
 
 neu_liste() {
   echo "== Neu: Liste zusammenfügen"
-  open -a "$APP" "$(film mini m-1)" "$(film r1080x1920 m-2)" "$(film r1890x1070 m-3)"; sleep 5; type_ p "command down, shift down" 2; shot neu-liste 900
+  open -a "$APP" "$(film mini m-1)" "$(film r1080x1920 m-2)" "$(film r1890x1070 m-3)" "$(film dts m-4 mkv)"; sleep 5; type_ p "command down, shift down" 2; shot neu-liste 900
   ev 'click (first button of window 1 whose name is "Liste zusammenfügen")'; sleep 1; for i in $(seq 1 90); do sleep 2; ls "$K"/merged-*.mp4 >/dev/null 2>&1 && break; done; shot neu-liste-fertig 700; ls -la "$K"; for f in "$K"/merged-*.mp4; do echo "$f: $(t info "$f" | tr '\n' ' ')"; done
   F_=$(ls "$K"/merged-*.mp4 | head -1); [[ "$(basename "$F_")" =~ ^merged-[0-9][0-9]\.[0-9][0-9]\.[0-9][0-9]-[0-9][0-9]\.[0-9][0-9]h\.mp4$ ]] && good "Name $(basename "$F_")" || bad "Name $(basename "$F_")"; type_ w "command down" 1; fresh
 }

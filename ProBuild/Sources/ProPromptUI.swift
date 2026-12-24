@@ -1703,15 +1703,17 @@ final class ProProgress: NSObject, NSWindowDelegate {
   private let button = ProButton("Abbrechen", nil, nil)
   private let job: ProTask
   private var result: URL?
-  private var finished = false
+  private var finished = false, quiet = false
 
   static func desktop() throws -> URL {
     guard let url = FileManager.default.urls(for: .desktopDirectory, in: .userDomainMask).first else { throw CocoaError(.fileNoSuchFile) }
     return url
   }
 
-  static func run(_ title: String, _ job: ProTask, completion: ((URL?) -> Void)? = nil) {
+  /// `quiet`: there is no new file to show at the end.
+  static func run(_ title: String, _ job: ProTask, quiet: Bool = false, completion: ((URL?) -> Void)? = nil) {
     let item = ProProgress(title, job)
+    item.quiet = quiet
     open.append(item)
     job.start(progress: { [weak item] value in item?.update(value) }) { outcome in
       item.finish(outcome)
@@ -1745,6 +1747,7 @@ final class ProProgress: NSObject, NSWindowDelegate {
   private func finish(_ outcome: Result<URL, Error>) {
     finished = true
     switch outcome {
+    case .success where quiet: dismiss()
     case .success(let url):
       result = url
       update(1)

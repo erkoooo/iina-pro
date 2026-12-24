@@ -2,7 +2,7 @@
 //  ProMovies.swift
 //  IINA Pro
 //
-//  Movies that the export of the system can't write: joined without encoding, and 4:3 for tube televisions.
+//  Movies that the export of the system can't write: joined without encoding, and 4:3 for tube televisions. And films that it can't read.
 //
 
 import Accelerate
@@ -129,10 +129,56 @@ final class ProWriter {
   }
 }
 
+// MARK: - Films from other containers
+
+/// MKV and others as a temporary copy that macOS can read. The picture stays exactly the same, nothing is encoded.
+/// The copy goes away with the last one who needs it.
+final class ProCopy {
+  enum Outcome { case good, picture, stopped, failed(String) }
+  /// FFmpeg does the work, and only the app has that. Source, target or nil to only look, stream of the sound or -1, progress that answers false to stop.
+  static var maker: ((URL, URL?, Int, @escaping (Double) -> Bool) -> Outcome)?
+  private static let mark = "iinapro-film-"
+  /// What is left from a run of the app that ended too early.
+  private static let sweep: Void = {
+    let fm = FileManager.default
+    for file in (try? fm.contentsOfDirectory(at: fm.temporaryDirectory, includingPropertiesForKeys: nil)) ?? [] where file.lastPathComponent.hasPrefix(mark) { try? fm.removeItem(at: file) }
+  }()
+  let url: URL
+
+  static func possible(_ source: URL) -> Bool {
+    if case .good? = maker?(source, nil, -1, { _ in true }) { return true }
+    return false
+  }
+
+  /// Takes a moment for long films, so never on the main thread.
+  init(_ source: URL, sound: Int = -1, progress: @escaping (Double) -> Bool) throws {
+    Self.sweep
+    let folder = FileManager.default.temporaryDirectory, name = source.lastPathComponent
+    url = folder.appendingPathComponent(Self.mark + UUID().uuidString).appendingPathExtension("mov")
+    let size = Int64((try? source.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0)
+    if let free = (try? folder.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]))?.volumeAvailableCapacityForImportantUsage, free > 0, free < size + size / 4 {
+      throw ProMovieError.space(name, size + size / 4 - free)
+    }
+    let problem: Error
+    switch Self.maker?(source, url, sound, progress) {
+    case .good?: return
+    case .stopped?: problem = ProMovieError.cancelled
+    case .failed(let why)?: problem = ProMovieError.broken(name, why)
+    default: problem = ProMovieError.unsupported(name)
+    }
+    try? FileManager.default.removeItem(at: url)
+    throw problem
+  }
+
+  deinit { try? FileManager.default.removeItem(at: url) }
+}
+
 /// The parts that all our own movies share: a temporary file, progress, the place on the desktop.
 class ProMovieTask: ProTask {
   fileprivate let folder: URL, stem: String, temp: URL
   fileprivate var writer: ProWriter?
+  /// The part of the way that was already done before the movie itself.
+  fileprivate var ahead = 0.0
   private var share = 0.0, timer: Timer?, cancelled = false
   private let lock = NSLock()
 
@@ -144,7 +190,7 @@ class ProMovieTask: ProTask {
 
   fileprivate func report(_ value: Double) {
     lock.lock()
-    share = max(0, min(1, value))
+    share = ahead + (1 - ahead) * max(0, min(1, value))
     lock.unlock()
   }
 
@@ -211,6 +257,7 @@ final class ProMerge: ProMovieTask {
   private var encoder: ProJob?
   /// How it was made, for the log and the tests.
   private(set) var copied = false
+  private var films = [ProCopy]()
 
   init(_ urls: [URL], stem: String, folder: URL) {
     self.urls = urls
@@ -250,7 +297,7 @@ final class ProMerge: ProMovieTask {
   override fileprivate func run(_ done: @escaping (Result<URL, Error>) -> Void) {
     DispatchQueue.global(qos: .userInitiated).async { [self] in
       do {
-        let clips = try urls.map(ProMovie.Clip.init)
+        let clips = try read()
         guard Self.alike(clips) else { encode(clips, done); return }
         copied = true
         self.clips = clips
@@ -266,6 +313,26 @@ final class ProMerge: ProMovieTask {
     }
   }
   private var clips = [ProMovie.Clip]()
+
+  /// Films that macOS can't open are repacked first.
+  private func read() throws -> [ProMovie.Clip] {
+    let ready = urls.map { try? ProMovie.Clip($0) }, missing = ready.filter { $0 == nil }.count
+    guard missing > 0 else { return ready.compactMap { $0 } }
+    var number = 0
+    let all = try zip(urls, ready).map { (url, clip) -> ProMovie.Clip in
+      if let clip = clip { return clip }
+      let film = try ProCopy(url) { [weak self] value in
+        guard let self = self, !self.stopped else { return false }
+        self.report((Double(number) + value) / Double(missing) * 0.3)
+        return true
+      }
+      number += 1
+      films.append(film)
+      return try ProMovie.Clip(film.url)
+    }
+    ahead = 0.3
+    return all
+  }
 
   private func copy(_ done: @escaping (Result<URL, Error>) -> Void) { super.run(done) }
 

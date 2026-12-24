@@ -571,6 +571,69 @@ final class ProCropper: NSObject {
   }
 }
 
+// MARK: - Films that macOS can't open by itself
+
+extension ProCopy {
+  private final class Listener {
+    let ask: (Double) -> Bool
+    init(_ ask: @escaping (Double) -> Bool) { self.ask = ask }
+  }
+
+  static func install() {
+    maker = { source, target, sound, progress in
+      let listener = Listener(progress)
+      let code = withExtendedLifetime(listener) {
+        pro_remux(source.path, target?.path, Int32(sound), { context, value in
+          context.map { Unmanaged<Listener>.fromOpaque($0).takeUnretainedValue().ask(value) } == false ? 1 : 0
+        }, Unmanaged.passUnretained(listener).toOpaque())
+      }
+      switch code {
+      case 0: return .good
+      case 1: return .picture
+      case 2: return .stopped
+      default: return .failed("Fehler \(code)")
+      }
+    }
+  }
+}
+
+/// Repacking with a progress window.
+private final class ProOpening: ProTask {
+  private(set) var copy: ProCopy?
+  private let source: URL, sound: Int, lock = NSLock()
+  private var stopped = false
+
+  init(_ source: URL, sound: Int) {
+    self.source = source
+    self.sound = sound
+  }
+
+  private var goes: Bool {
+    lock.lock()
+    defer { lock.unlock() }
+    return !stopped
+  }
+
+  func start(progress: @escaping (Double) -> Void, done: @escaping (Result<URL, Error>) -> Void) {
+    DispatchQueue.global(qos: .userInitiated).async { [self] in
+      let result = Result { try ProCopy(source, sound: sound) { value in
+        DispatchQueue.main.async { progress(value) }
+        return self.goes
+      } }
+      DispatchQueue.main.async {
+        self.copy = try? result.get()
+        done(result.map { $0.url })
+      }
+    }
+  }
+
+  func cancel() {
+    lock.lock()
+    stopped = true
+    lock.unlock()
+  }
+}
+
 // MARK: - A film in several layers
 
 /// Plays a film into any number of layers. All of them show the same picture, upright and with square pixels.
@@ -583,11 +646,11 @@ final class ProLive {
   /// Only this part is played again and again.
   var range: (Double, Double)?
   private let output: AVPlayerItemVideoOutput
-  private var timer: Timer?
+  private var timer: Timer?, watch: NSKeyValueObservation?
   private var kept = [CVPixelBuffer]()
   private var target: Double?, seeking = false
 
-  init(_ asset: AVURLAsset, _ track: AVAssetTrack) {
+  init(_ asset: AVURLAsset, _ track: AVAssetTrack, _ sound: CMPersistentTrackID?) {
     size = CGRect(origin: .zero, size: track.naturalSize).applying(track.preferredTransform).standardized.size
     length = asset.duration.seconds
     output = AVPlayerItemVideoOutput(pixelBufferAttributes: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA,
@@ -605,6 +668,9 @@ final class ProLive {
     item.add(output)
     player = AVPlayer(playerItem: item)
     player.actionAtItemEnd = .pause
+    watch = item.observe(\.status) { item, _ in
+      for tone in item.tracks where tone.assetTrack?.mediaType == .audio { tone.isEnabled = tone.assetTrack?.trackID == sound }
+    }
     let next = Timer(timeInterval: 1 / 60, repeats: true) { [weak self] _ in self?.tick() }
     RunLoop.main.add(next, forMode: .common)
     timer = next
@@ -615,6 +681,7 @@ final class ProLive {
   func stop() {
     timer?.invalidate()
     timer = nil
+    watch = nil
     player.pause()
     player.replaceCurrentItem(with: nil)
   }
@@ -750,7 +817,8 @@ private final class ProTubeView: NSView {
 final class ProCutter: NSObject, NSWindowDelegate {
   private static var open = [ProCutter]()
   private static let modeKey = "ProCutMode", formatKey = "ProTubeFormat"
-  private let url: URL, asset: AVURLAsset, track: AVAssetTrack, live: ProLive, size: CGSize
+  /// The one sound that was heard in the player. Films may have several languages.
+  private let url: URL, asset: AVURLAsset, track: AVAssetTrack, sound: AVAssetTrack?, copy: ProCopy?, live: ProLive, size: CGSize
   private var window: ProToolWindow!
   private let stage = ProStage(frame: .zero), tube = ProTubeView(frame: .zero), bar = ProBarView(images: false), fields = ProEdgeFields()
   private let mode = NSSegmentedControl(labels: ["Frei zuschneiden", "4:3 für Röhre"], trackingMode: .selectOne, target: nil, action: nil)
@@ -763,23 +831,35 @@ final class ProCutter: NSObject, NSWindowDelegate {
   private var right: NSView!, tubeRow: NSView!, valueRow: NSView!
   private var a = 0.0, b = 0.0, timer: Timer?, keys: Any?
 
+  /// Films from other containers are repacked first. The picture is not encoded for that.
   static func show(_ url: URL, player: PlayerCore) {
-    let asset = AVURLAsset(url: url)
-    guard let track = asset.tracks(withMediaType: .video).first, asset.duration.seconds.isFinite, asset.duration.seconds > 0, asset.isExportable else {
-      ProMedia.notify("„\(url.lastPathComponent)“ lässt sich mit macOS nicht zuschneiden. MP4 und MOV funktionieren.")
-      return
-    }
-    let cutter = ProCutter(url, asset, track)
-    open.append(cutter)
     player.pause()
-    cutter.show(player.abLoopA, player.abLoopB, player.mpv.getDouble(MPVProperty.timePos))
+    let a = player.abLoopA, b = player.abLoopB, now = player.mpv.getDouble(MPVProperty.timePos)
+    if begin(url, url, nil, player.engine.soundTrack, a, b, now) { return }
+    let film = ProOpening(url, sound: player.mpv.real("current-tracks/audio/ff-index").flatMap { Int($0) } ?? -1)
+    ProProgress.run("Video wird vorbereitet", film, quiet: true) { file in
+      guard let file = file else { return }
+      if !begin(url, file, film.copy, nil, a, b, now) { ProMedia.notify("„\(url.lastPathComponent)“ lässt sich mit macOS nicht zuschneiden.") }
+    }
   }
 
-  private init(_ url: URL, _ asset: AVURLAsset, _ track: AVAssetTrack) {
+  private static func begin(_ url: URL, _ file: URL, _ copy: ProCopy?, _ sound: CMPersistentTrackID?, _ a: Double, _ b: Double, _ now: Double) -> Bool {
+    let asset = AVURLAsset(url: file)
+    guard let track = asset.tracks(withMediaType: .video).first, track.isDecodable, asset.duration.seconds.isFinite, asset.duration.seconds > 0, asset.isExportable else { return false }
+    let tones = asset.tracks(withMediaType: .audio)
+    let cutter = ProCutter(url, asset, track, tones.first { $0.trackID == sound } ?? tones.first { $0.isEnabled } ?? tones.first, copy)
+    open.append(cutter)
+    cutter.show(a, b, now)
+    return true
+  }
+
+  private init(_ url: URL, _ asset: AVURLAsset, _ track: AVAssetTrack, _ sound: AVAssetTrack?, _ copy: ProCopy?) {
     self.url = url
     self.asset = asset
     self.track = track
-    live = ProLive(asset, track)
+    self.sound = sound
+    self.copy = copy
+    live = ProLive(asset, track, sound?.trackID)
     size = live.size
     super.init()
   }
@@ -896,7 +976,7 @@ final class ProCutter: NSObject, NSWindowDelegate {
     s.playing = live.playing
     s.volume = Double(live.player.volume)
     s.muted = live.player.isMuted
-    s.silent = asset.tracks(withMediaType: .audio).isEmpty
+    s.silent = sound == nil
     s.length = live.length
     s.position = live.time
     if bar.dragged != .pointA, bar.dragged != .pointB { (s.a, s.b) = (a, b) }
@@ -1008,7 +1088,7 @@ final class ProCutter: NSObject, NSWindowDelegate {
     window.makeFirstResponder(stage.frameView)
     live.player.pause()
     do {
-      let cut = try ProMedia.intervals(asset, spans), name = url.deletingPathExtension().lastPathComponent, folder = try ProProgress.desktop()
+      let cut = try ProMedia.intervals(track, sound, spans), name = url.deletingPathExtension().lastPathComponent, folder = try ProProgress.desktop()
       let job: ProTask, title: String
       if isTube {
         job = try ProTubeJob(cut, video: track, edges: edges, format: kind, stem: name + " – 4x3 " + (kind == .pal ? "PAL" : "NTSC"), folder: folder)
@@ -1017,7 +1097,8 @@ final class ProCutter: NSObject, NSWindowDelegate {
         job = try ProJob(cut, edit: free(cut), stem: name + " – Schnitt", folder: folder)
         title = "Crop & Cut"
       }
-      ProProgress.run(title, job)
+      // The repacked film has to stay until the new one is finished, even if this window is closed before.
+      ProProgress.run(title, job) { [copy] _ in withExtendedLifetime(copy) {} }
     } catch { ProMedia.notify(error.localizedDescription) }
   }
 
