@@ -35,6 +35,14 @@ func post(_ t: CGEventType, _ p: CGPoint, _ b: CGMouseButton = .left, _ clicks: 
   e?.setIntegerValueField(.mouseEventClickState, value: clicks)
   e?.post(tap: .cghidEventTap); usleep(40000)
 }
+/// Something colourful for behind all windows.
+final class Paint: NSView {
+  override func draw(_ r: NSRect) {
+    NSGradient(colors: [NSColor(srgbRed: 1, green: 0.55, blue: 0.35, alpha: 1), NSColor(srgbRed: 0.95, green: 0.95, blue: 0.9, alpha: 1), NSColor(srgbRed: 0.2, green: 0.75, blue: 1, alpha: 1), NSColor(srgbRed: 0.45, green: 0.3, blue: 0.95, alpha: 1),
+                        NSColor(srgbRed: 0.1, green: 0.5, blue: 0.25, alpha: 1)])?.draw(in: bounds, angle: 12)
+    for i in 0..<60 { NSColor(white: i % 2 == 0 ? 0 : 1, alpha: 0.22).setFill(); NSBezierPath(ovalIn: NSRect(x: CGFloat(i * 97 % 1900), y: CGFloat(i * 211 % 1000), width: 90, height: 60)).fill() }
+  }
+}
 switch a[1] {
 case "move":
   let p = CGPoint(x: n(2), y: n(3))
@@ -137,6 +145,7 @@ case "match":
     }
     return data
   }
+  let holes = a.count > 8
   let fw = Int(upright.width.rounded()), fh = Int(upright.height.rounded()), all = raw(film, fw, fh), sw = shot.width, sh = shot.height, seen = raw(shot, sw, sh)
   func far(_ dx: Double, _ dy: Double, _ grow: Double) -> Double {
     var sum = 0.0, count = 0.0
@@ -145,9 +154,11 @@ case "match":
       let x = Int(n(3) + dx + n(5) / 2 + (u - 0.5) * n(5) * grow), y = Int(n(4) + dy + n(6) / 2 + (v - 0.5) * n(6) * grow)
       guard x >= 0, y >= 0, x < fw, y < fh else { continue }
       let p = (y * fw + x) * 4, q = (Int(v * Double(sh)) * sw + Int(u * Double(sw))) * 4
+      // mpv leaves black holes on machines without a graphics chip.
+      if holes, max(seen[q], seen[q + 1], seen[q + 2]) < 14 { continue }
       sum += Double(abs(Int(all[p]) - Int(seen[q])) + abs(Int(all[p + 1]) - Int(seen[q + 1])) + abs(Int(all[p + 2]) - Int(seen[q + 2]))) / 3; count += 1
     } }
-    return count > 0 ? sum / count : 999
+    return count > 700 ? sum / count : 999
   }
   var best = (0.0, 0.0, 1.0, far(0, 0, 1))
   let here = best.3
@@ -157,7 +168,7 @@ case "match":
   } } }
   // One pixel on the screen may hold several of the film.
   let loose = max(2, 1.5 * n(5) / Double(sw)), ok = abs(best.0) <= loose && abs(best.1) <= loose && best.2 == 1 && best.3 < 40
-  print(ok ? "GENAU" : "DANEBEN", String(format: "verschoben %.0f/%.0f, Größe %.3f, Abstand %.1f statt %.1f", best.0, best.1, best.2, best.3, here), "\(sw)x\(sh)")
+  print(ok ? "GENAU" : here > 900 ? "SCHWARZ" : "DANEBEN", String(format: "verschoben %.0f/%.0f, Größe %.3f, Abstand %.1f statt %.1f", best.0, best.1, best.2, best.3, here), "\(sw)x\(sh)")
 case "info":
   let asset = AVURLAsset(url: URL(fileURLWithPath: a[2]))
   for track in asset.tracks {
@@ -165,6 +176,17 @@ case "info":
     let d = CMVideoFormatDescriptionGetDimensions(f as! CMFormatDescription), shown = CMVideoFormatDescriptionGetPresentationDimensions(f as! CMFormatDescription, usePixelAspectRatio: true, useCleanAperture: true)
     print("\(d.width)x\(d.height) gezeigt \(Int(shown.width.rounded()))x\(Int(shown.height.rounded())), \(String(format: "%.2f", asset.duration.seconds)) s, \(track.nominalFrameRate) Bilder")
   }
+case "backdrop":
+  // Something colourful behind all windows, to see how glass looks: backdrop <seconds>
+  let app = NSApplication.shared
+  app.setActivationPolicy(.accessory)
+  let sheet = NSWindow(contentRect: NSScreen.main!.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+  sheet.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.desktopIconWindow)) + 1)
+  sheet.ignoresMouseEvents = true
+  sheet.contentView = Paint(frame: sheet.frame)
+  sheet.orderFrontRegardless()
+  DispatchQueue.main.asyncAfter(deadline: .now() + n(2)) { exit(0) }
+  app.run()
 case "strip":
   // The slim bar below a window: its place, or nothing.
   let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []

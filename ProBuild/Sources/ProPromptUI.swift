@@ -263,6 +263,8 @@ final class ProButton: NSButton {
     setContentCompressionResistancePriority(.required, for: .horizontal)
     setContentHuggingPriority(.required, for: .horizontal)
   }
+  /// In a sidebar the colours would become pale.
+  override var allowsVibrancy: Bool { false }
   override var intrinsicContentSize: NSSize {
     NSSize(width: ceil((title as NSString).size(withAttributes: [.font: font ?? .systemFont(ofSize: 13)]).width) + 28, height: 28)
   }

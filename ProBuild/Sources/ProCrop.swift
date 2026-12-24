@@ -347,12 +347,12 @@ final class ProCropper: NSObject {
   private var old: ProCut?, oldName = "None", url: URL?
   /// The window before anything happened, and before it was made larger for this work.
   private var first = NSRect.zero, home = NSRect.zero
-  private var playing = false, fixed = false, movable = false, opened = false, over = false
+  private var playing = false, fixed = false, movable = false, inFull = false, opened = false, over = false
   private var view = [(String, Double)]()
   /// Runs once, when the picture belongs to the player again.
   var done: (() -> Void)?
 
-  private static let size = NSSize(width: 640, height: 82)
+  private static let size = NSSize(width: 640, height: 82), room: CGFloat = 120
   private static let shapes: [(String, Double)] = [("4:3", 4.0 / 3), ("16:9", 16.0 / 9), ("1:1", 1), ("9:16", 9.0 / 16), ("21:9", 21.0 / 9)]
 
   init?(_ host: MainWindowController) {
@@ -404,6 +404,10 @@ final class ProCropper: NSObject {
       window.isMovable = false
       titleBar?.isHidden = true
       grow()
+    } else {
+      // The plate with the numbers gets its own room below the picture.
+      inFull = true
+      host?.proReserve(Self.room)
     }
     frame.pixels = picture.seen
     frame.frame = content.bounds
@@ -444,7 +448,9 @@ final class ProCropper: NSObject {
 
   private func place() {
     guard let host = host, opened else { return }
-    let all = frame.convert(host.videoView.bounds, from: host.videoView), seen = picture.seen
+    var all = frame.convert(host.videoView.bounds, from: host.videoView)
+    let seen = picture.seen
+    if inFull { all.size.height -= Self.room }
     let scale = min(all.width / seen.width, all.height / seen.height), size = CGSize(width: seen.width * scale, height: seen.height * scale)
     // Less than two points only come from rounding the window.
     frame.picture = abs(size.width - all.width) < 2 && abs(size.height - all.height) < 2 ? all :
@@ -453,7 +459,7 @@ final class ProCropper: NSObject {
     let f = window.frame, area = (window.screen ?? NSScreen.main)?.visibleFrame ?? f, s = Self.size
     let x = max(area.minX + 4, min(f.midX - s.width / 2, area.maxX - s.width - 4))
     let below = f.minY - s.height - 8
-    panel.setFrameOrigin(NSPoint(x: x, y: full ? f.minY + 24 : max(area.minY + 4, below)))
+    panel.setFrameOrigin(NSPoint(x: x, y: inFull ? f.minY + (Self.room - s.height) / 2 : max(area.minY + 4, below)))
   }
 
   private func build() {
@@ -557,7 +563,7 @@ final class ProCropper: NSObject {
     frame.removeFromSuperview()
     if let p = panel { window.removeChildWindow(p); p.orderOut(nil) }
     panel = nil
-    if opened {
+    if inFull { host?.proReserve(0) } else if opened {
       titleBar?.isHidden = false
       if fixed { window.styleMask.insert(.resizable) }
       if movable { window.isMovable = true }

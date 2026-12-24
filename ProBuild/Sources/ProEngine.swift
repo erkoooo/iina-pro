@@ -902,7 +902,8 @@ final class ProEngine: NSObject {
   }
 
   func setPlace() {
-    guard let reel = reel, active, reel.hasPicture else { return }
+    // Until the first picture is there the last film is still seen, and that one stays as it is.
+    guard let reel = reel, active, shown, reel.hasPicture else { return }
     var (width, height, crop) = stored, flat = filter(Constants.FilterName.mirror) != nil, upside = filter(Constants.FilterName.flip) != nil
     // Cutting and mirroring happen before the picture is set upright.
     switch reel.turn {

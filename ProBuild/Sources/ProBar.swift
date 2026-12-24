@@ -554,6 +554,7 @@ private final class ProBarPanel: NSPanel {
 /// Puts the bar below a window, or into the black border in full screen.
 final class ProBarHost: NSObject {
   static let gap: CGFloat = 8
+  static let least: CGFloat = 285
   static var need: CGFloat { gap + ProBarView.height + 4 }
 
   let bar: ProBarView
@@ -626,11 +627,18 @@ final class ProBarHost: NSObject {
       let place = inner(w.contentView?.bounds.size ?? f.size)
       return NSRect(x: f.minX + place.minX, y: f.minY, width: place.width, height: place.maxY + 4)
     }
-    let place = NSRect(x: f.minX, y: f.minY - Self.gap - ProBarView.height, width: f.width, height: ProBarView.height + 3)
+    let below = under(f), place = NSRect(x: below.minX, y: below.minY, width: below.width, height: below.height + 3)
     guard let area = (w.screen ?? NSScreen.main)?.visibleFrame, place.minY < area.minY - 0.5 else { return place }
     // There is no space below the window, so its lowest visible edge has to do.
     let edge = max(f.minY, area.minY)
     return NSRect(x: f.minX, y: area.minY, width: f.width, height: edge - area.minY + 8)
+  }
+
+  /// Below a window. Very narrow windows get a bar that is wider than they are.
+  private func under(_ f: NSRect) -> NSRect {
+    let width = max(Self.least, f.width), area = (window?.screen ?? NSScreen.main)?.visibleFrame ?? f
+    let x = width > f.width ? max(area.minX, min(f.midX - width / 2, area.maxX - width)) : f.minX
+    return NSRect(x: x, y: f.minY - Self.gap - ProBarView.height, width: width, height: ProBarView.height)
   }
 
   /// Another window may lie over the place of the bar.
@@ -723,8 +731,7 @@ final class ProBarHost: NSObject {
 
   private func follow() {
     guard shown, !overlay, let w = window, let p = panel else { return }
-    let f = w.frame
-    let next = NSRect(x: f.minX, y: f.minY - Self.gap - ProBarView.height, width: f.width, height: ProBarView.height)
+    let next = under(w.frame)
     if p.frame != next { p.setFrame(next, display: true) }
   }
 

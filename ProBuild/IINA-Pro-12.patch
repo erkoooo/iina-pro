@@ -2566,7 +2566,7 @@ index a769ee4..a63195f 100644
      /// (although for some reason it is the opposite for `ESC`, `TAB`, `ENTER` or `RETURN`).
      /// Need to add an explicit check here for arrow keys to ensure that they always work when desired.
 diff --git a/iina/MainWindowController.swift b/iina/MainWindowController.swift
-index 17234a4..7f8171c 100644
+index 17234a4..f3e310b 100644
 --- a/iina/MainWindowController.swift
 +++ b/iina/MainWindowController.swift
 @@ -7,6 +7,7 @@
@@ -2674,7 +2674,7 @@ index 17234a4..7f8171c 100644
        updateTimer()
      } else if obj == 1 {
        // slider
-@@ -1153,15 +1187,37 @@ class MainWindowController: PlayerWindowController {
+@@ -1153,15 +1187,38 @@ class MainWindowController: PlayerWindowController {
      }
    }
  
@@ -2700,7 +2700,8 @@ index 17234a4..7f8171c 100644
 +
    override func mouseMoved(with event: NSEvent) {
 +    proHost?.mouseMoved()
-+    proShowFiles(event)
++    // Hiding the title hides the strip as well, so the strip comes last.
++    defer { proShowFiles(event) }
      guard !isInInteractiveMode else { return }
  
      refreshSeekTimeAndThumbnail(from: event)
@@ -2714,7 +2715,7 @@ index 17234a4..7f8171c 100644
        destroyTimer()
      } else {
        updateTimer()
-@@ -1285,6 +1341,26 @@ class MainWindowController: PlayerWindowController {
+@@ -1285,6 +1342,26 @@ class MainWindowController: PlayerWindowController {
    }
  
    func windowWillClose(_ notification: Notification) {
@@ -2741,7 +2742,7 @@ index 17234a4..7f8171c 100644
      shouldApplyInitialWindowSize = true
      // Close PIP
      if pipStatus == .inPIP {
-@@ -1337,6 +1413,7 @@ class MainWindowController: PlayerWindowController {
+@@ -1337,6 +1414,7 @@ class MainWindowController: PlayerWindowController {
    }
  
    func windowWillEnterFullScreen(_ notification: Notification) {
@@ -2749,7 +2750,7 @@ index 17234a4..7f8171c 100644
      // When playback is paused the display link is stopped in order to avoid wasting energy on
      // needless processing. It must be running while transitioning to full screen mode.
      videoView.displayActive()
-@@ -1415,6 +1492,7 @@ class MainWindowController: PlayerWindowController {
+@@ -1415,6 +1493,7 @@ class MainWindowController: PlayerWindowController {
    }
  
    func windowWillExitFullScreen(_ notification: Notification) {
@@ -2757,7 +2758,7 @@ index 17234a4..7f8171c 100644
      // When playback is paused the display link is stopped in order to avoid wasting energy on
      // needless processing. It must be running while transitioning from full screen mode.
      videoView.displayActive()
-@@ -1498,6 +1576,9 @@ class MainWindowController: PlayerWindowController {
+@@ -1498,6 +1577,9 @@ class MainWindowController: PlayerWindowController {
  
    func toggleWindowFullScreen() {
      guard let window = self.window else { fatalError("make sure the window exists before animating") }
@@ -2767,7 +2768,7 @@ index 17234a4..7f8171c 100644
  
      switch fsState {
      case .windowed:
-@@ -1714,6 +1795,7 @@ class MainWindowController: PlayerWindowController {
+@@ -1714,6 +1796,7 @@ class MainWindowController: PlayerWindowController {
  
    // resize framebuffer in videoView after resizing.
    func windowDidEndLiveResize(_ notification: Notification) {
@@ -2775,7 +2776,7 @@ index 17234a4..7f8171c 100644
      // Must not access mpv while it is asynchronously processing stop and quit commands.
      // See comments in windowWillExitFullScreen for details.
      guard player.info.state.active else { return }
-@@ -1749,6 +1831,7 @@ class MainWindowController: PlayerWindowController {
+@@ -1749,6 +1832,7 @@ class MainWindowController: PlayerWindowController {
    }
  
    func windowDidResignKey(_ notification: Notification) {
@@ -2783,7 +2784,7 @@ index 17234a4..7f8171c 100644
      // keyWindow is nil: The whole app is inactive
      // keyWindow is another MainWindow: Switched to another video window
      if NSApp.keyWindow == nil ||
-@@ -1779,6 +1862,7 @@ class MainWindowController: PlayerWindowController {
+@@ -1779,6 +1863,7 @@ class MainWindowController: PlayerWindowController {
    }
  
    func windowWillMiniaturize(_ notification: Notification) {
@@ -2791,7 +2792,7 @@ index 17234a4..7f8171c 100644
      if Preference.bool(for: .pauseWhenMinimized), player.info.state == .playing {
        isPausedDueToMiniaturization = true
        player.pause()
-@@ -1813,6 +1897,7 @@ class MainWindowController: PlayerWindowController {
+@@ -1813,6 +1898,7 @@ class MainWindowController: PlayerWindowController {
    }
  
    private func hideUI(force: Bool = false) {
@@ -2799,7 +2800,7 @@ index 17234a4..7f8171c 100644
      // Don't hide UI when in PIP
      guard pipStatus == .notInPIP || animationState == .hidden else {
        return
-@@ -1993,6 +2078,13 @@ class MainWindowController: PlayerWindowController {
+@@ -1993,6 +2079,13 @@ class MainWindowController: PlayerWindowController {
    ///     must always use a left to right layout.
    func displayOSD(_ message: OSDMessage, autoHide: Bool = true, forcedTimeout: Float? = nil, accessoryView: NSView? = nil, context: Any? = nil) {
      guard player.displayOSD || message.alwaysEnabled, !isShowingPersistentOSD else { return }
@@ -2813,7 +2814,7 @@ index 17234a4..7f8171c 100644
  
      if hideOSDTimer != nil {
        hideOSDTimer!.invalidate()
-@@ -2227,6 +2319,7 @@ class MainWindowController: PlayerWindowController {
+@@ -2227,6 +2320,7 @@ class MainWindowController: PlayerWindowController {
    func enterInteractiveMode(_ mode: InteractiveMode, selectWholeVideoByDefault: Bool = false) {
      // prerequisites
      guard !isInInteractiveMode, let window = window else { return }
@@ -2821,7 +2822,7 @@ index 17234a4..7f8171c 100644
  
      let (ow, oh) = player.originalVideoSize
      guard ow != 0 && oh != 0 else {
-@@ -2234,6 +2327,7 @@ class MainWindowController: PlayerWindowController {
+@@ -2234,6 +2328,7 @@ class MainWindowController: PlayerWindowController {
        return
      }
  
@@ -2829,7 +2830,7 @@ index 17234a4..7f8171c 100644
      window.backgroundColor = .windowBackgroundColor
      standardWindowButtons.forEach { $0.isEnabled = false }
  
-@@ -2317,6 +2411,7 @@ class MainWindowController: PlayerWindowController {
+@@ -2317,6 +2412,7 @@ class MainWindowController: PlayerWindowController {
    }
  
    func exitInteractiveMode(immediately: Bool = false, then: @escaping () -> Void = {}) {
@@ -2837,7 +2838,7 @@ index 17234a4..7f8171c 100644
      window?.backgroundColor = .black
      standardWindowButtons.forEach { $0.isEnabled = true }
  
-@@ -2562,7 +2657,12 @@ class MainWindowController: PlayerWindowController {
+@@ -2562,7 +2658,12 @@ class MainWindowController: PlayerWindowController {
      guard let window = window else { return }
  
      // When starting to play the file try and find the screen the window was previously on.
@@ -2851,7 +2852,7 @@ index 17234a4..7f8171c 100644
      let screenRect = screen.visibleFrame
      let screenSize = screenRect.size
  
-@@ -2570,13 +2670,14 @@ class MainWindowController: PlayerWindowController {
+@@ -2570,13 +2671,14 @@ class MainWindowController: PlayerWindowController {
  
      // set aspect ratio
      let originalVideoSize = NSSize(width: width, height: height)
@@ -2868,7 +2869,7 @@ index 17234a4..7f8171c 100644
  
      if player.info.justStartedFile {
        // Many settings can require the window to be resized/repositioned:
-@@ -2599,7 +2700,18 @@ class MainWindowController: PlayerWindowController {
+@@ -2599,7 +2701,18 @@ class MainWindowController: PlayerWindowController {
        needResizeWindow = true
      }
  
@@ -2888,7 +2889,7 @@ index 17234a4..7f8171c 100644
        log("Need to resize window")
        // get videoSize on screen
        var videoSize = originalVideoSize
-@@ -2654,14 +2766,19 @@ class MainWindowController: PlayerWindowController {
+@@ -2654,14 +2767,19 @@ class MainWindowController: PlayerWindowController {
        rect = originalVideoSize.centeredRect(in: screenRect)
        log("Centered original sized window in screen: \(rect)")
      } else {
@@ -2913,7 +2914,7 @@ index 17234a4..7f8171c 100644
  
      if fsState.isFullscreen {
        log("In full screen mode, setting prior window frame")
-@@ -3135,6 +3252,7 @@ extension MainWindowController: PIPViewControllerDelegate {
+@@ -3135,6 +3253,7 @@ extension MainWindowController: PIPViewControllerDelegate {
  
    func enterPIP() {
      guard pipStatus != .inPIP else { return }
@@ -2921,7 +2922,7 @@ index 17234a4..7f8171c 100644
      pipStatus = .inPIP
      showUI()
  
-@@ -3257,3 +3375,162 @@ extension MainWindowController: PIPViewControllerDelegate {
+@@ -3257,3 +3376,164 @@ extension MainWindowController: PIPViewControllerDelegate {
  protocol SidebarViewController {
    var downShift: CGFloat { get set }
  }
@@ -2943,7 +2944,9 @@ index 17234a4..7f8171c 100644
 +
 +  /// Video > Crop: a frame over the picture, for every size, shape and direction.
 +  func proCut() {
-+    guard proCropper == nil, !isInInteractiveMode, player.info.state.loaded, player.info.vid != 0, player.info.vid != nil, let cropper = ProCropper(self) else { NSSound.beep(); return }
++    if case .animating = fsState { NSSound.beep(); return }
++    guard proCropper == nil, !isInInteractiveMode, pipStatus == .notInPIP, player.info.state.loaded, player.info.vid != 0, player.info.vid != nil,
++          let cropper = ProCropper(self) else { NSSound.beep(); return }
 +    proHost?.hideNow()
 +    if sideBarStatus != .hidden { hideSideBar(animate: false) }
 +    isInInteractiveMode = true
@@ -3029,7 +3032,7 @@ index 17234a4..7f8171c 100644
 +  }
 +
 +  /// The picture makes room at the lower edge of a full screen window.
-+  private func proReserve(_ height: CGFloat) {
++  func proReserve(_ height: CGFloat) {
 +    guard let total = window?.contentView?.bounds.height, total > 0, player.info.state.active else { return }
 +    let from = proMargin, to = height / total
 +    guard abs(from - to) > 0.0001 else { return }
