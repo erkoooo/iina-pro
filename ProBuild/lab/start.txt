@@ -1,6 +1,6 @@
 ["macos-26-intel"]
-bauen fenster
-#30
+fenster
+#31
+51648761634
 
-
-[nur clips] [nur takt] [nur sichern]
+[nur takt] [nur sichern]
