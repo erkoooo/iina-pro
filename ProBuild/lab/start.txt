@@ -1,6 +1,6 @@
 ["macos-26-intel"]
-teile
-#29
-51627279703
-glatt taktfilm job schleife folgen
+bauen fenster
+#30
 
+
+[nur clips] [nur takt] [nur sichern]

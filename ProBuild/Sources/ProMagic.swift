@@ -26,7 +26,7 @@ struct ProWish: Codable, Equatable {
 
 final class ProMagic {
   /// The version for trying things out shows how fast everything is.
-  static let test = true
+  static let test = false
 
   unowned let player: PlayerCore
   private(set) var wish = ProWish()
