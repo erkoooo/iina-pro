@@ -84,7 +84,7 @@ holo_() { ev "click menu item \"$1\" of menu 1 of menu item \"Hologramm\" of men
 e_holo() {
   echo "== 1.5: Hologramm"
   t backdrop 170 & sleep 1.5; opened "$(fx frau.mp4 holo)"; type_ L "command down, shift down" 0.3; place 500 200 768 432; box holo >/dev/null; home; t wins "IINA Pro"; holo_ Schatten 25; t wins "IINA Pro"; shot h-schatten 1100
-  for s in Pur Lichtkante Hologramm; do holo_ "$s" 1.5; shot "h-$s" 1100; done; want "Haken" "$(ticks Fenster)" "Magnet-Fenster"
+  for s in Pur Lichtkante Hologramm; do holo_ "$s" 1.5; shot "h-$s" 1100; done; want "Haken" "$(ticks Fenster)" "Hologramm, Magnet-Fenster"
   read -r HX HY HW HHH _ <<< "$(t wins "IINA Pro" | sort -k3 -n | tail -1)"; echo "Hologramm $HX $HY $HW $HHH"; CX=$((HX+HW/2)); CY=$((HY+HHH*6/10))
   t scroll $CX $CY 4; sleep 1; t wins "IINA Pro"; shot h-groesser 900; t drag $CX $CY $((CX-200)) $((CY-40)); sleep 1; t wins "IINA Pro"; shot h-geschoben 900
   t right $((CX-200)) $((CY-40)); sleep 1; screencapture -x "$OUT/h1.png"; sleep 0.8; screencapture -x "$OUT/h2.png"; echo "nach Rechtsklick, zwei Fotos: $(t compare "$OUT/h1.png" "$OUT/h2.png")"
