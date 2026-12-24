@@ -170,7 +170,7 @@ index 46752d0..ecc3269 100644
    }
  
 diff --git a/iina/AppDelegate.swift b/iina/AppDelegate.swift
-index b391c1f..1377e23 100644
+index b391c1f..620620c 100644
 --- a/iina/AppDelegate.swift
 +++ b/iina/AppDelegate.swift
 @@ -1,3 +1,4 @@
@@ -336,7 +336,7 @@ index b391c1f..1377e23 100644
    }
  
    // MARK: - FFmpeg version parsing
-@@ -1328,3 +1350,894 @@ class RemoteCommandController {
+@@ -1328,3 +1350,909 @@ class RemoteCommandController {
        remoteCommand.togglePlayPauseCommand]
    }
  }
@@ -347,15 +347,18 @@ index b391c1f..1377e23 100644
 +  let frame: CGRect
 +  let minimized: Bool
 +  var position: Double
-+  let volume, speed, a, b: Double
-+  let muted: Bool
++  var volume, speed: Double
++  let a, b: Double
++  var muted: Bool
 +
 +  struct Extra: Codable {
 +    let zoom, panX, panY, soundDelay, subDelay: Double
 +    let rotate: Int
-+    let mirror, flip, subs, secondary, top, fullscreen, locked: Bool
++    var mirror, flip: Bool
++    let subs, secondary, top, fullscreen, locked: Bool
 +    let audio, subtitle, second: Int?
-+    let crop, display: String?
++    var crop: String?
++    let display: String?
 +    let bounds: CGRect?
 +    let suspended: [Double]?
 +    let sidecar: String?
@@ -400,6 +403,17 @@ index b391c1f..1377e23 100644
 +    speed = p.info.playSpeed
 +    a = p.abLoopA
 +    b = p.abLoopB
++  }
++
++  /// While a film plays the player is only looked at now and then. What was set by hand since then counts as well when the film ends by itself.
++  func refreshed(by p: PlayerCore) -> ProVideo {
++    guard p.info.currentURL?.path == path else { return self }
++    var now = self
++    (now.volume, now.speed, now.muted) = (p.info.volume, p.info.playSpeed, p.info.isMuted)
++    now.extra?.crop = p.info.unsureCrop
++    now.extra?.mirror = p.info.mirrorFilter != nil
++    now.extra?.flip = p.info.flipFilter != nil
++    return now
 +  }
 +
 +  func apply(to p: PlayerCore, session: Bool) {
@@ -472,6 +486,7 @@ index b391c1f..1377e23 100644
 +    installOptions()
 +    rebuild()
 +    timer = Timer.scheduledTimer(withTimeInterval: 15, repeats: true) { [weak self] _ in
++      PlayerCore.playerCores.forEach { $0.proSample(force: true) }
 +      self?.save()
 +    }
 +  }
@@ -3191,7 +3206,7 @@ index 9f90d24..2dc932b 100644
    @try {
      tryBlock();
 diff --git a/iina/PlayerCore.swift b/iina/PlayerCore.swift
-index e64bd6f..5bd2a26 100644
+index e64bd6f..18a9e64 100644
 --- a/iina/PlayerCore.swift
 +++ b/iina/PlayerCore.swift
 @@ -87,7 +87,7 @@ class PlayerCore: NSObject {
@@ -3566,7 +3581,7 @@ index e64bd6f..5bd2a26 100644
 +    // mpv may already have switched to the next file. Never read the new
 +    // playback properties into the outgoing file's entry.
 +    if let old = proLastVideo {
-+      ProSessions.shared.departed(old, finished:finished)
++      ProSessions.shared.departed(old.refreshed(by: self), finished:finished)
 +      proLastVideo = nil
 +    }
 +    proGeneration &+= 1
