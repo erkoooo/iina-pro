@@ -109,22 +109,22 @@ e_clips() {
   echo "== 1.5: Folgen"
   clear_; opened "$(fx gehen.mp4 folgen)"; place 260 140 768 432; box folgen >/dev/null; type_ L "command down, shift down" 0.3; mark; magic Clips Folgen 3; shot c-sucht 700; for i in $(seq 1 60); do sleep 2; [ -n "$(ticks Clips)" ] && break; done; want "Haken bei Folgen" "$(ticks Clips)" "Folgen"; main_; echo "Fenster $X $Y $WW $HH"
   for i in 1 2 3; do shot "c-folgen-$i" 600; sleep 1; done; type_ e "command down" 2; shot c-speichern 700; saved_ 'folgen*.mp4' 60; magic Clips Folgen 1.5; main_; echo "Fenster danach $X $Y $WW $HH"; closed
-  echo "-- mehrere Personen"; opened "$(fx laden.mp4 wahl)"; key 124 "" 0.5; key 49 "" 0.3; magic Clips Folgen 3; for i in $(seq 1 60); do sleep 2; t win | grep -q "Folgen" || break; done; sleep 1; shot c-wahl 1000; main_; t click $((X+WW*80/100)) $((Y+HH*60/100)); sleep 2; shot c-gewaehlt 800; want "Haben gewählt" "$(ticks Clips)" "Folgen"; closed; fresh
+  echo "-- mehrere Personen"; still_ true; opened "$(fx laden.mp4 wahl)"; box wahl; key 124 "" 1; magic Clips Folgen 3; for i in $(seq 1 60); do sleep 2; t win | grep -q "Folgen" || break; done; sleep 1; shot c-wahl 1000; t move $((X+WW*81/100)) $((Y+HH*62/100)); sleep 0.6; shot c-zeigt 800; t click $((X+WW*81/100)) $((Y+HH*62/100)); sleep 2; shot c-gewaehlt 800; want "eine Person gewählt" "$(ticks Clips)" "Folgen"; closed; still_ false
 }
 
 e_takt() {
   echo "== 1.5: Im Takt und Mehr davon"
   G="$E/galerie"; rm -rf "$G"; mkdir -p "$G"; for n in gehen frau laden kreis fahrt gerade; do cp "effekte/$n.mp4" "$G/$n.mp4"; done; cp effekte/frau.mp4 "$G/frau 2.mp4"; cp "effekte/takt-120.m4a" "$W/lied.m4a"; clear_
-  opened "$G/frau.mp4"; magic Clips "Mehr davon" 8; shot k-mehr 1100; type_ w "command down" 1; magic Clips "Im Takt …" 4; shot k-wahl 1100; t win
+  opened "$G/frau.mp4"; magic Clips "Mehr davon" 45; shot k-mehr 1100; type_ w "command down" 1; magic Clips "Im Takt …" 4; shot k-wahl 1100; t win
   read -r GX GY GW GH _ <<< "$(t wins "IINA Pro" | sort -k3 -n | tail -1)"; echo "Galerie $GX $GY $GW $GH"; ev 'get {role, name, position, size} of every UI element of window 1' | cut -c1-2500
-  t click $((GX+130)) $((GY+190)); sleep 0.6; t click $((GX+380)) $((GY+190)); sleep 0.6; t click $((GX+620)) $((GY+190)); sleep 0.6; shot k-drei 1100; defaults write $ID ProTaktSong "$W/lied.m4a"; ev 'click (first button of window 1 whose name starts with "Im Takt")'; sleep 20; shot k-takt 1100
+  t click $((GX+180)) $((GY+170)); sleep 0.7; t click $((GX+560)) $((GY+170)); sleep 0.7; t click $((GX+560)) $((GY+410)); sleep 0.7; t click $((GX+180)) $((GY+410)); sleep 0.7; shot k-drei 1100; defaults write $ID ProTaktSong "$W/lied.m4a"; ev 'click (first button of window 1 whose name starts with "Im Takt")'; sleep 20; shot k-takt 1100
   ev 'click button "Speichern" of window "Im Takt"'; saved_ 'Im Takt*.mp4' 60; shot k-fertig 800; type_ w "command down" 1; type_ w "command down" 1; closed; fresh
 }
 
 e_sichern() {
   echo "== 1.5: Speichern"
   clear_; opened "$(fx frau.mp4 sichern)"; box sichern >/dev/null; magic Bild "Digicam Look"; magic Bild Butterweich; type_ e "command down" 1.5; shot s-laeuft 600; saved_ 'sichern*.mp4'; sleep 4; magic Bild "Alle Effekte aus"
-  magic Bild "Als 4K speichern" 3; shot s-vier 700; saved_ 'sichern*4K*.mp4' 90; closed
+  key 115 "" 0.3; type_ l "" 0.6; type_ l "" 0.5; magic Bild "Als 4K speichern" 3; shot s-vier 700; saved_ 'sichern*4K*.mp4' 90; type_ l "" 0.3; closed
   # MKV with mpv: repacked first, then drawn
   opened "$(new h264.mkv s-mkv.mkv)"; magic Bild "Fernseher Look"; type_ e "command down" 2; saved_ 's-mkv*.mp4' 60; ls -la "$K"; closed; fresh
 }

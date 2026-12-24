@@ -114,7 +114,12 @@ final class ProGPU {
     let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: kind == kCVPixelFormatType_32BGRA ? .bgra8Unorm : .r8Unorm, width: CVPixelBufferGetWidth(buffer),
                                                     height: CVPixelBufferGetHeight(buffer), mipmapped: false)
     d.usage = [.renderTarget, .shaderRead]
-    return device.makeTexture(descriptor: d, iosurface: surface, plane: 0)
+    // Which kind of memory fits depends on the graphics chip, so whatever works is taken.
+    for mode in [d.storageMode, .shared, .managed] {
+      d.storageMode = mode
+      if let made = device.makeTexture(descriptor: d, iosurface: surface, plane: 0) { return made }
+    }
+    return nil
   }
 
   static let pixels: [String: Any] = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA, kCVPixelBufferMetalCompatibilityKey as String: true,

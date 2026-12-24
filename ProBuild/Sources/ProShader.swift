@@ -211,7 +211,7 @@ for (int k = 0; k < 10; k++) {
   for (int i = 0; i < 64; i += 3) { float r = T(B, (at + vec2(float(i % 8), float(i / 8)) - 3.5 + u) * one).x - a[i]; m += r; q += r * r; }
   q -= 0.5 * m * m / 22.0; if (k > 0) q += 0.0002; if (q < low) { low = q; best = u; }
 }
-vec2 start = best; float det = hxx * hyy - hxy * hxy + 1e-7, err = 0.0;
+vec2 start = best; float det = max(hxx * hyy - hxy * hxy, 0.0) + 1e-7, err = 0.0;
 for (int k = 0; k < 8; k++) {
   vec2 b = vec2(0.0); float m = 0.0; err = 0.0; float r[64];
   for (int i = 0; i < 64; i++) { r[i] = T(B, (at + vec2(float(i % 8), float(i / 8)) - 3.5 + best) * one).x - a[i]; m += r[i]; }

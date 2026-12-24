@@ -20,7 +20,7 @@ Alles steht im Menü „IINA Pro“ und im Rechtsklick auf die Leiste. Jeder Ein
 
 - **Hologramm** stellt die Person ohne Hintergrund vor alle Fenster, auch mehrere zugleich: Pur, Schatten, Lichtkante oder Hologramm. Ziehen verschiebt, Mausrad oder zwei Finger ändern die Größe, Rechtsklick hält an, Doppelklick macht wieder ein normales Fenster daraus. Klicks daneben gehen an das Fenster dahinter. Ist niemand im Bild, wird ab macOS 14 der Gegenstand im Vordergrund ausgeschnitten.
 - **Magnet-Fenster**: Ein Video nah an ein anderes ziehen, dann klebt es dort und wird gleich hoch. Danach darf jedes seine eigene Größe haben. Die Leertaste gilt für alle, die zusammenkleben. Wegziehen trennt sie.
-- **Wisch-Vergleich** legt ein zweites Video über das erste, links von einer Linie zum Ziehen. Beide laufen gleich. Zuerst kommt das Referenzvideo aus den gespeicherten Referenzen, sonst fragt die App nach einer Datei.
+- **Wisch-Vergleich** legt ein zweites Video über das erste, links von einer Linie zum Ziehen. Beide laufen gleich. Das zweite Video steht im Untermenü: gespeicherte Referenzvideos, Videos in anderen Fenstern oder eine Datei.
 
 **Clips**
 
