@@ -1329,9 +1329,9 @@ enum ProTube: Int, CaseIterable {
   }
 
   /// How much both sides, or top and bottom, have to lose until this stretch is left. Always even.
-  static func side(_ size: CGSize, stretch: Double) -> Int {
+  static func side(_ size: CGSize, stretch: Double, _ wide: Bool? = nil) -> Int {
     let w = Double(size.width), h = Double(size.height)
-    let extra = wide(size) ? w - h * shape * (1 + stretch) : h - w / shape * (1 + stretch)
+    let extra = wide ?? Self.wide(size) ? w - h * shape * (1 + stretch) : h - w / shape * (1 + stretch)
     return max(0, Int((extra / 4).rounded()) * 2)
   }
 
@@ -1343,9 +1343,9 @@ enum ProTube: Int, CaseIterable {
   }
 
   /// A good start: hardly visible stretching, in round numbers. 200 for Full HD.
-  static func compromise(_ size: CGSize) -> Int {
-    let exact = side(size, stretch: 0.055), step = max(size.width, size.height) >= 1000 ? 10 : 2
-    return min(side(size, stretch: 0), Int((Double(exact) / Double(step)).rounded()) * step)
+  static func compromise(_ size: CGSize, _ wide: Bool? = nil) -> Int {
+    let exact = side(size, stretch: 0.055, wide), step = max(size.width, size.height) >= 1000 ? 10 : 2
+    return min(side(size, stretch: 0, wide), Int((Double(exact) / Double(step)).rounded()) * step)
   }
 
   static func judge(_ stretch: Double) -> String {

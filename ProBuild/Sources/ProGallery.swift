@@ -353,13 +353,47 @@ final class ProGallery: NSObject, NSWindowDelegate, NSSearchFieldDelegate {
   }
 
   @objc private func join() {
-    guard let first = picked.first?.url else { return }
-    build { movie, edit in
-      do {
-        let job = try ProJob(movie, edit: edit, stem: first.deletingPathExtension().lastPathComponent + " – verbunden", folder: ProProgress.desktop())
-        ProProgress.run("Clips verbinden", job)
-      } catch { ProMedia.notify(error.localizedDescription) }
+    let urls = picked.map { $0.url }
+    guard urls.count > 1 else { return }
+    do {
+      let stem = urls[0].deletingPathExtension().lastPathComponent + " – verbunden"
+      ProProgress.run("Clips verbinden", ProMerge(urls, stem: stem, folder: try ProProgress.desktop()))
+    } catch { ProMedia.notify(error.localizedDescription) }
+  }
+}
+
+// MARK: - The playlist as one movie
+
+extension ProMerge {
+  private static func videos(_ player: PlayerCore) -> [URL] {
+    player.info.$playlist.withLock { list in list.filter { !$0.isNetworkResource }.map { URL(fileURLWithPath: $0.filename) } }.filter { ProKind.of($0) == .video }
+  }
+
+  static func possible(_ player: PlayerCore) -> Bool { videos(player).count > 1 }
+
+  /// All videos in the order of the list, as one movie on the desktop. It only asks if macOS can't read one of the files.
+  static func list(_ player: PlayerCore) {
+    let all = videos(player), name = ProMerge.name()
+    guard all.count > 1 else { NSSound.beep(); return }
+    DispatchQueue.global(qos: .userInitiated).async {
+      let good = all.filter { (try? ProMovie.Clip($0)) != nil }, bad = all.filter { !good.contains($0) }
+      DispatchQueue.main.async {
+        do {
+          guard bad.isEmpty || ask(bad, good.count) else { return }
+          ProProgress.run("Zusammenfügen", ProMerge(good, stem: name, folder: try ProProgress.desktop()))
+        } catch { ProMedia.notify(error.localizedDescription) }
+      }
     }
+  }
+
+  private static func ask(_ bad: [URL], _ good: Int) -> Bool {
+    let alert = NSAlert(), names = bad.prefix(6).map { "• " + $0.lastPathComponent } + (bad.count > 6 ? ["… und \(bad.count - 6) weitere"] : [])
+    alert.messageText = bad.count == 1 ? "Eine Datei lässt sich nicht zusammenfügen" : "\(bad.count) Dateien lassen sich nicht zusammenfügen"
+    alert.informativeText = names.joined(separator: "\n") + "\n\nmacOS kann hier nur MP4 und MOV lesen."
+    guard good > 1 else { alert.runModal(); return false }
+    alert.addButton(withTitle: "Ohne sie zusammenfügen")
+    alert.addButton(withTitle: "Abbrechen")
+    return alert.runModal() == .alertFirstButtonReturn
   }
 }
 

@@ -10,7 +10,7 @@ for key, action in [('ENTER','playlist-next'),('KP_ENTER','playlist-next'),('BS'
 assert 'PRODUCT_BUNDLE_IDENTIFIER = local.iinapro.player\n' in (src/'Configs/iina.xcconfig').read_text()
 assert 'PRODUCT_NAME = IINA Pro\n' in (src/'Configs/iina.xcconfig').read_text()
 assert 'local.iinapro.player.$(TARGET_NAME)' in (src/'Configs/OpenInIINA.xcconfig').read_text()
-app = swift('AppDelegate') + swift('ProGallery') + swift('ProCore')
+app = swift('AppDelegate') + swift('ProGallery') + swift('ProCore') + swift('ProCrop')
 assert app.index('ProSessions.shared.save(quit: true)') < app.index('menuController.disableAllMenus()')
 assert 'if session { p.pause() }' in app
 assert 'if quit { ending = true' in app
@@ -82,7 +82,7 @@ for gone in ['Vom letzten übernehmen', 'ProPromptWindow', 'proHover', 'ProPromp
     assert gone not in allSwift, gone
 assert 'SecItem' not in new and 'Keychain' not in new
 project = (src/'iina.xcodeproj/project.pbxproj').read_text()
-for name in ['ProCore', 'ProPromptUI', 'ProGallery', 'ProBar', 'ProImages', 'ProSettings', 'ProFormat', 'ProEngine']:
+for name in ['ProCore', 'ProPromptUI', 'ProGallery', 'ProBar', 'ProImages', 'ProSettings', 'ProFormat', 'ProEngine', 'ProMovies', 'ProCrop']:
     assert project.count(name + '.swift in Sources */') == 2, name
 assert 'addPrompt' in (src/'iina/Info.plist').read_text() and 'func addPrompt(' in app
 # Nothing is stored before the page could be read back, and the page goes to the trash only after that.
@@ -115,3 +115,17 @@ assert mpv.count('player.engine.value(name)') == 4 and mpv.count('player.engine.
 assert mpv.count('player.engine.command(') == 1 and mpv.count('player.engine.line(') == 1
 assert engine.count('actionAtItemEnd = twins.isEmpty ? .pause : .advance') == 1
 print('OK: Apple and mpv')
+
+# Cutting the picture, 4:3 for tube televisions and one movie from the whole list
+crop = swift('ProCrop')
+assert 'class ProEditor' not in allSwift and 'ProCutter.show(' in app
+opening = engine.split('private func opening()')[1].split('private func decide(')[0]
+assert opening.index('dropCrop()') < opening.index('ProCheck(url)')
+assert 'mode == .crop { proCut(); return }' in swift('MainWindowController')
+assert crop.count('MPVFilter.crop(') == 1 and core.count('MPVFilter.crop(') == 0
+assert 'menu(for' not in swift('VideoView')
+assert 'proClicked == player.info.currentURL' in swift('MainWindowController')
+assert 'ProMerge.list(player)' in swift('PlaylistViewController')
+movies = swift('ProMovies')
+assert 'AVVideoPixelAspectRatioKey' in movies and 'AVVideoCodecType.h264' in movies and 'removeItem(at: url' not in movies
+print('OK: crop, tube televisions, merged list')

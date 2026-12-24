@@ -49,10 +49,10 @@ index 6a19a57..6cddabb 100644
 -SWIFT_OBJC_BRIDGING_HEADER = $(TARGET_NAME)/$(TARGET_NAME)-Bridging-Header.h
 +SWIFT_OBJC_BRIDGING_HEADER = $(TARGET_NAME)/ProBridge.h
 diff --git a/iina.xcodeproj/project.pbxproj b/iina.xcodeproj/project.pbxproj
-index 0172cd5..409ea4d 100644
+index 0172cd5..dfb02cc 100644
 --- a/iina.xcodeproj/project.pbxproj
 +++ b/iina.xcodeproj/project.pbxproj
-@@ -213,6 +213,14 @@
+@@ -213,6 +213,16 @@
  		8418A2F5213F5791003166AC /* OpenURLWindowController.xib in Resources */ = {isa = PBXBuildFile; fileRef = 8418A2F7213F5791003166AC /* OpenURLWindowController.xib */; };
  		841A599D1E1FF5800079E177 /* SleepPreventer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 841A599C1E1FF5800079E177 /* SleepPreventer.swift */; };
  		841B14281E941DFF00744AB8 /* TimeLabelOverflowedStackView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 841B14271E941DFF00744AB8 /* TimeLabelOverflowedStackView.swift */; };
@@ -62,12 +62,14 @@ index 0172cd5..409ea4d 100644
 +		80D311ABC99EBE0AE89A9272 /* ProImages.swift in Sources */ = {isa = PBXBuildFile; fileRef = F78DE7D3B56A0236B5BBAECF /* ProImages.swift */; };
 +		DAB7D612A4C52B8BFA847FEC /* ProFormat.swift in Sources */ = {isa = PBXBuildFile; fileRef = E857CAA1873588088839890D /* ProFormat.swift */; };
 +		C8D68724480F1F9175FDEEE3 /* ProEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36039C8D9B8E9974826E9F4C /* ProEngine.swift */; };
++		4EA6BA52ECE823C2F17BF7A4 /* ProCrop.swift in Sources */ = {isa = PBXBuildFile; fileRef = E664C9DB04E4F78142D9628F /* ProCrop.swift */; };
++		01201E2DE8D3BE55A2A20890 /* ProMovies.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2C8B369232FBB132BD301034 /* ProMovies.swift */; };
 +		37E45BFB8B90172BF6EE2997 /* ProSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8973EAD4642CE9E00DA651A5 /* ProSettings.swift */; };
 +		2B5C167A915244EE5BDECCEF /* ProGallery.swift in Sources */ = {isa = PBXBuildFile; fileRef = 08E158529D68434F21607F5E /* ProGallery.swift */; };
  		842904E21F0EC01600478376 /* AutoFileMatcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 842904E11F0EC01600478376 /* AutoFileMatcher.swift */; };
  		842F55A51EA17E7E0081D475 /* IINACommand.swift in Sources */ = {isa = PBXBuildFile; fileRef = 842F55A41EA17E7E0081D475 /* IINACommand.swift */; };
  		8434BAA71D5DF2DA003BECF2 /* Extensions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8434BAA61D5DF2DA003BECF2 /* Extensions.swift */; };
-@@ -296,6 +304,7 @@
+@@ -296,6 +306,7 @@
  		84E5221323FF3D080006FDA1 /* JavascriptAPIPlaylist.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84E5221223FF3D080006FDA1 /* JavascriptAPIPlaylist.swift */; };
  		84E745D61DFDD4FD00588DED /* KeyCodeHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84E745D51DFDD4FD00588DED /* KeyCodeHelper.swift */; };
  		84EB1EDA1D2F51D3004FA5A1 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84EB1ED91D2F51D3004FA5A1 /* AppDelegate.swift */; };
@@ -75,7 +77,7 @@ index 0172cd5..409ea4d 100644
  		84EB1EDC1D2F51D3004FA5A1 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 84EB1EDB1D2F51D3004FA5A1 /* Assets.xcassets */; };
  		84EB1F051D2F5C5B004FA5A1 /* AppData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84EB1F041D2F5C5B004FA5A1 /* AppData.swift */; };
  		84EB1F071D2F5E76004FA5A1 /* Utility.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84EB1F061D2F5E76004FA5A1 /* Utility.swift */; };
-@@ -1380,6 +1389,14 @@
+@@ -1380,6 +1391,16 @@
  		8418A2F8213F5794003166AC /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/OpenURLWindowController.strings"; sourceTree = "<group>"; };
  		841A599C1E1FF5800079E177 /* SleepPreventer.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SleepPreventer.swift; sourceTree = "<group>"; };
  		841B14271E941DFF00744AB8 /* TimeLabelOverflowedStackView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = TimeLabelOverflowedStackView.swift; sourceTree = "<group>"; };
@@ -85,12 +87,14 @@ index 0172cd5..409ea4d 100644
 +		F78DE7D3B56A0236B5BBAECF /* ProImages.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ProImages.swift; sourceTree = "<group>"; };
 +		E857CAA1873588088839890D /* ProFormat.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ProFormat.swift; sourceTree = "<group>"; };
 +		36039C8D9B8E9974826E9F4C /* ProEngine.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ProEngine.swift; sourceTree = "<group>"; };
++		E664C9DB04E4F78142D9628F /* ProCrop.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ProCrop.swift; sourceTree = "<group>"; };
++		2C8B369232FBB132BD301034 /* ProMovies.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ProMovies.swift; sourceTree = "<group>"; };
 +		8973EAD4642CE9E00DA651A5 /* ProSettings.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ProSettings.swift; sourceTree = "<group>"; };
 +		08E158529D68434F21607F5E /* ProGallery.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ProGallery.swift; sourceTree = "<group>"; };
  		842904E11F0EC01600478376 /* AutoFileMatcher.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = AutoFileMatcher.swift; sourceTree = "<group>"; };
  		842F55A41EA17E7E0081D475 /* IINACommand.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = IINACommand.swift; sourceTree = "<group>"; };
  		8434BAA61D5DF2DA003BECF2 /* Extensions.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = Extensions.swift; sourceTree = "<group>"; };
-@@ -1681,6 +1698,7 @@
+@@ -1681,6 +1702,7 @@
  		84EA52E22404E83C00F7617A /* ca */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ca; path = ca.lproj/KeyBinding.strings; sourceTree = "<group>"; };
  		84EB1ED61D2F51D3004FA5A1 /* IINA.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = IINA.app; sourceTree = BUILT_PRODUCTS_DIR; };
  		84EB1ED91D2F51D3004FA5A1 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
@@ -98,7 +102,7 @@ index 0172cd5..409ea4d 100644
  		84EB1EDB1D2F51D3004FA5A1 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
  		84EB1EE01D2F51D3004FA5A1 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
  		84EB1F041D2F5C5B004FA5A1 /* AppData.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = AppData.swift; sourceTree = "<group>"; };
-@@ -2366,6 +2384,7 @@
+@@ -2366,6 +2388,7 @@
  				6100FF2A1EDF9806002CF0FB /* dsa_pub.pem */,
  				C78987311E34EF170005769F /* InfoPlist.strings */,
  				84E745D71DFDE8C100588DED /* config */,
@@ -106,7 +110,7 @@ index 0172cd5..409ea4d 100644
  				84EB1EDB1D2F51D3004FA5A1 /* Assets.xcassets */,
  				84EB1EE01D2F51D3004FA5A1 /* Info.plist */,
  				845AC09E1E1AE6C10080B614 /* Localizable.strings */,
-@@ -2473,6 +2492,14 @@
+@@ -2473,6 +2496,16 @@
  				84C6D3611EAF8D63009BF721 /* HistoryController.swift */,
  				84FBCB361EEACDDD0076C77C /* FFmpegController.h */,
  				84FBCB371EEACDDD0076C77C /* FFmpegController.m */,
@@ -116,12 +120,14 @@ index 0172cd5..409ea4d 100644
 +				F78DE7D3B56A0236B5BBAECF /* ProImages.swift */,
 +				E857CAA1873588088839890D /* ProFormat.swift */,
 +				36039C8D9B8E9974826E9F4C /* ProEngine.swift */,
++				E664C9DB04E4F78142D9628F /* ProCrop.swift */,
++				2C8B369232FBB132BD301034 /* ProMovies.swift */,
 +				8973EAD4642CE9E00DA651A5 /* ProSettings.swift */,
 +				08E158529D68434F21607F5E /* ProGallery.swift */,
  				842904E11F0EC01600478376 /* AutoFileMatcher.swift */,
  				846121BC1F35FCA500ABB39C /* DraggingDetect.swift */,
  				5114FA932DC704CE00D02435 /* NowPlayingInfoManager.swift */,
-@@ -2996,6 +3023,7 @@
+@@ -2996,6 +3029,7 @@
  				1326717E20852D0D000FA7E2 /* SubChooseViewController.xib in Resources */,
  				84C3AB8B1E7BF22300FEFB7A /* MPVCommandFormat.strings in Resources */,
  				8400D5C91E1AB2F9006785F5 /* QuickSettingViewController.xib in Resources */,
@@ -129,7 +135,7 @@ index 0172cd5..409ea4d 100644
  				84EB1EDC1D2F51D3004FA5A1 /* Assets.xcassets in Resources */,
  				E374161120F3C0AB00B4F7F9 /* PrefUtilsViewController.xib in Resources */,
  				8400D5E41E1AB333006785F5 /* PrefControlViewController.xib in Resources */,
-@@ -3160,6 +3188,14 @@
+@@ -3160,6 +3194,16 @@
  				E3383689202651CF00ABC812 /* PrefOSCToolbarDraggingItemViewController.swift in Sources */,
  				519872FF26879B9B00F84BCC /* AccessibilityPreferences.swift in Sources */,
  				511BF43E2E1305C800E9721E /* MiniPlaySlider.swift in Sources */,
@@ -139,6 +145,8 @@ index 0172cd5..409ea4d 100644
 +				80D311ABC99EBE0AE89A9272 /* ProImages.swift in Sources */,
 +				DAB7D612A4C52B8BFA847FEC /* ProFormat.swift in Sources */,
 +				C8D68724480F1F9175FDEEE3 /* ProEngine.swift in Sources */,
++				4EA6BA52ECE823C2F17BF7A4 /* ProCrop.swift in Sources */,
++				01201E2DE8D3BE55A2A20890 /* ProMovies.swift in Sources */,
 +				37E45BFB8B90172BF6EE2997 /* ProSettings.swift in Sources */,
 +				2B5C167A915244EE5BDECCEF /* ProGallery.swift in Sources */,
  				842904E21F0EC01600478376 /* AutoFileMatcher.swift in Sources */,
@@ -158,16 +166,15 @@ index 46752d0..ecc3269 100644
    }
  
 diff --git a/iina/AppDelegate.swift b/iina/AppDelegate.swift
-index b391c1f..76d9039 100644
+index b391c1f..41f366a 100644
 --- a/iina/AppDelegate.swift
 +++ b/iina/AppDelegate.swift
-@@ -1,3 +1,5 @@
-+import AVKit
+@@ -1,3 +1,4 @@
 +import AVFoundation
  //
  //  AppDelegate.swift
  //  iina
-@@ -10,7 +12,7 @@ import Cocoa
+@@ -10,7 +11,7 @@ import Cocoa
  import MediaPlayer
  import Sparkle
  
@@ -176,7 +183,7 @@ index b391c1f..76d9039 100644
  
  /** Max time interval for repeated `application(_:openFile:)` calls. */
  fileprivate let OpenFileRepeatTime = TimeInterval(0.2)
-@@ -77,10 +79,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
+@@ -77,10 +78,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
  
    lazy var preferenceWindowController: PreferenceWindowController = {
      var list: [NSViewController & PreferenceWindowEmbeddable] = [
@@ -188,7 +195,7 @@ index b391c1f..76d9039 100644
        PrefNetworkViewController(),
        PrefControlViewController(),
        PrefKeyBindingViewController(),
-@@ -167,7 +169,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
+@@ -167,7 +168,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
    @IBOutlet var updaterController: SPUStandardUpdaterController!
  
    func feedURLString(for updater: SPUUpdater) -> String? {
@@ -197,7 +204,7 @@ index b391c1f..76d9039 100644
    }
  
    // MARK: - App Delegate
-@@ -224,16 +226,11 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
+@@ -224,16 +225,11 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
      // Check for legacy pref entries and migrate them to their modern equivalents
      LegacyMigration.shared.migrateLegacyPreferences()
  
@@ -215,7 +222,7 @@ index b391c1f..76d9039 100644
        var hasError = false
        Logger.log("Installing default plugins")
        if let pluginPath = Bundle.main.resourcePath?.appending("/plugins"),
-@@ -341,6 +338,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
+@@ -341,6 +337,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
      NSApp.isAutomaticCustomizeTouchBarMenuItemEnabled = false
      NSWindow.allowsAutomaticWindowTabbing = false
  
@@ -226,7 +233,7 @@ index b391c1f..76d9039 100644
      JavascriptPlugin.loadGlobalInstances()
  
      let mpv = PlayerCore.active.mpv!
-@@ -401,6 +402,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
+@@ -401,6 +401,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
      NSRunningApplication.current.activate(options: [.activateIgnoringOtherApps, .activateAllWindows])
  
      NSApplication.shared.servicesProvider = self
@@ -234,7 +241,7 @@ index b391c1f..76d9039 100644
  
      AppDelegate.shared.menuController?.updatePluginMenu()
    }
-@@ -408,7 +410,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
+@@ -408,7 +409,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
    /** Show welcome window if `application(_:openFile:)` wasn't called, i.e. launched normally. */
    @objc
    func checkForShowingInitialWindow() {
@@ -243,7 +250,7 @@ index b391c1f..76d9039 100644
        showWelcomeWindow()
      }
    }
-@@ -449,6 +451,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
+@@ -449,6 +450,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
      // If the user has not enabled the setting then no need to check anything else.
      guard Preference.bool(for: .quitWhenNoOpenedWindow) else { return false }
@@ -251,7 +258,7 @@ index b391c1f..76d9039 100644
      let player = PlayerCore.active
      guard !player.info.state.active else { return false }
      guard player.mainWindow.loaded || player.initialWindow.loaded else { return false }
-@@ -458,6 +461,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
+@@ -458,6 +460,8 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
      Logger.log("App should terminate")
      isTerminating = true
@@ -260,7 +267,7 @@ index b391c1f..76d9039 100644
  
      // Normally termination happens fast enough that the user does not have time to initiate
      // additional actions, however to be sure shutdown further input from the user.
-@@ -774,6 +779,15 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
+@@ -774,6 +778,15 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
      }
    }
  
@@ -276,7 +283,7 @@ index b391c1f..76d9039 100644
    // MARK: - Dock menu
  
    func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
-@@ -829,7 +843,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
+@@ -829,7 +842,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
        return
      }
      
@@ -285,7 +292,7 @@ index b391c1f..76d9039 100644
        // try to open the URL directly
        PlayerCore.activeOrNewForMenuAction(isAlternative: false).openURLString(url)
        return
-@@ -838,6 +852,12 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
+@@ -838,6 +851,12 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
      // handle url scheme
      guard let host = parsed.host else { return }
  
@@ -298,7 +305,7 @@ index b391c1f..76d9039 100644
      if host == "open" || host == "weblink" {
        // open a file or link
        guard let queries = parsed.queryItems else { return }
-@@ -900,6 +920,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
+@@ -900,6 +919,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
      panel.canChooseFiles = true
      panel.canChooseDirectories = true
      panel.allowsMultipleSelection = true
@@ -306,7 +313,7 @@ index b391c1f..76d9039 100644
      if panel.runModal() == .OK {
        if Preference.bool(for: .recordRecentFiles) {
          for url in panel.urls {
-@@ -907,7 +928,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
+@@ -907,7 +927,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
          }
        }
        let isAlternative = (sender as? NSMenuItem)?.tag == AlternativeMenuItemTag
@@ -315,7 +322,7 @@ index b391c1f..76d9039 100644
          Utility.showAlert("nothing_to_open")
        }
      }
-@@ -983,6 +1004,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
+@@ -983,6 +1003,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
  
    private func registerUserDefaultValues() {
      UserDefaults.standard.register(defaults: [String: Any](uniqueKeysWithValues: Preference.defaultPreference.map { ($0.0.rawValue, $0.1) }))
@@ -323,7 +330,7 @@ index b391c1f..76d9039 100644
    }
  
    // MARK: - FFmpeg version parsing
-@@ -1328,3 +1350,1123 @@ class RemoteCommandController {
+@@ -1328,3 +1349,881 @@ class RemoteCommandController {
        remoteCommand.togglePlayPauseCommand]
    }
  }
@@ -1060,7 +1067,7 @@ index b391c1f..76d9039 100644
 +  func openProEditor() {
 +    guard NSApp.isActive, mainWindow.isWindowLoaded, mainWindow.window?.isKeyWindow == true,
 +          info.state.loaded, let url = info.currentURL, url.isFileURL else { NSSound.beep(); return }
-+    ProEditor.open(url, player:self)
++    ProCutter.show(url, player:self)
 +  }
 +}
 +
@@ -1102,248 +1109,6 @@ index b391c1f..76d9039 100644
 +      ProKind.of($0) == kind &&
 +      (try? $0.resourceValues(forKeys:[.isRegularFileKey]))?.isRegularFile == true
 +    }
-+  }
-+}
-+
-+private final class ProCropView:NSView {
-+  var still:NSImage?
-+  var selection=CGRect(x:0,y:0,width:1,height:1)
-+  var originPoint=CGPoint.zero
-+  var moving=false
-+  var initial=CGRect.zero
-+  var changed:(()->Void)?
-+  override var isFlipped:Bool { true }
-+  var picture:CGRect {
-+    guard let s=still?.size else { return bounds }
-+    let r=pro_fit(0,0,bounds.width,bounds.height,s.width/max(1,s.height))
-+    return CGRect(x:r.x,y:r.y,width:r.width,height:r.height)
-+  }
-+  override func draw(_ dirtyRect:NSRect) {
-+    NSColor.black.setFill()
-+    bounds.fill()
-+    let r=picture
-+    still?.draw(in:r,from:.zero,operation:.sourceOver,fraction:1,respectFlipped:true,hints:nil)
-+    let box=CGRect(x:r.minX+selection.minX*r.width,y:r.minY+selection.minY*r.height,
-+                   width:r.width*selection.width,height:r.height*selection.height)
-+    let shade=NSBezierPath(rect:r)
-+    shade.append(NSBezierPath(rect:box))
-+    shade.windingRule = .evenOdd
-+    NSColor.black.withAlphaComponent(0.55).setFill()
-+    shade.fill()
-+    NSColor.systemYellow.setStroke()
-+    let line=NSBezierPath(rect:box.insetBy(dx:1,dy:1))
-+    line.lineWidth=2
-+    line.stroke()
-+  }
-+  private func pointFor(_ event:NSEvent) -> CGPoint {
-+    let q=convert(event.locationInWindow,from:nil), r=picture
-+    return CGPoint(x:max(0,min(1,(q.x-r.minX)/r.width)),y:max(0,min(1,(q.y-r.minY)/r.height)))
-+  }
-+  override func mouseDown(with event:NSEvent) {
-+    originPoint=pointFor(event)
-+    initial=selection
-+    moving=selection != CGRect(x:0,y:0,width:1,height:1) && selection.contains(originPoint) && !event.modifierFlags.contains(.option)
-+  }
-+  override func mouseDragged(with event:NSEvent) {
-+    let q=pointFor(event)
-+    if moving {
-+      selection.origin.x=max(0,min(1-initial.width,initial.minX+q.x-originPoint.x))
-+      selection.origin.y=max(0,min(1-initial.height,initial.minY+q.y-originPoint.y))
-+    } else {
-+      let rect=CGRect(x:min(q.x,originPoint.x),y:min(q.y,originPoint.y),width:abs(q.x-originPoint.x),height:abs(q.y-originPoint.y))
-+      if rect.width>0.02 && rect.height>0.02 { selection=rect }
-+    }
-+    needsDisplay=true
-+    changed?()
-+  }
-+}
-+
-+private final class ProEditor:NSObject, NSWindowDelegate {
-+  private static var editors=[ProEditor]()
-+  private let window=NSWindow(contentRect:NSRect(x:0,y:0,width:800,height:620),styleMask:[.titled,.closable,.miniaturizable],backing:.buffered,defer:false)
-+  private let crop=ProCropView(frame:NSRect(x:20,y:196,width:760,height:405))
-+  private let movie=AVPlayerView(frame:NSRect(x:20,y:196,width:760,height:405))
-+  private let mode=NSSegmentedControl(labels:["Auswahl behalten","Auswahl entfernen"],trackingMode:.selectOne,target:nil,action:nil)
-+  private let status=NSTextField(labelWithString:"")
-+  private let a=NSSlider(), b=NSSlider()
-+  private let asset:AVURLAsset
-+  private let video:AVAssetTrack
-+  private let url:URL
-+  private let duration:Double
-+  private var frameRequest=0
-+  private var exportTask:ProJob?
-+  private let output=NSButton(title:"Exportieren",target:nil,action:nil)
-+  static func open(_ url:URL, player:PlayerCore) {
-+    let asset=AVURLAsset(url:url)
-+    guard let track=asset.tracks(withMediaType:.video).first, asset.duration.seconds.isFinite,
-+          asset.duration.seconds>0, asset.isExportable else {
-+      ProMedia.notify("Dieses Video lässt sich mit dem macOS-Editor nicht exportieren.")
-+      return
-+    }
-+    let editor=ProEditor(url,asset,track)
-+    editors.append(editor)
-+    player.pause()
-+    editor.show(player.abLoopA,player.abLoopB)
-+  }
-+  private init(_ path:URL,_ source:AVURLAsset,_ track:AVAssetTrack) {
-+    url=path
-+    asset=source
-+    video=track
-+    duration=source.duration.seconds
-+    super.init()
-+  }
-+  func windowWillClose(_ notification:Notification) {
-+    movie.player?.pause()
-+    frameRequest+=1
-+    Self.editors.removeAll { $0 === self }
-+  }
-+  func windowShouldClose(_ sender:NSWindow) -> Bool {
-+    if exportTask != nil { NSSound.beep(); return false }
-+    return true
-+  }
-+  private func show(_ start:Double,_ end:Double) {
-+    window.isReleasedWhenClosed=false
-+    window.delegate=self
-+    window.title="Crop & Cut · "+url.lastPathComponent
-+    guard let host=window.contentView else { return }
-+    host.addSubview(crop)
-+    host.addSubview(movie)
-+    movie.isHidden=true
-+    let hint=NSTextField(labelWithString:"Rahmen aufziehen · innen verschieben · mit ⌥ neu zeichnen")
-+    hint.frame=NSRect(x:22,y:165,width:750,height:22)
-+    host.addSubview(hint)
-+    for (i,slider) in [a,b].enumerated() {
-+      slider.frame=NSRect(x:98,y:132-i*29,width:678,height:24)
-+      slider.maxValue=duration
-+      slider.target=self
-+      slider.action=#selector(adjust(_:))
-+      let label=NSTextField(labelWithString:i==0 ? "A · Start" : "B · Ende")
-+      label.frame=NSRect(x:22,y:132-i*29,width:75,height:22)
-+      host.addSubview(label)
-+      host.addSubview(slider)
-+    }
-+    let marked=start.isFinite && end.isFinite && start>=0 && end>0 && start != end && max(start,end)<=duration
-+    a.doubleValue=marked ? min(start,end) : 0
-+    b.doubleValue=marked ? max(start,end) : duration
-+    mode.selectedSegment=0
-+    mode.frame=NSRect(x:20,y:60,width:350,height:29)
-+    mode.target=self
-+    mode.action=#selector(refresh)
-+    host.addSubview(mode)
-+    status.frame=NSRect(x:380,y:62,width:405,height:22)
-+    host.addSubview(status)
-+    let buttons=[NSButton(title:"Abbrechen",target:self,action:#selector(closeEditor)),
-+                 NSButton(title:"Zurücksetzen",target:self,action:#selector(reset)),
-+                 NSButton(title:"Vorschau",target:self,action:#selector(preview)),output]
-+    output.target=self
-+    output.action=#selector(exportClip)
-+    for (i,btn) in buttons.enumerated() {
-+      btn.bezelStyle = .rounded
-+      btn.frame=NSRect(x:18+i*193,y:13,width:184,height:34)
-+      host.addSubview(btn)
-+    }
-+    window.center()
-+    window.makeKeyAndOrderFront(nil)
-+    refresh()
-+    requestFrame(a.doubleValue)
-+  }
-+  @objc private func closeEditor() { window.performClose(nil) }
-+  @objc private func reset() {
-+    crop.selection=CGRect(x:0,y:0,width:1,height:1)
-+    crop.needsDisplay=true
-+    a.doubleValue=0
-+    b.doubleValue=duration
-+    mode.selectedSegment=0
-+    refresh()
-+    requestFrame(0)
-+  }
-+  private var spans:[ProSpan] {
-+    [Int32(0),1].map { pro_span(duration,a.doubleValue,b.doubleValue,mode.selectedSegment==1,$0) }
-+  }
-+  @objc private func refresh() {
-+    movie.player?.pause()
-+    movie.isHidden=true
-+    let length=spans.reduce(0.0) { $0+$1.end-$1.start }
-+    status.stringValue=String(format:"A %.2f s    B %.2f s    Ergebnis %.2f s",a.doubleValue,b.doubleValue,length)
-+    output.isEnabled=length>0 || exportTask != nil
-+  }
-+  @objc private func adjust(_ sender:NSSlider) {
-+    if a.doubleValue>b.doubleValue { sender.doubleValue = sender === a ? b.doubleValue : a.doubleValue }
-+    refresh()
-+    requestFrame(sender.doubleValue)
-+  }
-+  private func requestFrame(_ time:Double) {
-+    frameRequest+=1
-+    let serial=frameRequest
-+    DispatchQueue.main.asyncAfter(deadline:.now()+0.08) { [weak self] in
-+      guard let self=self, self.frameRequest==serial else { return }
-+      let source=self.asset, t=max(0,min(time,self.duration-0.04))
-+      DispatchQueue.global(qos:.userInitiated).async {
-+        let gen=AVAssetImageGenerator(asset:source)
-+        gen.appliesPreferredTrackTransform=true
-+        gen.maximumSize=CGSize(width:1520,height:810)
-+        gen.requestedTimeToleranceBefore = .zero
-+        gen.requestedTimeToleranceAfter = .zero
-+        guard let cg=try? gen.copyCGImage(at:ProMedia.time(t),actualTime:nil) else { return }
-+        DispatchQueue.main.async { [weak self] in
-+          guard let self=self,self.frameRequest==serial else { return }
-+          self.crop.still=NSImage(cgImage:cg,size:.zero)
-+          self.crop.needsDisplay=true
-+        }
-+      }
-+    }
-+  }
-+
-+  private func result() throws -> (AVMutableComposition,AVMutableVideoComposition) {
-+    let cut=try ProMedia.intervals(asset,spans)
-+    guard let track=cut.tracks(withMediaType:.video).first else { throw CocoaError(.fileReadCorruptFile) }
-+    let original=CGRect(origin:.zero,size:video.naturalSize).applying(video.preferredTransform).standardized
-+    let box=crop.selection
-+    let width=floor(original.width*box.width/2)*2, height=floor(original.height*box.height/2)*2
-+    guard width>=2,height>=2 else { throw CocoaError(.fileReadCorruptFile) }
-+    let edit=AVMutableVideoComposition()
-+    edit.renderSize=CGSize(width:width,height:height)
-+    edit.frameDuration=video.minFrameDuration.seconds>0 && video.minFrameDuration.seconds.isFinite ? video.minFrameDuration : CMTime(value:1,timescale:30)
-+    let layer=AVMutableVideoCompositionLayerInstruction(assetTrack:track)
-+    let shift=CGAffineTransform(translationX:-original.minX-floor(box.minX*original.width),y:-original.minY-floor(box.minY*original.height))
-+    layer.setTransform(video.preferredTransform.concatenating(shift),at:.zero)
-+    let instruction=AVMutableVideoCompositionInstruction()
-+    instruction.timeRange=CMTimeRange(start:.zero,duration:cut.duration)
-+    instruction.layerInstructions=[layer]
-+    edit.instructions=[instruction]
-+    return (cut,edit)
-+  }
-+  @objc private func preview() {
-+    if !movie.isHidden { refresh(); return }
-+    do {
-+      let (cut,edit)=try result()
-+      let item=AVPlayerItem(asset:cut)
-+      item.videoComposition=edit
-+      movie.player=AVPlayer(playerItem:item)
-+      movie.isHidden=false
-+      movie.player?.play()
-+    } catch { NSApp.presentError(error) }
-+  }
-+  @objc private func exportClip() {
-+    if let task=exportTask { output.isEnabled=false; task.cancel(); return }
-+    do {
-+      let (cut,edit)=try result()
-+      let task=try ProJob(cut,edit:edit,stem:url.deletingPathExtension().lastPathComponent+" – Schnitt",folder:ProProgress.desktop())
-+      exportTask=task
-+      output.title="Abbrechen · 0 %"
-+      task.start(progress:{ [weak self] value in
-+        self?.output.title="Abbrechen · \(Int(value*100)) %"
-+      }) { outcome in
-+        self.exportTask=nil
-+        self.output.title="Exportieren"
-+        self.refresh()
-+        switch outcome {
-+        case .success(let file): self.status.stringValue="Auf dem Schreibtisch: "+file.lastPathComponent
-+        case .failure(ProMovieError.cancelled): self.status.stringValue="Export abgebrochen"
-+        case .failure(let error): ProMedia.notify(error.localizedDescription)
-+        }
-+      }
-+    } catch { NSApp.presentError(error) }
 +  }
 +}
 +
@@ -2784,7 +2549,7 @@ index a769ee4..a63195f 100644
      /// (although for some reason it is the opposite for `ESC`, `TAB`, `ENTER` or `RETURN`).
      /// Need to add an explicit check here for arrow keys to ensure that they always work when desired.
 diff --git a/iina/MainWindowController.swift b/iina/MainWindowController.swift
-index 17234a4..30e63f4 100644
+index 17234a4..7f8171c 100644
 --- a/iina/MainWindowController.swift
 +++ b/iina/MainWindowController.swift
 @@ -7,6 +7,7 @@
@@ -2795,12 +2560,21 @@ index 17234a4..30e63f4 100644
  import Mustache
  import WebKit
  
-@@ -156,6 +157,14 @@ class MainWindowController: PlayerWindowController {
+@@ -156,6 +157,23 @@ class MainWindowController: PlayerWindowController {
    var isInInteractiveMode: Bool = false
    var isVideoLoaded: Bool = false
  
 +  var proReferenceSize: NSSize?
 +  var proHost: ProBarHost?
++  /// The film whose picture was clicked last, and the one before a double click.
++  private var proClicked: URL?, proClickedBefore: URL?
++  /// Size of the picture for which the window was laid out.
++  private var proSeen: NSSize?
++  /// Where the window belongs again after cutting the picture.
++  var proHome: NSRect?
++  /// The window goes back exactly there, because the picture is the same as before.
++  var proExact = false
++  private var proCropper: ProCropper?
 +  private var proSeekAt = 0.0
 +  private var proMargin: CGFloat = 0
 +  private var proMarginTimer: Timer?
@@ -2810,7 +2584,7 @@ index 17234a4..30e63f4 100644
    var shouldApplyInitialWindowSize = true
    var isWindowHidden: Bool = false
    var isWindowMiniaturizedDueToPip = false
-@@ -344,7 +353,7 @@ class MainWindowController: PlayerWindowController {
+@@ -344,7 +362,7 @@ class MainWindowController: PlayerWindowController {
    private var oscIsInitialized = false
  
    // Cached user default values
@@ -2819,7 +2593,7 @@ index 17234a4..30e63f4 100644
    private lazy var arrowBtnFunction: Preference.ArrowButtonAction = Preference.enum(for: .arrowButtonAction)
    private lazy var pinchAction: Preference.PinchAction = Preference.enum(for: .pinchAction)
    lazy var displayTimeAndBatteryInFullScreen: Bool = Preference.bool(for: .displayTimeAndBatteryInFullScreen)
-@@ -367,7 +376,7 @@ class MainWindowController: PlayerWindowController {
+@@ -367,7 +385,7 @@ class MainWindowController: PlayerWindowController {
  
      switch keyPath {
      case PK.oscPosition.rawValue:
@@ -2828,7 +2602,7 @@ index 17234a4..30e63f4 100644
          setupOnScreenController(withPosition: Preference.OSCPosition(rawValue: newValue) ?? .floating)
        }
      case PK.showChapterPos.rawValue:
-@@ -600,6 +609,7 @@ class MainWindowController: PlayerWindowController {
+@@ -600,6 +618,7 @@ class MainWindowController: PlayerWindowController {
      }
  
      player.initVideo()
@@ -2836,7 +2610,7 @@ index 17234a4..30e63f4 100644
  
      // init quick setting view now
      let _ = quickSettingView
-@@ -735,7 +745,7 @@ class MainWindowController: PlayerWindowController {
+@@ -735,7 +754,7 @@ class MainWindowController: PlayerWindowController {
  
    private func setupOSCToolbarButtons(_ buttons: [Preference.ToolBarButton]) {
      fragToolbarView.views.forEach { fragToolbarView.removeView($0) }
@@ -2845,7 +2619,7 @@ index 17234a4..30e63f4 100644
        let button = NSButton()
        OSCToolbarButton.setStyle(of: button, buttonType: buttonType, reducedWidth: buttons.count > 4)
        button.action = #selector(self.toolBarButtonAction(_:))
-@@ -851,6 +861,11 @@ class MainWindowController: PlayerWindowController {
+@@ -851,6 +870,11 @@ class MainWindowController: PlayerWindowController {
        oscBottomMainView.setVisibilityPriority(.detachEarlier, for: fragToolbarView)
      }
  
@@ -2857,7 +2631,24 @@ index 17234a4..30e63f4 100644
      if currentControlBar != nil {
        fadeableViews.append(currentControlBar!)
      }
-@@ -1115,7 +1130,7 @@ class MainWindowController: PlayerWindowController {
+@@ -1019,6 +1043,16 @@ class MainWindowController: PlayerWindowController {
+         return
+       }
+ 
++      if !isMouseEvent(event, inAnyOf: mouseActionDisabledViews) {
++        if event.clickCount <= 1 {
++          proClickedBefore = proClicked
++          proClicked = player.info.currentURL
++        } else {
++          // A double click means full screen and nothing else.
++          proClicked = proClickedBefore
++        }
++        proShowFiles(event)
++      }
+       super.mouseUp(with: event)
+     }
+   }
+@@ -1115,7 +1149,7 @@ class MainWindowController: PlayerWindowController {
      if obj == 0 {
        // main window
        isMouseInWindow = true
@@ -2866,29 +2657,33 @@ index 17234a4..30e63f4 100644
        updateTimer()
      } else if obj == 1 {
        // slider
-@@ -1153,15 +1168,33 @@ class MainWindowController: PlayerWindowController {
+@@ -1153,15 +1187,37 @@ class MainWindowController: PlayerWindowController {
      }
    }
  
 +  private lazy var proBar = ProFiles.shared.makeBar()
 +
++  /// The buttons for the file appear at the upper edge, but only after a click on this picture.
++  private func proShowFiles(_ event: NSEvent) {
++    guard let w = window, let content = w.contentView else { return }
++    let point = content.convert(event.locationInWindow, from: nil)
++    let size = proBar.fittingSize
++    let top = content.isFlipped ? point.y : content.bounds.height - point.y
++    let visible = w.isKeyWindow && !isInInteractiveMode && !player.disableUI && proClicked != nil && proClicked == player.info.currentURL &&
++      !UserDefaults.standard.bool(forKey: "ProHideFileBar") &&
++      top < 94 && content.bounds.width > size.width + 24 && content.bounds.height > 145
++    if visible {
++      if proBar.superview == nil { content.addSubview(proBar, positioned: .above, relativeTo: nil) }
++      proBar.frame = NSRect(x: content.bounds.width - size.width - 12,
++                            y: content.isFlipped ? 40 : content.bounds.height - size.height - 40,
++                            width: size.width, height: size.height)
++    }
++    proBar.isHidden = !visible
++  }
++
    override func mouseMoved(with event: NSEvent) {
 +    proHost?.mouseMoved()
-+    if let w = window, let content = w.contentView {
-+      let point = content.convert(event.locationInWindow, from: nil)
-+      let size = proBar.fittingSize
-+      let top = content.isFlipped ? point.y : content.bounds.height - point.y
-+      let visible = w.isKeyWindow && !isInInteractiveMode && !player.disableUI &&
-+        !UserDefaults.standard.bool(forKey: "ProHideFileBar") &&
-+        top < 94 && content.bounds.width > size.width + 24 && content.bounds.height > 145
-+      if visible {
-+        if proBar.superview == nil { content.addSubview(proBar, positioned: .above, relativeTo: nil) }
-+        proBar.frame = NSRect(x: content.bounds.width - size.width - 12,
-+                              y: content.isFlipped ? 40 : content.bounds.height - size.height - 40,
-+                              width: size.width, height: size.height)
-+      }
-+      proBar.isHidden = !visible
-+    }
++    proShowFiles(event)
      guard !isInInteractiveMode else { return }
  
      refreshSeekTimeAndThumbnail(from: event)
@@ -2902,7 +2697,7 @@ index 17234a4..30e63f4 100644
        destroyTimer()
      } else {
        updateTimer()
-@@ -1285,6 +1318,26 @@ class MainWindowController: PlayerWindowController {
+@@ -1285,6 +1341,26 @@ class MainWindowController: PlayerWindowController {
    }
  
    func windowWillClose(_ notification: Notification) {
@@ -2929,7 +2724,7 @@ index 17234a4..30e63f4 100644
      shouldApplyInitialWindowSize = true
      // Close PIP
      if pipStatus == .inPIP {
-@@ -1337,6 +1390,7 @@ class MainWindowController: PlayerWindowController {
+@@ -1337,6 +1413,7 @@ class MainWindowController: PlayerWindowController {
    }
  
    func windowWillEnterFullScreen(_ notification: Notification) {
@@ -2937,7 +2732,7 @@ index 17234a4..30e63f4 100644
      // When playback is paused the display link is stopped in order to avoid wasting energy on
      // needless processing. It must be running while transitioning to full screen mode.
      videoView.displayActive()
-@@ -1415,6 +1469,7 @@ class MainWindowController: PlayerWindowController {
+@@ -1415,6 +1492,7 @@ class MainWindowController: PlayerWindowController {
    }
  
    func windowWillExitFullScreen(_ notification: Notification) {
@@ -2945,7 +2740,7 @@ index 17234a4..30e63f4 100644
      // When playback is paused the display link is stopped in order to avoid wasting energy on
      // needless processing. It must be running while transitioning from full screen mode.
      videoView.displayActive()
-@@ -1498,6 +1553,9 @@ class MainWindowController: PlayerWindowController {
+@@ -1498,6 +1576,9 @@ class MainWindowController: PlayerWindowController {
  
    func toggleWindowFullScreen() {
      guard let window = self.window else { fatalError("make sure the window exists before animating") }
@@ -2955,7 +2750,7 @@ index 17234a4..30e63f4 100644
  
      switch fsState {
      case .windowed:
-@@ -1714,6 +1772,7 @@ class MainWindowController: PlayerWindowController {
+@@ -1714,6 +1795,7 @@ class MainWindowController: PlayerWindowController {
  
    // resize framebuffer in videoView after resizing.
    func windowDidEndLiveResize(_ notification: Notification) {
@@ -2963,7 +2758,7 @@ index 17234a4..30e63f4 100644
      // Must not access mpv while it is asynchronously processing stop and quit commands.
      // See comments in windowWillExitFullScreen for details.
      guard player.info.state.active else { return }
-@@ -1749,6 +1808,7 @@ class MainWindowController: PlayerWindowController {
+@@ -1749,6 +1831,7 @@ class MainWindowController: PlayerWindowController {
    }
  
    func windowDidResignKey(_ notification: Notification) {
@@ -2971,7 +2766,7 @@ index 17234a4..30e63f4 100644
      // keyWindow is nil: The whole app is inactive
      // keyWindow is another MainWindow: Switched to another video window
      if NSApp.keyWindow == nil ||
-@@ -1779,6 +1839,7 @@ class MainWindowController: PlayerWindowController {
+@@ -1779,6 +1862,7 @@ class MainWindowController: PlayerWindowController {
    }
  
    func windowWillMiniaturize(_ notification: Notification) {
@@ -2979,7 +2774,7 @@ index 17234a4..30e63f4 100644
      if Preference.bool(for: .pauseWhenMinimized), player.info.state == .playing {
        isPausedDueToMiniaturization = true
        player.pause()
-@@ -1813,6 +1874,7 @@ class MainWindowController: PlayerWindowController {
+@@ -1813,6 +1897,7 @@ class MainWindowController: PlayerWindowController {
    }
  
    private func hideUI(force: Bool = false) {
@@ -2987,7 +2782,7 @@ index 17234a4..30e63f4 100644
      // Don't hide UI when in PIP
      guard pipStatus == .notInPIP || animationState == .hidden else {
        return
-@@ -1993,6 +2055,13 @@ class MainWindowController: PlayerWindowController {
+@@ -1993,6 +2078,13 @@ class MainWindowController: PlayerWindowController {
    ///     must always use a left to right layout.
    func displayOSD(_ message: OSDMessage, autoHide: Bool = true, forcedTimeout: Float? = nil, accessoryView: NSView? = nil, context: Any? = nil) {
      guard player.displayOSD || message.alwaysEnabled, !isShowingPersistentOSD else { return }
@@ -3001,7 +2796,15 @@ index 17234a4..30e63f4 100644
  
      if hideOSDTimer != nil {
        hideOSDTimer!.invalidate()
-@@ -2234,6 +2303,7 @@ class MainWindowController: PlayerWindowController {
+@@ -2227,6 +2319,7 @@ class MainWindowController: PlayerWindowController {
+   func enterInteractiveMode(_ mode: InteractiveMode, selectWholeVideoByDefault: Bool = false) {
+     // prerequisites
+     guard !isInInteractiveMode, let window = window else { return }
++    if mode == .crop { proCut(); return }
+ 
+     let (ow, oh) = player.originalVideoSize
+     guard ow != 0 && oh != 0 else {
+@@ -2234,6 +2327,7 @@ class MainWindowController: PlayerWindowController {
        return
      }
  
@@ -3009,7 +2812,15 @@ index 17234a4..30e63f4 100644
      window.backgroundColor = .windowBackgroundColor
      standardWindowButtons.forEach { $0.isEnabled = false }
  
-@@ -2562,7 +2632,12 @@ class MainWindowController: PlayerWindowController {
+@@ -2317,6 +2411,7 @@ class MainWindowController: PlayerWindowController {
+   }
+ 
+   func exitInteractiveMode(immediately: Bool = false, then: @escaping () -> Void = {}) {
++    if let cropper = proCropper { cropper.cancel(); return }
+     window?.backgroundColor = .black
+     standardWindowButtons.forEach { $0.isEnabled = true }
+ 
+@@ -2562,7 +2657,12 @@ class MainWindowController: PlayerWindowController {
      guard let window = window else { return }
  
      // When starting to play the file try and find the screen the window was previously on.
@@ -3023,7 +2834,7 @@ index 17234a4..30e63f4 100644
      let screenRect = screen.visibleFrame
      let screenSize = screenRect.size
  
-@@ -2570,13 +2645,13 @@ class MainWindowController: PlayerWindowController {
+@@ -2570,13 +2670,14 @@ class MainWindowController: PlayerWindowController {
  
      // set aspect ratio
      let originalVideoSize = NSSize(width: width, height: height)
@@ -3035,11 +2846,12 @@ index 17234a4..30e63f4 100644
      let needResizeWindow: Bool
  
 -    let frame = fsState.priorWindowedFrame ?? window.frame
-+    let frame = fsState.priorWindowedFrame ?? proHost?.home ?? window.frame
++    let frame = proHome ?? fsState.priorWindowedFrame ?? proHost?.home ?? window.frame, exact = proExact && proHome != nil
++    (proHome, proExact) = (nil, false)
  
      if player.info.justStartedFile {
        // Many settings can require the window to be resized/repositioned:
-@@ -2599,7 +2674,12 @@ class MainWindowController: PlayerWindowController {
+@@ -2599,7 +2700,18 @@ class MainWindowController: PlayerWindowController {
        needResizeWindow = true
      }
  
@@ -3047,13 +2859,19 @@ index 17234a4..30e63f4 100644
 +    if let saved = restored, player.info.currentURL?.path == saved.path {
 +      rect = saved.frameOn(screen)
 +      proReferenceSize = rect.size
-+    } else if proLocked {
++    } else if proLocked || exact {
 +      rect = frame
++    } else if !player.info.justStartedFile, let old = proSeen, old.width > 0, old.height > 0 {
++      // Cut or turned while it plays: the picture keeps its scale and the window its middle.
++      let scale = min(frame.width / old.width, frame.height / old.height)
++      let size = NSSize(width: originalVideoSize.width * scale, height: originalVideoSize.height * scale).satisfyMaxSizeWithSameAspectRatio(screenSize)
++      rect = NSRect(x: frame.midX - max(size.width, minSize.width) / 2, y: frame.midY - max(size.height, minSize.height) / 2,
++                    width: max(size.width, minSize.width), height: max(size.height, minSize.height))
 +    } else if needResizeWindow {
        log("Need to resize window")
        // get videoSize on screen
        var videoSize = originalVideoSize
-@@ -2654,11 +2734,15 @@ class MainWindowController: PlayerWindowController {
+@@ -2654,14 +2766,19 @@ class MainWindowController: PlayerWindowController {
        rect = originalVideoSize.centeredRect(in: screenRect)
        log("Centered original sized window in screen: \(rect)")
      } else {
@@ -3074,7 +2892,11 @@ index 17234a4..30e63f4 100644
      }
  
      shouldApplyInitialWindowSize = false
-@@ -3135,6 +3219,7 @@ extension MainWindowController: PIPViewControllerDelegate {
++    proSeen = originalVideoSize
+ 
+     if fsState.isFullscreen {
+       log("In full screen mode, setting prior window frame")
+@@ -3135,6 +3252,7 @@ extension MainWindowController: PIPViewControllerDelegate {
  
    func enterPIP() {
      guard pipStatus != .inPIP else { return }
@@ -3082,7 +2904,7 @@ index 17234a4..30e63f4 100644
      pipStatus = .inPIP
      showUI()
  
-@@ -3257,3 +3342,146 @@ extension MainWindowController: PIPViewControllerDelegate {
+@@ -3257,3 +3375,162 @@ extension MainWindowController: PIPViewControllerDelegate {
  protocol SidebarViewController {
    var downShift: CGFloat { get set }
  }
@@ -3100,6 +2922,22 @@ index 17234a4..30e63f4 100644
 +      w.isMovable = proWasMovable
 +      if proWasResizable { w.styleMask.insert(.resizable) }
 +    }
++  }
++
++  /// Video > Crop: a frame over the picture, for every size, shape and direction.
++  func proCut() {
++    guard proCropper == nil, !isInInteractiveMode, player.info.state.loaded, player.info.vid != 0, player.info.vid != nil, let cropper = ProCropper(self) else { NSSound.beep(); return }
++    proHost?.hideNow()
++    if sideBarStatus != .hidden { hideSideBar(animate: false) }
++    isInInteractiveMode = true
++    hideUI(force: true)
++    proBar.isHidden = true
++    proCropper = cropper
++    cropper.done = { [weak self] in
++      self?.proCropper = nil
++      self?.isInInteractiveMode = false
++    }
++    cropper.begin()
 +  }
 +
 +  // MARK: The slim bar
@@ -3149,7 +2987,7 @@ index 17234a4..30e63f4 100644
 +      self.player.seek(absoluteSecond: min(time, last))
 +    }
 +    host.bar.loop = { [weak self] a, b in self?.player.proLoop(a, b) }
-+    host.bar.context = { [weak self] in self?.proMenu(files: false) }
++    host.bar.context = { [weak self] in self?.proMenu() }
 +    addObserver(to: .default, forName: .proSkinChanged) { [weak self] _ in self?.proSkinChanged() }
 +  }
 +
@@ -3197,11 +3035,11 @@ index 17234a4..30e63f4 100644
 +    guard let content = window?.contentView else { return }
 +    let point = content.convert(event.locationInWindow, from: nil)
 +    let top = content.isFlipped ? point.y : content.bounds.height - point.y
-+    if top < min(94, content.bounds.height * 0.4) { showUI() }
++    if top < 30 { showUI() }
 +    else if animationState == .shown || animationState == .willShow { hideUI(force: true) }
 +  }
 +
-+  func proMenu(files: Bool = true) -> NSMenu {
++  func proMenu() -> NSMenu {
 +    let menu = NSMenu()
 +    func add(_ title: String, _ work: @escaping () -> Void) {
 +      let row = ProMenuItem(title: title, action: #selector(ProMenuItem.fire), keyEquivalent: "")
@@ -3209,7 +3047,7 @@ index 17234a4..30e63f4 100644
 +      row.target = row
 +      menu.addItem(row)
 +    }
-+    if files, player.info.state.loaded, let url = player.info.currentURL, url.isFileURL {
++    if player.info.state.loaded, let url = player.info.currentURL, url.isFileURL {
 +      ProPrompts.shared.fill(menu, url)
 +      menu.addItem(.separator())
 +      add("Im Finder zeigen") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
@@ -3230,7 +3068,7 @@ index 17234a4..30e63f4 100644
 +  }
 +}
 diff --git a/iina/MenuController.swift b/iina/MenuController.swift
-index 567aaf9..fee8ce6 100644
+index 567aaf9..e20391a 100644
 --- a/iina/MenuController.swift
 +++ b/iina/MenuController.swift
 @@ -265,6 +265,8 @@ class MenuController: NSObject, NSMenuDelegate {
@@ -3242,6 +3080,16 @@ index 567aaf9..fee8ce6 100644
  
      nextMedia.action = #selector(MainMenuActionHandler.menuNextMedia(_:))
      previousMedia.action = #selector(MainMenuActionHandler.menuPreviousMedia(_:))
+@@ -310,7 +312,8 @@ class MenuController: NSObject, NSMenuDelegate {
+     cropList.append(Constants.String.custom)
+     cropListForObject.append("Custom")
+     bind(menu: cropMenu, withOptions: cropList, objects: cropListForObject, objectMap: nil, action: #selector(MainMenuActionHandler.menuChangeCrop(_:))) {
+-      return PlayerCore.active.info.unsureCrop == $0.representedObject as? String
++      let crop = PlayerCore.active.info.unsureCrop
++      return (crop.hasPrefix("@") ? "Custom" : crop) == $0.representedObject as? String
+     }
+     // Separate "Custom..." from other crop sizes.
+     cropMenu.insertItem(NSMenuItem.separator(), at: 1 + AppData.aspects.count)
 diff --git a/iina/ObjcUtils.h b/iina/ObjcUtils.h
 index fe5e2ba..5177d1e 100644
 --- a/iina/ObjcUtils.h
@@ -3318,7 +3166,7 @@ index 9f90d24..2dc932b 100644
    @try {
      tryBlock();
 diff --git a/iina/PlayerCore.swift b/iina/PlayerCore.swift
-index e64bd6f..fca471f 100644
+index e64bd6f..42d7011 100644
 --- a/iina/PlayerCore.swift
 +++ b/iina/PlayerCore.swift
 @@ -87,7 +87,7 @@ class PlayerCore: NSObject {
@@ -3563,16 +3411,90 @@ index e64bd6f..fca471f 100644
      if nextMedia == false && (info.playlist.first?.isPlaying) ?? false {
        seek(absoluteSecond: 0)
      } else {
-@@ -1547,7 +1616,7 @@ class PlayerCore: NSObject {
-       }
-     }
-     let hwdec = mpv.getString(MPVProperty.hwdec)
+@@ -1475,23 +1544,14 @@ class PlayerCore: NSObject {
+     return chapter
+   }
+ 
++  /// A shape from the menu, "@width:height:x:y" for an own part, everything else shows the whole picture.
+   func setCrop(fromString str: String) {
+-    let vwidth = info.videoWidth!
+-    let vheight = info.videoHeight!
+-    if let aspect = Aspect(string: str) {
+-      let cropped = NSMakeSize(CGFloat(vwidth), CGFloat(vheight)).crop(withAspect: aspect)
+-      let vf = MPVFilter.crop(w: Int(cropped.width), h: Int(cropped.height), x: nil, y: nil)
+-      vf.label = Constants.FilterName.crop
+-      setCrop(fromFilter: vf)
+-      // warning! may should not update it here
+-      info.unsureCrop = str
+-      info.cropFilter = vf
+-    } else {
+-      if let filter = info.cropFilter {
+-        let _ = removeVideoFilter(filter)
+-        info.unsureCrop = "None"
+-      }
+-    }
++    guard let picture = proPicture else { return }
++    if let cut = ProCut(str) {
++      if cut.x + cut.w <= picture.width, cut.y + cut.h <= picture.height { proCrop(cut) }
++    } else if let aspect = Aspect(string: str) {
++      proCrop(picture.cut(picture.middle(Double(aspect.value))), str)
++    } else { proCrop(nil) }
+   }
+ 
+   func setCrop(fromFilter filter: MPVFilter) {
+@@ -1522,46 +1582,15 @@ class PlayerCore: NSObject {
+   ///
+   /// This method will prompt the user to change IINA's video preferences if hardware decoding is set to `auto`.
+   /// - Parameter filter: The filter to add.
++  /// - Parameter first: Put it in front of the others.
+   /// - Returns: `true` if the filter was successfully added, `false` otherwise.
+-  func addVideoFilter(_ filter: String) -> Bool {
++  func addVideoFilter(_ filter: String, first: Bool = false) -> Bool {
+     log("Adding video filter \(filter)...")
+-    // check hwdec
+-    let askHwdec: (() -> Bool) = {
+-      let panel = NSAlert()
+-      panel.messageText = NSLocalizedString("alert.title_warning", comment: "Warning")
+-      panel.informativeText = NSLocalizedString("alert.filter_hwdec.message", comment: "")
+-      panel.addButton(withTitle: NSLocalizedString("alert.filter_hwdec.turn_off", comment: "Turn off hardware decoding"))
+-      panel.addButton(withTitle: NSLocalizedString("alert.filter_hwdec.use_copy", comment: "Switch to Auto(Copy)"))
+-      panel.addButton(withTitle: NSLocalizedString("alert.filter_hwdec.abort", comment: "Abort"))
+-      switch panel.runModal() {
+-      case .alertFirstButtonReturn:  // turn off
+-        self.mpv.setString(MPVProperty.hwdec, "no")
+-        Preference.set(Preference.HardwareDecoderOption.disabled.rawValue, for: .hardwareDecoder)
+-        return true
+-      case .alertSecondButtonReturn:
+-        self.mpv.setString(MPVProperty.hwdec, "auto-copy")
+-        Preference.set(Preference.HardwareDecoderOption.autoCopy.rawValue, for: .hardwareDecoder)
+-        return true
+-      default:
+-        return false
+-      }
+-    }
+-    let hwdec = mpv.getString(MPVProperty.hwdec)
 -    if hwdec == "auto" {
-+    if hwdec == "auto", !engine.active {
-       // if not on main thread, post the alert in main thread
-       if Thread.isMainThread {
-         if !askHwdec() { return false }
-@@ -1888,6 +1957,11 @@ class PlayerCore: NSObject {
+-      // if not on main thread, post the alert in main thread
+-      if Thread.isMainThread {
+-        if !askHwdec() { return false }
+-      } else {
+-        var result = false
+-        DispatchQueue.main.sync {
+-          result = askHwdec()
+-        }
+-        if !result { return false }
+-      }
+-    }
++    // Filters need the pictures in the main memory. That is only set for this file and nobody has to be asked.
++    if mpv.getString(MPVProperty.hwdec) == "auto", !engine.active { mpv.realSet("file-local-options/hwdec", "auto-copy") }
+     // try apply filter
+     var result = true
+-    mpv.command(.vf, args: ["add", filter], checkError: false) { result = $0 >= 0 }
++    mpv.command(.vf, args: [first ? "pre" : "add", filter], checkError: false) { result = $0 >= 0 }
+     if !result {
+       log("Failed to add video filter \(filter)", level: .warning)
+     } else {
+@@ -1888,6 +1917,12 @@ class PlayerCore: NSObject {
    func fileStarted(path: String) {
      guard info.state.active else { return }
      log("File started")
@@ -3581,10 +3503,11 @@ index e64bd6f..fca471f 100644
 +    proLastVideo = nil
 +    proSampledAt = 0
 +    proSuspended = nil
++    if !engine.hasCrop(for: path) { info.cropFilter = nil; info.unsureCrop = "None" }
      info.justStartedFile = true
      info.disableOSDForFileLoading = true
      currentMediaIsAudio = .unknown
-@@ -1941,7 +2015,6 @@ class PlayerCore: NSObject {
+@@ -1941,7 +1976,6 @@ class PlayerCore: NSObject {
            try checkTicket(currentTicket)
            setTrack(1, forType: .sub)
          }
@@ -3592,7 +3515,7 @@ index e64bd6f..fca471f 100644
        } catch TicketExpiredError.ticketExpired {
          log("Background task stopping due to ticket expiration")
        } catch let err {
-@@ -2036,12 +2109,30 @@ class PlayerCore: NSObject {
+@@ -2036,12 +2070,30 @@ class PlayerCore: NSObject {
          AppDelegate.shared.noteNewRecentDocumentURL(url)
        }
      }
@@ -3624,7 +3547,7 @@ index e64bd6f..fca471f 100644
      // if receive end-file when loading file, might be error
      // wait for idle
      if info.state == .loading || info.state == .starting {
-@@ -2060,12 +2151,14 @@ class PlayerCore: NSObject {
+@@ -2060,12 +2112,14 @@ class PlayerCore: NSObject {
  
    func aidChanged() {
      guard info.state.active else { return }
@@ -3640,7 +3563,7 @@ index e64bd6f..fca471f 100644
    }
  
    func chapterChanged() {
-@@ -2134,6 +2227,7 @@ class PlayerCore: NSObject {
+@@ -2134,6 +2188,7 @@ class PlayerCore: NSObject {
        }
      }
      if info.state != .loading {
@@ -3648,7 +3571,7 @@ index e64bd6f..fca471f 100644
        log("Playback has stopped")
        info.state = .idle
        postNotification(.iinaPlayerStopped)
-@@ -2189,7 +2283,8 @@ class PlayerCore: NSObject {
+@@ -2189,7 +2244,8 @@ class PlayerCore: NSObject {
      // restart even while paused. See issue #5337.
      syncUI(.time)
      reloadSavedIINAfilters()
@@ -3658,7 +3581,7 @@ index e64bd6f..fca471f 100644
      // The new video's size is guaranteed to be available. Reset the flags used for window resizing.
      // We can't put this in MPV_EVENT_VIDEO_RECONFIG because it can be emitted with the old video's size
      // after switching to a new video.
-@@ -2207,6 +2302,8 @@ class PlayerCore: NSObject {
+@@ -2207,6 +2263,8 @@ class PlayerCore: NSObject {
      // No need to refresh if playback is being stopped. Must not attempt to refresh if mpv is
      // terminating as accessing mpv once shutdown has been initiated can trigger a crash.
      guard info.state.active else { return }
@@ -3667,7 +3590,7 @@ index e64bd6f..fca471f 100644
      mainWindow.videoView.refreshEdrMode()
    }
  
-@@ -2319,9 +2416,10 @@ class PlayerCore: NSObject {
+@@ -2319,9 +2377,10 @@ class PlayerCore: NSObject {
  
    func vidChanged() {
      guard info.state.active else { return }
@@ -3679,7 +3602,7 @@ index e64bd6f..fca471f 100644
    }
  
    func windowScaleChanged() {
-@@ -2476,11 +2574,14 @@ class PlayerCore: NSObject {
+@@ -2476,11 +2535,14 @@ class PlayerCore: NSObject {
        AppDelegate.shared.openURLWindow.close()
      }
      if info.state == .loaded {
@@ -3695,7 +3618,7 @@ index e64bd6f..fca471f 100644
          mainWindow.toggleWindowFullScreen()
        }
      }
-@@ -2498,6 +2599,7 @@ class PlayerCore: NSObject {
+@@ -2498,6 +2560,7 @@ class PlayerCore: NSObject {
  
    @objc func syncUITime() {
      syncUI(.time)
@@ -3703,7 +3626,7 @@ index e64bd6f..fca471f 100644
    }
    
    func syncUI(_ options: [SyncUIOption]) {
-@@ -2699,6 +2801,8 @@ class PlayerCore: NSObject {
+@@ -2699,6 +2762,8 @@ class PlayerCore: NSObject {
          track.demuxChannels = mpv.getString(MPVProperty.trackListNDemuxChannels(index))
          track.demuxSamplerate = mpv.getInt(MPVProperty.trackListNDemuxSamplerate(index))
  
@@ -3712,7 +3635,17 @@ index e64bd6f..fca471f 100644
          // add to lists
          switch track.type {
          case .audio:
-@@ -2976,3 +3080,98 @@ extension PlayerCore: FFmpegControllerDelegate {
+@@ -2876,7 +2941,8 @@ class PlayerCore: NSObject {
+       switch label {
+       case Constants.FilterName.crop:
+         info.cropFilter = filter
+-        info.unsureCrop = ""
++        // The name of the chosen shape stays.
++        if ["None", ""].contains(info.unsureCrop) { info.unsureCrop = proCutNow?.text ?? "" }
+       case Constants.FilterName.flip:
+         info.flipFilter = filter
+       case Constants.FilterName.mirror:
+@@ -2976,3 +3042,98 @@ extension PlayerCore: FFmpegControllerDelegate {
      }
    }
  }
@@ -3826,10 +3759,10 @@ index 0661590..95544a9 100644
          abLoop()
          returnValue = 0
 diff --git a/iina/PlaylistViewController.swift b/iina/PlaylistViewController.swift
-index 2e70f83..b3e518e 100644
+index 2e70f83..9f56aaa 100644
 --- a/iina/PlaylistViewController.swift
 +++ b/iina/PlaylistViewController.swift
-@@ -92,6 +92,8 @@ class PlaylistViewController: NSViewController, NSTableViewDataSource, NSTableVi
+@@ -92,10 +92,13 @@ class PlaylistViewController: NSViewController, NSTableViewDataSource, NSTableVi
  
    override func viewDidLoad() {
      super.viewDidLoad()
@@ -3838,7 +3771,20 @@ index 2e70f83..b3e518e 100644
      withAllTableViews { (view) in
        view.dataSource = self
      }
-@@ -232,6 +234,7 @@ class PlaylistViewController: NSViewController, NSTableViewDataSource, NSTableVi
+     playlistTableView.menu?.delegate = self
++    addMergeButton()
+ 
+     [deleteBtn, loopBtn, shuffleBtn].forEach {
+       $0?.image?.isTemplate = true
+@@ -167,6 +170,7 @@ class PlaylistViewController: NSViewController, NSTableViewDataSource, NSTableVi
+     if playlist {
+       player.getPlaylist()
+       playlistTableView.reloadData()
++      mergeBtn.isEnabled = ProMerge.possible(player)
+     }
+     if chapters {
+       chapterTableView.reloadData()
+@@ -232,6 +236,7 @@ class PlaylistViewController: NSViewController, NSTableViewDataSource, NSTableVi
  
    /** Switch tab (for internal call) */
    private func switchToTab(_ tab: TabViewType) {
@@ -3846,7 +3792,37 @@ index 2e70f83..b3e518e 100644
      updateTabButtons(activeTab: tab)
      switch tab {
      case .playlist:
-@@ -438,7 +441,7 @@ class PlaylistViewController: NSViewController, NSTableViewDataSource, NSTableVi
+@@ -385,6 +390,29 @@ class PlaylistViewController: NSViewController, NSTableViewDataSource, NSTableVi
+     player.playlistRemove(playlistTableView.selectedRowIndexes)
+   }
+ 
++  // MARK: - One movie from the whole list
++
++  private lazy var mergeBtn = ProButton("Liste zusammenfügen", strong: true, self, #selector(mergeList(_:)))
++
++  /// It lies between the list and the row of small buttons.
++  private func addMergeButton() {
++    guard let list = playlistTableView.enclosingScrollView, let row = loopBtn.superview, let host = list.superview,
++          let joint = host.constraints.first(where: { $0.firstItem === row && $0.secondItem === list }) else { return }
++    joint.isActive = false
++    mergeBtn.font = .systemFont(ofSize: 12, weight: .semibold)
++    mergeBtn.toolTip = "Alle Videos in dieser Reihenfolge als ein Video auf den Schreibtisch legen"
++    mergeBtn.setContentHuggingPriority(.defaultLow, for: .horizontal)
++    mergeBtn.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
++    host.addSubview(mergeBtn)
++    NSLayoutConstraint.activate([
++      mergeBtn.topAnchor.constraint(equalTo: list.bottomAnchor, constant: 6), row.topAnchor.constraint(equalTo: mergeBtn.bottomAnchor, constant: 4),
++      mergeBtn.heightAnchor.constraint(equalToConstant: 24),
++      mergeBtn.leadingAnchor.constraint(equalTo: host.leadingAnchor, constant: 10), host.trailingAnchor.constraint(equalTo: mergeBtn.trailingAnchor, constant: 10)
++    ])
++  }
++
++  @objc func mergeList(_ sender: Any?) { ProMerge.list(player) }
++
+   // MARK: - private methods
+ 
+   private func withAllTableViews(_ block: (NSTableView) -> Void) {
+@@ -438,7 +466,7 @@ class PlaylistViewController: NSViewController, NSTableViewDataSource, NSTableVi
  
    @IBAction func chaptersBtnAction(_ sender: AnyObject) {
      reloadData(playlist: false, chapters: true)
@@ -3855,6 +3831,17 @@ index 2e70f83..b3e518e 100644
    }
  
    @IBAction func loopBtnAction(_ sender: NSButton) {
+@@ -861,6 +889,10 @@ class PlaylistViewController: NSViewController, NSTableViewDataSource, NSTableVi
+       result.addItem(NSMenuItem.separator())
+     }
+ 
++    if ProMerge.possible(player) {
++      result.addItem(withTitle: "Liste zusammenfügen", action: #selector(self.mergeList(_:)))
++      result.addItem(NSMenuItem.separator())
++    }
+     result.addItem(withTitle: NSLocalizedString("pl_menu.add_file", comment: "Add File"), action: #selector(self.addFileAction(_:)))
+     result.addItem(withTitle: NSLocalizedString("pl_menu.add_url", comment: "Add URL"), action: #selector(self.addURLAction(_:)))
+     result.addItem(withTitle: NSLocalizedString("pl_menu.clear_playlist", comment: "Clear Playlist"), action: #selector(self.clearPlaylistBtnAction(_:)))
 diff --git a/iina/PrefGeneralViewController.swift b/iina/PrefGeneralViewController.swift
 index d70fdec..2bb80d6 100644
 --- a/iina/PrefGeneralViewController.swift
@@ -4133,7 +4120,7 @@ index 010c107..d653e48 100644
      }
    }
 diff --git a/iina/VideoView.swift b/iina/VideoView.swift
-index 826fd61..769dcf4 100644
+index 826fd61..afade43 100644
 --- a/iina/VideoView.swift
 +++ b/iina/VideoView.swift
 @@ -19,6 +19,9 @@ class VideoView: NSView {
@@ -4156,17 +4143,11 @@ index 826fd61..769dcf4 100644
      // dragging init
      registerForDraggedTypes([.nsFilenames, .nsURL, .string])
    }
-@@ -141,7 +147,22 @@ class VideoView: NSView {
+@@ -141,7 +147,16 @@ class VideoView: NSView {
  
    // MARK: Drag and drop
  
 +  private var proPages: [URL]?
-+
-+  /// The right click opens a menu, unless another action was chosen in the settings.
-+  override func menu(for event: NSEvent) -> NSMenu? {
-+    let action: Preference.MouseClickAction = Preference.enum(for: .rightClickAction)
-+    return action == .pause ? player.mainWindow.proMenu() : super.menu(for: event)
-+  }
 +
    override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
 +    proPages = ProDrop.pages(sender)
@@ -4179,7 +4160,7 @@ index 826fd61..769dcf4 100644
      hasPlayableFiles = (player.acceptFromPasteboard(sender, isPlaylist: true) == .copy)
      return player.acceptFromPasteboard(sender)
    }
-@@ -188,14 +209,22 @@ class VideoView: NSView {
+@@ -188,14 +203,22 @@ class VideoView: NSView {
    }
  
    override func draggingExited(_ sender: NSDraggingInfo?) {
@@ -4202,7 +4183,7 @@ index 826fd61..769dcf4 100644
      if playlistShown {
        player.mainWindow.hideSideBar()
      }
-@@ -279,6 +308,8 @@ class VideoView: NSView {
+@@ -279,6 +302,8 @@ class VideoView: NSView {
    /// Starts the display link if it has been stopped in order to save energy.
    func displayActive() {
      displayIdleTimer?.invalidate()

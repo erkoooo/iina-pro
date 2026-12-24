@@ -69,6 +69,8 @@ final class ProEngine: NSObject {
   /// Whether places in films are kept. mpv must not note its own place, it stands still.
   @Atomic private var saves: Bool? = nil
   private var savesChanged = false
+  /// The file that the crop belongs to, and the crop as mpv writes it.
+  @Atomic private var cropOf: (path: String, text: String)? = nil
 
   init(_ player: PlayerCore) {
     self.player = player
@@ -99,9 +101,27 @@ final class ProEngine: NSObject {
     return FileManager.default.fileExists(atPath: path, isDirectory: &folder) && !folder.boolValue ? URL(fileURLWithPath: path) : nil
   }
 
+  /// The names of the values of a filter come in any order, so only the numbers are compared.
+  private var cropNow: String? {
+    filter(Constants.FilterName.crop).flatMap(Self.part).map { "\($0.width):\($0.height):\($0.x ?? -1):\($0.y ?? -1)" }
+  }
+
+  /// A crop belongs to one video. When the next one opens it goes, unless mpv has just read it from its notes about this very file.
+  private func dropCrop() {
+    guard let path = mpv.real("path"), let crop = cropNow else { cropOf = nil; return }
+    if let old = cropOf, old.path != path, old.text == crop {
+      mpv.realCommand("vf remove @" + Constants.FilterName.crop)
+      cropOf = nil
+    } else { cropOf = (path, crop) }
+  }
+
+  func noteCrop() { cropOf = mpv.real("path").flatMap { path in cropNow.map { (path, $0) } } }
+  func hasCrop(for path: String) -> Bool { cropOf?.path == path }
+
   /// Apple may already read the file while mpv opens it.
   private func opening() {
     check = nil
+    dropCrop()
     guard let url = file, !ProCheck.endings.contains(url.pathExtension.lowercased()) else { return }
     check = ProCheck(url)
   }
@@ -841,12 +861,19 @@ final class ProEngine: NSObject {
     }
     var crop = CGRect(x: 0, y: 0, width: 1, height: 1)
     let (w, h) = coded
-    if let cut = filter(Constants.FilterName.crop), let part = Self.part(cut), w > 0, h > 0 {
+    if let cut = filter(Constants.FilterName.crop), let part = Self.part(cut), w > 0, h > 0, part.width >= 1, part.height >= 1 {
       let cw = min(part.width, w), ch = min(part.height, h)
-      let x = min(part.x ?? (w - cw) / 2, w - cw), y = min(part.y ?? (h - ch) / 2, h - ch)
+      let x = max(0, min(part.x ?? (w - cw) / 2, w - cw)), y = max(0, min(part.y ?? (h - ch) / 2, h - ch))
       crop = CGRect(x: x / w, y: y / h, width: cw / w, height: ch / h)
     }
     return (width, height, crop)
+  }
+
+  /// Width of the whole picture divided by its height, before it is turned. nil: mpv plays.
+  var shape: Double? {
+    guard active else { return nil }
+    let s = stored
+    return s.height > 0 ? s.width / s.height : nil
   }
 
   /// Size in the file, without the shape of the pixels.
@@ -864,7 +891,7 @@ final class ProEngine: NSObject {
     return parts.count == 2 && parts[1] != 0 ? parts[0] / parts[1] : parts.count == 1 ? parts[0] : nil
   }
 
-  private static func part(_ filter: MPVFilter) -> (width: Double, height: Double, x: Double?, y: Double?)? {
+  static func part(_ filter: MPVFilter) -> (width: Double, height: Double, x: Double?, y: Double?)? {
     // mpv numbers values that were given without a name.
     func value(_ name: String, _ place: Int) -> Double? { (filter.params?[name] ?? filter.params?["@\(place)"]).flatMap { Double($0) } }
     guard let w = value("w", 0), let h = value("h", 1) else { return nil }
@@ -1259,7 +1286,7 @@ final class ProScreen: NSView {
   }
 
   private func arrange() {
-    guard let film = now, bounds.width > 0, bounds.height > 0, place.size.width > 0, place.size.height > 0 else { return }
+    guard let film = now, bounds.width > 0, bounds.height > 0, place.size.width > 0, place.size.height > 0, place.crop.width > 0, place.crop.height > 0 else { return }
     let seen = CGSize(width: place.size.width * place.crop.width, height: place.size.height * place.crop.height), side = place.turn % 180 != 0
     let w = side ? seen.height : seen.width, h = side ? seen.width : seen.height
     let room = CGRect(x: 0, y: bounds.height * place.margin, width: bounds.width, height: bounds.height * (1 - place.margin))

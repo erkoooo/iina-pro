@@ -1701,7 +1701,7 @@ final class ProProgress: NSObject, NSWindowDelegate {
   private let meter = ProMeter()
   private let label = ProLook.label("", 13)
   private let button = ProButton("Abbrechen", nil, nil)
-  private let job: ProJob
+  private let job: ProTask
   private var result: URL?
   private var finished = false
 
@@ -1710,7 +1710,7 @@ final class ProProgress: NSObject, NSWindowDelegate {
     return url
   }
 
-  static func run(_ title: String, _ job: ProJob, completion: ((URL?) -> Void)? = nil) {
+  static func run(_ title: String, _ job: ProTask, completion: ((URL?) -> Void)? = nil) {
     let item = ProProgress(title, job)
     open.append(item)
     job.start(progress: { [weak item] value in item?.update(value) }) { outcome in
@@ -1719,7 +1719,7 @@ final class ProProgress: NSObject, NSWindowDelegate {
     }
   }
 
-  private init(_ title: String, _ job: ProJob) {
+  private init(_ title: String, _ job: ProTask) {
     self.job = job
     super.init()
     let size = NSSize(width: 420, height: 136)
