@@ -375,6 +375,8 @@ extension ProMerge {
   static func list(_ player: PlayerCore) {
     let all = videos(player), name = ProMerge.name()
     guard all.count > 1 else { NSSound.beep(); return }
+    // A single video brings its whole folder into the list. Nobody wants hundreds of them in one movie by accident.
+    guard all.count <= 20 || ProSessions.shared.confirm("Alle \(all.count) Videos der Liste zu einem Video zusammenfügen?") else { return }
     DispatchQueue.global(qos: .userInitiated).async {
       let good = all.filter { (try? ProMovie.Clip($0)) != nil || ProCopy.possible($0) }, bad = all.filter { !good.contains($0) }
       DispatchQueue.main.async {
