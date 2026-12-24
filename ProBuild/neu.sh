@@ -141,4 +141,21 @@ neu_liste() {
   main_; t click $((X+WW-128)) $((Y+HH-40)); sleep 1; shot neu-liste-laeuft 700; saved_ 'merged-*.mp4'; sleep 60; saved_ 'merged-*.mp4'; shot neu-liste-fertig 700; ls -la "$K"
   F_=$(ls "$K"/merged-*.mp4 | head -1); [[ "$(basename "$F_")" =~ ^merged-[0-9][0-9]\.[0-9][0-9]\.[0-9][0-9]-[0-9][0-9]\.[0-9][0-9]h\.mp4$ ]] && good "Name $(basename "$F_")" || bad "Name $(basename "$F_")"; type_ w "command down" 1; fresh
 }
-case "$TITLE" in *"[nur"*) for i in bedienung schnitt roehre liste; do case "$TITLE" in *"[nur $i]"*) neu_$i;; esac; done;; *) neu_bedienung; neu_schnitt; neu_roehre; neu_liste;; esac
+# After an ordinary start the last windows are there again. Does the keyboard reach them, and the next film too?
+neu_tasten() {
+  echo "== Neu: Tasten nach dem Start mit der letzten Sitzung"
+  who() { lim 10 osascript -e 'tell application "System Events" to get name of every process whose frontmost is true' 2>&1; }
+  focus() { lim 10 osascript -e 'tell application "System Events" to tell process "IINA Pro" to get {name of every window, name of value of attribute "AXFocusedWindow", name of value of attribute "AXMainWindow"}' 2>&1 | cut -c1-200; }
+  open_() { t win | awk '$3>200' | wc -l | tr -d ' '; }
+  running() { local a b; a=$(nr); sleep 0.6; b=$(nr); [ "$a" != "$b" ] && echo ja || echo nein; }
+  fresh; opened "$(new lang.mp4 alt.mp4)"; sleep 1; echo "vorne: $(who) | $(focus)"; fresh
+  open -a "$APP"; sleep 6; box alt; home; echo "nach dem Start vorne: $(who) | $(focus)"; want "steht nach dem Start" "$(running)" nein
+  type_ " " "" 0.8; want "Leertaste spielt weiter" "$(running)" ja; type_ " " "" 0.8; want "Leertaste hält an" "$(running)" nein
+  opened "$(new lang.mp4 zweites.mp4)"; sleep 1; echo "mit zweitem Film vorne: $(who) | $(focus)"; box zweites; want "zweiter Film läuft" "$(running)" ja
+  type_ " " "" 0.8; want "Leertaste hält den zweiten an" "$(running)" nein; want "zwei Fenster" "$(open_)" 2
+  type_ w "command down" 1.5; want "Befehl W schließt eins" "$(open_)" 1; t win; echo "danach vorne: $(who) | $(focus)"
+  type_ w "command down" 1.5; want "Befehl W schließt das letzte" "$(open_)" 0; fresh
+  # The same without touching anything in between, like somebody in a hurry.
+  opened "$(new lang.mp4 alt2.mp4)"; sleep 1; fresh; open -a "$APP"; sleep 5; for i in 1 2 3; do opened "$(new lang.mp4 "eilig$i.mp4")"; sleep 0.7; type_ w "command down" 1.5; echo "Fenster nach Film $i: $(open_), vorne: $(who) | $(focus)"; done; want "eilig: nur das alte Fenster ist noch da" "$(open_)" 1; shot neu-tasten 700; fresh
+}
+case "$TITLE" in *"[nur"*) for i in bedienung schnitt roehre liste tasten; do case "$TITLE" in *"[nur $i]"*) neu_$i;; esac; done;; *) neu_bedienung; neu_schnitt; neu_roehre; neu_liste; neu_tasten;; esac
