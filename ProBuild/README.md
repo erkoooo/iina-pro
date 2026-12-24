@@ -11,7 +11,7 @@ Alles steht im Menü „IINA Pro“ und im Rechtsklick auf die Leiste. Jeder Ein
 **Bild**
 
 - **Butterweich** rechnet für jeden Moment des Bildschirms ein eigenes Bild aus den beiden Bildern daneben. Das geht mit jeder Bildrate, auch mit einer wechselnden, und bei jedem Tempo. Bei einem Szenenwechsel wird nichts vermischt. Nur mit Apples Engine (MP4, MOV).
-- **Schärfer in 4K**, **Digicam Look**, **Blur** und **Fernseher Look**: immer nur einer davon. Apples Engine bekommt sie über Metal (`ProLens.swift`), mpv über eigene Shader. Beide entstehen aus demselben Text (`ProShader.swift`).
+- **Schärfer in 4K**, **Digicam Look**, **Blur** und **Fernseher Look**: immer nur einer davon. Apples Engine bekommt sie über Metal (`ProLens.swift`), mpv über eigene Shader. Beide entstehen aus demselben Text (`ProShader.swift`). HDR-Filme werden dafür in normale Farben umgerechnet.
 - **3D-Blick** schätzt bei einem angehaltenen Video oder einem Bild, was vorne und was hinten ist. Das Bild folgt dann ein wenig der Maus.
 - **Als 4K speichern** nimmt auf Macs mit M-Chip und macOS 26 Apples Netz für größere Bilder. Das Modell dafür lädt macOS einmal nach. Ohne das Modell vergrößert IINA Pro selbst.
 - ⌘E speichert, was man sieht: Look, Butterweich, Folgen, Zuschnitt, Spiegelung und Drehung. Ohne A und B das ganze Video. Bis 2560 Pixel als H.264, darüber als HEVC.
