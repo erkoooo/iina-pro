@@ -109,7 +109,11 @@ final class ProFilmJob: ProMovieTask {
     try writer.begin()
     var count = 0
     writer.lane(input, "picture") { [weak self] in
-      guard let self = self, let (time, film, hold) = try next() else { return false }
+      guard let self = self else { return false }
+      guard let (time, film, hold) = try next() else {
+        if count == 0, !self.stopped { throw CocoaError(.fileReadCorruptFile) }
+        return false
+      }
       var paper: CVPixelBuffer?
       guard let pool = pen.pixelBufferPool, CVPixelBufferPoolCreatePixelBuffer(nil, pool, &paper) == kCVReturnSuccess, let to = paper, let sheet = self.gpu.sheet(to) else { throw CocoaError(.fileWriteUnknown) }
       count += 1

@@ -2,7 +2,7 @@
 name: IINA Pro Kern
 on:
   push:
-    branches: [iina-pro-1.4]
+    branches: [iina-pro-1.5]
     paths: ['ProBuild/Sources/ProCore.swift', 'ProBuild/Sources/ProMovies.swift', 'ProBuild/Sources/ProFormat.swift', 'ProBuild/test_core.swift', 'ProBuild/raster/**', 'ProBuild/testmedia/**']
 permissions:
   contents: read

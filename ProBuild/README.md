@@ -1,8 +1,35 @@
-# IINA Pro 1.4
+# IINA Pro 1.5
 
-Basis: IINA 1.4.1 mit dem Patch `IINA-Pro.patch` und den Dateien in `Sources`. Gebaut wird automatisch bei jedem Upload in den Zweig `iina-pro-1.4`. Die Zweige älterer Fassungen bleiben unverändert.
+Basis: IINA 1.4.1 mit dem Patch `IINA-Pro.patch` und den Dateien in `Sources`. Gebaut wird von Hand über „Actions → IINA Pro“ oder beim Ändern von `bauen.txt` im Zweig `iina-pro-1.5`. Die Zweige älterer Fassungen bleiben unverändert.
 
 Die Nummer steht nur in `build.sh`. Große Neuerungen: 1.3 → 1.4. Kleine Änderungen: 1.4 → 1.4.1, dafür reicht ein kurzer Bau mit `[kurz]` und dem Teil der Tests, der dazu gehört.
+
+## Bild, Fenster und Clips
+
+Alles steht im Menü „IINA Pro“ und im Rechtsklick auf die Leiste. Jeder Eintrag hat einen Haken und lässt sich einzeln schalten. Die Datei selbst wird nie verändert. Effekte gehören zu einem Video: Das nächste fängt bei null an oder bekommt zurück, was bei ihm zuletzt an war.
+
+**Bild**
+
+- **Butterweich** rechnet für jeden Moment des Bildschirms ein eigenes Bild aus den beiden Bildern daneben. Das geht mit jeder Bildrate, auch mit einer wechselnden, und bei jedem Tempo. Bei einem Szenenwechsel wird nichts vermischt. Nur mit Apples Engine (MP4, MOV).
+- **Schärfer in 4K**, **Digicam Look**, **Blur** und **Fernseher Look**: immer nur einer davon. Apples Engine bekommt sie über Metal (`ProLens.swift`), mpv über eigene Shader. Beide entstehen aus demselben Text (`ProShader.swift`).
+- **3D-Blick** schätzt bei einem angehaltenen Video oder einem Bild, was vorne und was hinten ist. Das Bild folgt dann ein wenig der Maus.
+- **Als 4K speichern** nimmt auf Macs mit M-Chip und macOS 26 Apples Netz für größere Bilder. Das Modell dafür lädt macOS einmal nach. Ohne das Modell vergrößert IINA Pro selbst.
+- ⌘E speichert, was man sieht: Look, Butterweich, Folgen, Zuschnitt, Spiegelung und Drehung. Ohne A und B das ganze Video. Bis 2560 Pixel als H.264, darüber als HEVC.
+
+**Fenster**
+
+- **Hologramm** stellt die Person ohne Hintergrund vor alle Fenster, auch mehrere zugleich: Pur, Schatten, Lichtkante oder Hologramm. Ziehen verschiebt, Mausrad oder zwei Finger ändern die Größe, Rechtsklick hält an, Doppelklick macht wieder ein normales Fenster daraus. Klicks daneben gehen an das Fenster dahinter. Ist niemand im Bild, wird ab macOS 14 der Gegenstand im Vordergrund ausgeschnitten.
+- **Magnet-Fenster**: Ein Video nah an ein anderes ziehen, dann klebt es dort und wird gleich hoch. Danach darf jedes seine eigene Größe haben. Die Leertaste gilt für alle, die zusammenkleben. Wegziehen trennt sie.
+- **Wisch-Vergleich** legt ein zweites Video über das erste, links von einer Linie zum Ziehen. Beide laufen gleich. Zuerst kommt das Referenzvideo aus den gespeicherten Referenzen, sonst fragt die App nach einer Datei.
+
+**Clips**
+
+- **Nahtlose Schleife** sucht zwei Stellen, die gleich aussehen und sich gleich bewegen, und setzt dort A und B. Bei langen Videos rund um die aktuelle Stelle.
+- **Folgen** macht aus einem breiten Video ein hochkantes, das der Person folgt. Bei mehreren Personen wählt ein Klick.
+- **Im Takt** wechselt Clips und Bilder aus der Galerie auf die Schläge eines Liedes.
+- **Mehr davon** zeigt in der Galerie zuerst, was dem aktuellen Clip ähnlich sieht. Verglichen wird nur auf diesem Mac.
+
+Zwei trainierte Netze liegen in der App und arbeiten ohne Internet: Robust Video Matting (GPL 3.0) für das Hologramm und Depth Anything V2 Small in der Fassung von Apple (Apache 2.0) für den 3D-Blick. `build.sh` lädt beide und vergleicht ihre Prüfsummen. „Schärfer in 4K“ rechnet nach AMD FidelityFX Super Resolution 1.0 (MIT). Die Testvideos `gehen`, `frau` und `laden` in `effekte` und die Bilder in `lab/bilder` stammen aus den „sample-videos“ von Intel (CC BY 4.0), gekürzt.
 
 ## Zwei Abspieler
 
@@ -171,4 +198,4 @@ Der Vergleich braucht mindestens sechs passende Bildproben und erkennbare Bewegu
 
 ## Geprüft wird
 
-`build.sh` rechnet vor dem Bau alles ohne Fenster durch (`test_core.swift`, `test_logic.c`). Danach bedient `smoke.sh` die fertige App auf einem Mac bei GitHub wie ein Mensch, mit Maus und Tastatur, und macht Bilder davon. `engine.sh` vergleicht Apples Engine mit dem QuickTime Player, `neu.sh` prüft das Neueste. `neu.sh` misst bei jedem Zuschnitt an einem Raster, ob das Bild auf den Pixel stimmt. Nicht prüfbar sind dort: Ton mit den Ohren, HDR auf einem echten Bildschirm, eine echte PS3 mit Röhre.
+`build.sh` rechnet vor dem Bau alles ohne Fenster durch (`test_core.swift`, `test_logic.c`). Danach bedient `smoke.sh` die fertige App auf einem Mac bei GitHub wie ein Mensch, mit Maus und Tastatur, und macht Bilder davon. `engine.sh` vergleicht Apples Engine mit dem QuickTime Player, `neu.sh` prüft das Neue aus 1.4 und misst bei jedem Zuschnitt an einem Raster, ob das Bild auf den Pixel stimmt. `effekte.sh` prüft das Neue aus 1.5. In `lab` liegen kleine Versuche für einzelne Teile. Sie laufen, wenn sich `lab/start.txt` ändert, und kommen nie in die fertige App. Nicht prüfbar sind dort: Ton mit den Ohren, HDR auf einem echten Bildschirm, eine echte PS3 mit Röhre.

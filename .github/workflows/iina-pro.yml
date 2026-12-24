@@ -2,7 +2,7 @@ name: IINA Pro
 run-name: IINA Pro ${{ inputs.title || github.event.head_commit.message }}
 on:
   push:
-    branches: [iina-pro-1.4]
+    branches: [iina-pro-1.5]
     paths: ['ProBuild/bauen.txt']
   workflow_dispatch:
     inputs:

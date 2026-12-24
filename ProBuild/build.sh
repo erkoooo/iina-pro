@@ -36,7 +36,12 @@ mkdir -p "$TMP/net/ProDepth.mlpackage/Data/com.apple.CoreML/weights"
 curl -fsSL --retry 3 https://github.com/PeterL1n/RobustVideoMatting/releases/download/v1.0.0/rvm_mobilenetv3_1280x720_s0.375_fp16.mlmodel -o "$TMP/net/ProMatte.mlmodel"
 HF=https://huggingface.co/apple/coreml-depth-anything-v2-small/resolve/main/DepthAnythingV2SmallF16.mlpackage
 for part in Manifest.json Data/com.apple.CoreML/model.mlmodel Data/com.apple.CoreML/weights/weight.bin; do curl -fsSL --retry 3 "$HF/$part" -o "$TMP/net/ProDepth.mlpackage/$part"; done
-(cd "$TMP/net" && find . -type f | sort | xargs shasum -a 256)
+(cd "$TMP/net" && shasum -a 256 -c -) <<'S'
+b1b60ff93d57ba4c3c0eeedd1d38590ccbd498144d4ddcdaf8624dbe69e901ad  ProMatte.mlmodel
+2883ae290c48fe916dc5ececac03a7d847fa277165a49ef5652fa1d2b9cb55f7  ProDepth.mlpackage/Manifest.json
+44ac97a3efcfd52113183fb2862ff59cd0368e9ec2e30a90a54980dd11407042  ProDepth.mlpackage/Data/com.apple.CoreML/model.mlmodel
+fa60d9b6a155734f59029ebb882fd54e549bfaee3539c1a9cbd2cbbab64a0fed  ProDepth.mlpackage/Data/com.apple.CoreML/weights/weight.bin
+S
 xcrun coremlcompiler compile "$TMP/net/ProMatte.mlmodel" "$TMP/net" --platform macos --deployment-target 12.0
 xcrun coremlcompiler compile "$TMP/net/ProDepth.mlpackage" "$TMP/net" --platform macos --deployment-target 14.0
 mkdir -p deps/lib deps/executable "$TMP/mount"

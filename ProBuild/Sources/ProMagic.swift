@@ -152,15 +152,16 @@ final class ProMagic {
     if wish.isView { depth?.moved() }
   }
 
-  /// Translating the steps for the graphics chip takes a moment the first time.
+  /// Translating the steps for the graphics chip takes a moment the first time. Until then everything stays as it is.
   private func ready() -> ProGPU? {
     if waiting { return nil }
-    if ProGPU.known { if ProGPU.shared == nil { player.log("Graphics: \(ProGPU.trouble)") }; return ProGPU.shared }
+    let steps = ["SHOW"] + (wish.style.map(ProShader.chain) ?? []) + (wish.isSmooth ? ProSmooth.steps : []) + (wish.isView ? ["VIEW"] : [])
+    if ProGPU.ready(steps) { return ProGPU.shared }
     waiting = true
-    ProGPU.warm(["SHOW"] + (wish.style.map(ProShader.chain) ?? []) + (wish.isSmooth ? ProSmooth.steps : [])) { [weak self] good in
+    ProGPU.warm(steps) { [weak self] good in
       guard let self = self else { return }
       self.waiting = false
-      if !good { self.tell("Dieser Mac kann die Effekte nicht zeichnen") }
+      if !good { self.player.log("Graphics: \(ProGPU.trouble)"); self.tell("Dieser Mac kann die Effekte nicht zeichnen") }
       self.update()
     }
     return nil
@@ -217,9 +218,11 @@ final class ProMagic {
 
   /// The film was started, stopped, or it goes round differently.
   func ran() {
-    if let smooth = smooth, !same(smooth.lap, engine.round) {
-      smooth.lap = engine.round
-      smooth.start(at: engine.time)
+    if let smooth = smooth {
+      if !same(smooth.lap, engine.round) {
+        smooth.lap = engine.round
+        smooth.start(at: engine.time)
+      } else if engine.goes, pane?.scene.playing == false { smooth.resume(at: engine.time) }
     }
     if pane != nil { arrange() }
     depth?.moved()
@@ -329,14 +332,6 @@ final class ProMagic {
     taps.removeAll { $0 === tap }
     tap.close()
   }
-}
-
-extension ProGPU {
-  private static let lock = NSLock()
-  private static var asked = false
-  /// Whether asking for `shared` answers at once.
-  static var known: Bool { lock.lock(); defer { lock.unlock() }; return asked }
-  static func nowKnown() { lock.lock(); asked = true; lock.unlock() }
 }
 
 // MARK: - Menu

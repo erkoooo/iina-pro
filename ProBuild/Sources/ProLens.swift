@@ -6,6 +6,7 @@
 //
 
 import AVFoundation
+import Cocoa
 import CoreVideo
 import Metal
 import QuartzCore
@@ -49,11 +50,34 @@ final class ProGPU {
     (self.device, self.queue, self.ahead) = (device, queue, ahead)
   }
 
-  static func warm(_ steps: [String] = ["SHOW"], _ format: MTLPixelFormat = .rgba16Float, then: ((Bool) -> Void)? = nil) {
+  /// What a step usually paints on.
+  private static func paper(_ step: String) -> MTLPixelFormat {
+    switch step {
+    case "SHOW", "BETWEEN", "VIEW", "FIT", "HOLO": return .bgra8Unorm
+    case "LUMA", "HALF", "DEPTH0", "DEPTH1": return .r16Float
+    case "FLOW", "MEND": return .rg16Float
+    default: return .rgba16Float
+    }
+  }
+
+  private static let known = NSLock()
+  private static var warmed = Set<String>()
+
+  /// Whether these steps can be used at once.
+  static func ready(_ steps: [String]) -> Bool {
+    known.lock()
+    defer { known.unlock() }
+    return warmed.isSuperset(of: steps)
+  }
+
+  /// Gets steps ready in the background, so that no picture has to wait for them.
+  static func warm(_ steps: [String] = ["SHOW"], then: ((Bool) -> Void)? = nil) {
     DispatchQueue.global(qos: .userInitiated).async {
       let gpu = shared
-      nowKnown()
-      steps.forEach { _ = gpu?.state($0, $0 == "SHOW" ? .bgra8Unorm : format) }
+      steps.forEach { _ = gpu?.state($0, paper($0)) }
+      known.lock()
+      warmed.formUnion(steps)
+      known.unlock()
       if let then = then { DispatchQueue.main.async { then(gpu != nil) } }
     }
   }
@@ -261,29 +285,44 @@ final class ProTap {
 // MARK: - In step with the display
 
 /// Calls once for every picture of a display, from a thread of its own.
-final class ProBeat {
-  private var link: CVDisplayLink?
+final class ProBeat: NSObject {
+  private var link: CVDisplayLink?, spare: AnyObject?
   /// The time when the picture will be seen, and how long one picture stays.
   var tick: ((UInt64, Double) -> Void)?
 
   func start(_ display: CGDirectDisplayID?) {
     if link == nil {
       CVDisplayLinkCreateWithActiveCGDisplays(&link)
-      guard let link = link else { return }
-      CVDisplayLinkSetOutputHandler(link) { [weak self] link, _, out, _, _ in
-        let period = CVDisplayLinkGetActualOutputVideoRefreshPeriod(link)
-        autoreleasepool { self?.tick?(out.pointee.hostTime, period > 0.002 && period < 0.1 ? period : 1.0 / 60) }
-        return kCVReturnSuccess
+      if let link = link {
+        CVDisplayLinkSetOutputHandler(link) { [weak self] link, _, out, _, _ in
+          let period = CVDisplayLinkGetActualOutputVideoRefreshPeriod(link)
+          autoreleasepool { self?.tick?(out.pointee.hostTime, period > 0.002 && period < 0.1 ? period : 1.0 / 60) }
+          return kCVReturnSuccess
+        }
       }
     }
-    guard let link = link else { return }
-    if let display = display { CVDisplayLinkSetCurrentCGDisplay(link, display) }
-    if !CVDisplayLinkIsRunning(link) { CVDisplayLinkStart(link) }
+    if let link = link {
+      if let display = display { CVDisplayLinkSetCurrentCGDisplay(link, display) }
+      if CVDisplayLinkIsRunning(link) || CVDisplayLinkStart(link) == kCVReturnSuccess { return }
+    }
+    // The old way is on its way out. Should a system no longer have it, the new one takes over.
+    guard #available(macOS 14.0, *), let screen = NSScreen.screens.first(where: { $0.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID == display }) ?? NSScreen.main else { return }
+    (spare as? CADisplayLink)?.invalidate()
+    let new = screen.displayLink(target: self, selector: #selector(beat(_:)))
+    new.add(to: .main, forMode: .common)
+    spare = new
+  }
+
+  @available(macOS 14.0, *)
+  @objc private func beat(_ link: CADisplayLink) {
+    autoreleasepool { tick?(UInt64(link.targetTimestamp * CVGetHostClockFrequency()), max(0.002, link.targetTimestamp - link.timestamp)) }
   }
 
   func stop() {
     // Waits for a call that is under way.
     if let link = link, CVDisplayLinkIsRunning(link) { CVDisplayLinkStop(link) }
+    if #available(macOS 14.0, *) { (spare as? CADisplayLink)?.invalidate() }
+    spare = nil
   }
 
   deinit { stop() }
@@ -426,7 +465,8 @@ final class ProSmooth {
     private let give: ([MTLTexture]) -> Void
 
     fileprivate init(_ a: ProFrame, _ b: ProFrame, _ from: Double, _ to: Double, _ cut: Bool, _ forth: MTLTexture, _ back: MTLTexture, _ give: @escaping ([MTLTexture]) -> Void) {
-      (self.a, self.b, self.from, self.to, self.cut, self.forth, self.back, self.give) = (a, b, from, to, cut, forth, back, give)
+      (self.a, self.b, self.from, self.to, self.cut) = (a, b, from, to, cut)
+      (self.forth, self.back, self.give) = (forth, back, give)
     }
     deinit { give([forth, back]) }
   }
@@ -436,10 +476,12 @@ final class ProSmooth {
   private let lead: Double
   private let queue = DispatchQueue(label: "IINAPro.smooth", qos: .userInitiated), lock = NSCondition()
   private var ring = [Pair](), run = 0, place = 0.0, round: (Double, Double)?, spare = [MTLTexture](), closed = false, finished = false
+  /// How often the player went back to the beginning of the loop, and when it was found at a wrong place the last time.
+  private var turns = 0, lost = 0.0, broken = 0
   private let most: Int
   /// How long the last pair took, in seconds.
   private(set) var effort = 0.0
-  static let steps = ["LUMA", "HALF", "GRAD", "SEEK", "PATCH", "FLOW", "MEND"]
+  static let steps = ["LUMA", "HALF", "GRAD", "SEEK", "PATCH", "FLOW", "MEND", "BETWEEN"]
 
   init(_ asset: AVAsset, _ track: AVAssetTrack, _ gpu: ProGPU) {
     (self.asset, self.track, self.gpu) = (asset, track, gpu)
@@ -461,7 +503,8 @@ final class ProSmooth {
     let mine = run
     ring = []
     finished = false
-    place = second
+    (place, turns) = (second, 0)
+    lost = ProcessInfo.processInfo.systemUptime
     lock.broadcast()
     lock.unlock()
     queue.async { [weak self] in
@@ -489,13 +532,28 @@ final class ProSmooth {
     set { lock.lock(); round = newValue; lock.unlock() }
   }
 
+  /// It goes on after a pause. Single steps in between may have led somewhere else.
+  func resume(at second: Double) {
+    lock.lock()
+    let near = abs(second - place) < 0.06
+    lock.unlock()
+    if !near { start(at: second) }
+  }
+
   /// The two pictures around a moment, and how far it is on the way from the first to the second.
-  func at(_ second: Double) -> (Pair, Float)? {
+  func at(_ second: Double, live: Bool = true) -> (Pair, Float)? {
     lock.lock()
     defer { lock.unlock() }
+    if second < place - min(0.1, round.map { ($0.1 - $0.0) / 2 } ?? 0.1) { turns += 1 }
     place = second
     guard let i = ring.firstIndex(where: { second >= $0.from - 0.0005 && second < $0.to }) else {
-      if let end = ring.last, second >= end.to, second < end.to + 1 { ring = []; lock.broadcast() }
+      if let end = ring.last, second >= end.to, second < end.to + 1 { ring = []; lock.broadcast(); return nil }
+      // The film is somewhere else than expected.
+      let now = ProcessInfo.processInfo.systemUptime
+      if live, ring.count >= most || finished, now - lost > 0.3, broken < 3 {
+        lost = now
+        DispatchQueue.main.async { [weak self] in if let self = self, !self.over { self.start(at: second) } }
+      }
       return nil
     }
     if i > 0 { ring.removeFirst(i); lock.broadcast() }
@@ -503,10 +561,12 @@ final class ProSmooth {
     return (pair, Float(max(0, min(1, (second - pair.from) / max(0.001, pair.to - pair.from)))))
   }
 
+  private var over: Bool { lock.lock(); defer { lock.unlock() }; return closed }
+
   /// The same, but it waits until the pair is there. nil: the film is over.
   func wait(_ second: Double) -> (Pair, Float)? {
     for _ in 0..<6000 {
-      if let found = at(second) { return found }
+      if let found = at(second, live: false) { return found }
       lock.lock()
       let over = closed || finished && ring.isEmpty
       lock.unlock()
@@ -542,27 +602,51 @@ final class ProSmooth {
 
   private struct Look { let frame: ProFrame; let tiny: [UInt8]; var slot: Int }
 
+  /// The pictures of a part one after another, beginning with the one that is seen at `from`. The second answer ends the reading.
+  private func pictures(_ from: Double, _ end: Double?) -> (() -> Look?, () -> Void)? {
+    guard let (reader, output) = try? reader(from, end) else { return nil }
+    var early: Look?, held: Look?, over = false
+    func raw() -> Look? {
+      autoreleasepool {
+        while let piece = output.copyNextSampleBuffer() {
+          guard let buffer = CMSampleBufferGetImageBuffer(piece) else { continue }
+          let time = CMSampleBufferGetPresentationTimeStamp(piece).seconds + lead
+          if let end = end, time >= end - 0.0005 { return nil }
+          guard let frame = ProFrame(buffer, time, gpu) else { continue }
+          return Look(frame: frame, tiny: Self.tiny(buffer), slot: 0)
+        }
+        return nil
+      }
+    }
+    return ({
+      if let one = held { held = nil; return one }
+      while !over {
+        guard let one = raw() else { over = true; break }
+        if one.frame.time <= from + 0.0005 { early = one; continue }
+        guard let first = early else { return one }
+        (early, held) = (nil, one)
+        return first
+      }
+      defer { early = nil }
+      return early
+    }, { reader.cancelReading() })
+  }
+
   /// The first pictures of a loop stay in memory. Opening the film again at that place takes a moment, and nobody should notice that.
   private var head = [Look](), headOf = -1.0
   private let side = DispatchQueue(label: "IINAPro.smooth.next", qos: .userInitiated)
 
-  private func next(_ output: AVAssetReaderTrackOutput, _ from: Double, _ end: Double?) -> Look? {
-    autoreleasepool {
-      while let piece = output.copyNextSampleBuffer() {
-        guard let buffer = CMSampleBufferGetImageBuffer(piece) else { continue }
-        let time = CMSampleBufferGetPresentationTimeStamp(piece).seconds + lead
-        if time < from - 0.0005 { continue }
-        if let end = end, time >= end - 0.0005 { return nil }
-        guard let frame = ProFrame(buffer, time, gpu) else { continue }
-        return Look(frame: frame, tiny: Self.tiny(buffer), slot: 0)
-      }
-      return nil
-    }
+  private func remember(_ loop: (Double, Double)?, _ mine: Int) {
+    guard let (a, b) = loop, headOf != a, goes(mine), let (next, stop) = pictures(a, b) else { return }
+    (head, headOf) = ([], a)
+    while head.count < (most > 5 ? 12 : 6), goes(mine), let one = next() { head.append(one) }
+    stop()
+    if !goes(mine) { (head, headOf) = ([], -1) }
   }
 
   private func work(_ mine: Int, _ start: Double) {
-    let rate = Double(track.nominalFrameRate > 1 ? track.nominalFrameRate : 25), length = asset.duration.seconds, many = most > 5 ? 12 : 6
-    var from = max(0, start - 1.6 / rate), last: Look?, slot = 0, fails = 0
+    let rate = Double(track.nominalFrameRate > 1 ? track.nominalFrameRate : 25), length = asset.duration.seconds
+    var from = max(0, start), last: Look?, slot = 0, fails = 0, number = 0
 
     /// One more picture, and with the one before it a pair.
     func take(_ one: Look, _ loop: (Double, Double)?) {
@@ -570,70 +654,67 @@ final class ProSmooth {
       var now = one
       now.slot = slot
       if let old = last {
-        // A new round follows the end of the last one.
-        let to = now.frame.time > old.frame.time ? now.frame.time : min(loop?.1 ?? length, old.frame.time + 1 / rate)
-        add(mine, old, now, max(old.frame.time + 0.001, to), rate)
+        // The last picture of a round lasts until B, and then the first one of the next round follows.
+        let same = now.frame.time > old.frame.time, to = same ? now.frame.time : loop?.1 ?? length
+        add(mine, number, old, now, old.frame.time, max(old.frame.time + 0.001, to), rate)
+        if !same { number += 1 }
+      } else if one.frame.time > start + 0.0005 {
+        // Some films have no picture at their very beginning.
+        add(mine, number, now, now, start, one.frame.time, rate)
       }
       last = now
     }
 
+    if lap == nil { (head, headOf) = ([], -1) }
     while goes(mine) {
       let loop = lap
-      var ready: (AVAssetReader, AVAssetReaderTrackOutput)?, seen = 0, whole = false
+      var open: (() -> Look?, () -> Void)?, seen = 0, after = -1.0
       if let (a, b) = loop, from == a, headOf == a, let end = head.last {
         // While the first pictures are used the film is opened behind them.
-        var opened: (AVAssetReader, AVAssetReaderTrackOutput)?
         let group = DispatchGroup()
-        side.async(group: group) { opened = try? self.reader(end.frame.time, b) }
+        side.async(group: group) { open = self.pictures(end.frame.time, b) }
         for one in head where goes(mine) && one.frame.time < b - 0.0005 { take(one, loop); seen += 1 }
         group.wait()
-        ready = opened
-      } else {
-        ready = try? reader(from, loop.map { $0.1 })
-        whole = loop.map { from <= $0.0 } ?? false
-        if whole, let (a, _) = loop { (head, headOf) = ([], a) }
-      }
-      guard let (reader, output) = ready else { return }
-      let after = seen > 0 ? (head.last?.frame.time ?? 0) + 0.002 : from
-      while goes(mine), let one = next(output, after, loop?.1) {
+        after = end.frame.time + 0.0005
+      } else { open = pictures(from, loop.map { $0.1 }) }
+      guard let (next, stop) = open else { lock.lock(); broken += 1; lock.unlock(); return }
+      while goes(mine), let one = next() {
+        guard one.frame.time > after else { continue }
         seen += 1
-        if whole, head.count < many, one.frame.time >= headOf - 0.0005 { head.append(one) }
         take(one, loop)
         // The start of the loop is fetched as soon as there is time for it.
-        if !whole, seen == most + 2, let (a, b) = loop, headOf != a, let (early, first) = try? self.reader(a, b) {
-          (head, headOf) = ([], a)
-          while head.count < many, goes(mine), let piece = next(first, a, b) { head.append(piece) }
-          early.cancelReading()
-        }
+        if seen == most + 2 { remember(loop, mine) }
       }
-      reader.cancelReading()
+      stop()
       guard goes(mine), let (a, _) = loop ?? lap else {
         // The last picture stays until the end.
-        if let old = last { add(mine, old, old, max(length, old.frame.time + 1 / rate), rate) }
+        if let old = last { add(mine, number, old, old, old.frame.time, max(length, old.frame.time + 1 / rate), rate) }
         return
       }
+      remember(loop, mine)
       fails = seen == 0 ? fails + 1 : 0
       if fails > 2 { return }
       from = a
     }
   }
 
-  private func add(_ mine: Int, _ old: Look, _ now: Look, _ to: Double, _ rate: Double) {
+  private func add(_ mine: Int, _ number: Int, _ old: Look, _ now: Look, _ from: Double, _ to: Double, _ rate: Double) {
     lock.lock()
     while ring.count >= most, run == mine { lock.wait() }
-    let late = place > to && place < to + 2, good = run == mine
+    // The player has already passed this place.
+    let late = number < turns || number == turns && place > to, good = run == mine
     lock.unlock()
     guard good, !late, let forth = blank(old.frame), let back = blank(old.frame) else { return }
     // Pictures that last much longer than usual are meant to stand still.
-    let cut = old.frame === now.frame || to - old.frame.time > 3.5 / rate + 0.03 || Self.other(old.tiny, now.tiny)
+    let cut = old.frame === now.frame || to - from > 3.5 / rate + 0.03 || Self.other(old.tiny, now.tiny)
     if !cut {
       let began = ProcessInfo.processInfo.systemUptime
       movement(old, now, forth, back)
       effort = ProcessInfo.processInfo.systemUptime - began
     }
-    let pair = Pair(old.frame, now.frame, old.frame.time, to, cut, forth, back) { [weak self] in self?.keep($0) }
+    let pair = Pair(old.frame, now.frame, from, to, cut, forth, back) { [weak self] in self?.keep($0) }
     lock.lock()
-    if run == mine { ring.append(pair) }
+    if run == mine { ring.append(pair); broken = 0 }
     lock.unlock()
   }
 

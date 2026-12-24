@@ -201,9 +201,9 @@ final class ProHolo: NSObject {
     guard p.engine.film?.hasPicture == true else { p.magic.tell("Hologramm geht mit MP4 und MOV"); return }
     if p.mainWindow.fsState.isFullscreen { p.mainWindow.toggleWindowFullScreen() }
     p.magic.tell("Hologramm wird vorbereitet")
+    ProGPU.warm(["FIT", "KEY", "HALO0", "HALOH", "HALO", "HOLO"])
     DispatchQueue.global(qos: .userInitiated).async {
       let gpu = ProGPU.shared, matte = gpu.flatMap { ProMatte($0) }
-      ["FIT", "KEY", "HALO0", "HALOH", "HALO"].forEach { _ = gpu?.state($0, $0 == "FIT" ? .bgra8Unorm : .rgba16Float) }
       DispatchQueue.main.async {
         guard let gpu = gpu, let matte = matte else { p.magic.tell("Dieser Mac kann kein Hologramm zeigen"); return }
         guard of(p) == nil, p.engine.film?.hasPicture == true, !p.mainWindow.fsState.isFullscreen else { return }

@@ -66,7 +66,7 @@ do {
   } else { print("FEHLER: kein Paar") }
 } catch { print("FEHLER:", error) }
 /// Runs the film as if it were played and counts what is ready in time.
-func watch(_ path: String, from: Double = 0, seconds: Double, lap: (Double, Double)? = nil) {
+func watch(_ path: String, from: Double = 0, seconds: Double, lap: (Double, Double)? = nil, back: Double? = nil) {
   let asset = AVURLAsset(url: URL(fileURLWithPath: path))
   guard let track = asset.tracks(withMediaType: .video).first else { print("kein Bild:", path); return }
   let smooth = ProSmooth(asset, track, gpu)
@@ -76,23 +76,33 @@ func watch(_ path: String, from: Double = 0, seconds: Double, lap: (Double, Doub
   print("\(path.split(separator: "/").last ?? ""): \(track.nominalFrameRate) Bilder, kürzestes \(String(format: "%.4f", track.minFrameDuration.seconds)), Teile \(map), Anfang \(String(format: "%.4f", track.timeRange.start.seconds)), Länge \(String(format: "%.3f", asset.duration.seconds))")
   Thread.sleep(forTimeInterval: 1.5)
   let start = ProcessInfo.processInfo.systemUptime
-  var good = 0, missed = 0, cuts = 0, places = [Double](), parts = [Float]()
+  var good = 0, missed = [String](), cuts = 0, places = [Double](), parts = [Float](), wraps = [String](), old = -1.0
   while true {
     let gone = ProcessInfo.processInfo.systemUptime - start
     if gone > seconds { break }
     var t = from + gone
     if let (x, y) = lap, t >= y { t = x + (t - x).truncatingRemainder(dividingBy: y - x) }
+    // Single steps backwards while it stood still, and nobody said so.
+    if let back = back, gone > 0.8 { t -= back }
     if t > asset.duration.seconds { break }
     if let (pair, part) = smooth.at(t) {
       good += 1; if pair.cut { cuts += 1 }
       if places.last != pair.from { places.append(pair.from) }
       if parts.count < 8 { parts.append(part) }
-    } else { missed += 1 }
-    Thread.sleep(forTimeInterval: 1.0 / 60)
+      if pair.from < old - 0.01, wraps.count < 3 { wraps.append(String(format: "%.3f nach %.3f", old, pair.from)) }
+      old = pair.from
+    } else { missed.append(String(format: "%.2f", t)) }
+    RunLoop.main.run(until: Date(timeIntervalSinceNow: 1.0 / 60))
   }
-  print("  rechtzeitig \(good), zu spät \(missed), Schnitte \(cuts), Paare \(places.count), erste \(places.prefix(5).map { String(format: "%.3f", $0) }), Anteile \(parts.map { String(format: "%.2f", $0) }), Rechenzeit \(String(format: "%.0f", smooth.effort * 1000)) ms")
+  print("  rechtzeitig \(good), zu spät \(missed.count) \(missed.prefix(12)), Runden \(wraps), Schnitte \(cuts), Paare \(places.count), erste \(places.prefix(5).map { String(format: "%.3f", $0) }), Anteile \(parts.map { String(format: "%.2f", $0) }), Rechenzeit \(String(format: "%.0f", smooth.effort * 1000)) ms")
   smooth.close()
 }
 let formats = CommandLine.arguments[4]
 for name in ["h264.mp4", "hvc1.mp4", "gedreht.mp4", "hdr-hlg.mp4", "prores.mov", "stumm.mp4"] { watch(formats + "/" + name, seconds: 1.5) }
 watch(formats + "/lang.mp4", from: 2, seconds: 3, lap: (2, 3.1))
+watch(formats + "/lang.mp4", from: 1.5, seconds: 3, lap: (2.013, 2.9))
+watch(formats + "/lang.mp4", from: 2, seconds: 2.5, lap: (2, 2.3))
+watch(formats + "/lang.mp4", from: 2, seconds: 2, lap: (2, 2.09))
+watch(formats + "/h264.mp4", from: 3, seconds: 3, lap: (0, AVURLAsset(url: URL(fileURLWithPath: formats + "/h264.mp4")).duration.seconds))
+watch(formats + "/lang.mp4", from: 3, seconds: 2.5, back: 0.4)
+watch(formats + "/../effekte/fahrt-vfr.mp4", from: 0, seconds: 4, lap: (0.3, 2.4))
