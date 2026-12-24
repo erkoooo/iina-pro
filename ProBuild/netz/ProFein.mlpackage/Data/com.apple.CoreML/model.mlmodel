@@ -1,10 +1,10 @@
-ž
+¢
 
 src
 "€€R
 dst
-"€€¢ô
-)realesr-general-x4v3, four times as largeXintao Wang (Real-ESRGAN)"BSD 3-Clause¢:
+"€€¢ø
+-realesr-general-wdn-x4v3, four times as largeXintao Wang (Real-ESRGAN)"BSD 3-Clause¢:
 ,com.github.apple.coremltools.conversion_date
 2026-12-24¢+
 $com.github.apple.coremltools.version9.0¢2
@@ -187,28 +187,28 @@ $com.github.apple.coremltools.version9.0¢2
 conv%
 weight
 
-conv_0_weight_0_to_fp16
+conv_0_weight_0_to_fp16!
+bias
+
+conv_0_bias_0_to_fp16
+groups
+
+conv_0_groups_0
+strides
+
+conv_0_strides_0#
+	dilations
+
+conv_0_dilations_0
+x
+
+src_to_fp16
 pad
 
 conv_0_pad_0!
 pad_type
 
-conv_0_pad_type_0#
-	dilations
-
-conv_0_dilations_0
-groups
-
-conv_0_groups_0!
-bias
-
-conv_0_bias_0_to_fp16
-x
-
-src_to_fp16
-strides
-
-conv_0_strides_04
+conv_0_pad_type_04
 conv_0_cast_fp16 
 
 
@@ -362,28 +362,28 @@ $com.github.apple.coremltools.version9.0¢2
 conv%
 weight
 
-conv_1_weight_0_to_fp16
+conv_1_weight_0_to_fp16!
+bias
+
+conv_1_bias_0_to_fp16
+groups
+
+conv_1_groups_0
+strides
+
+conv_1_strides_0#
+	dilations
+
+conv_1_dilations_0
+x
+
+prelu_0_cast_fp16
 pad
 
 conv_1_pad_0!
 pad_type
 
-conv_1_pad_type_0#
-	dilations
-
-conv_1_dilations_0
-groups
-
-conv_1_groups_0!
-bias
-
-conv_1_bias_0_to_fp16
-x
-
-prelu_0_cast_fp16
-strides
-
-conv_1_strides_04
+conv_1_pad_type_04
 conv_1_cast_fp16 
 
 
@@ -537,28 +537,28 @@ $com.github.apple.coremltools.version9.0¢2
 conv%
 weight
 
-conv_2_weight_0_to_fp16
+conv_2_weight_0_to_fp16!
+bias
+
+conv_2_bias_0_to_fp16
+groups
+
+conv_2_groups_0
+strides
+
+conv_2_strides_0#
+	dilations
+
+conv_2_dilations_0
+x
+
+prelu_1_cast_fp16
 pad
 
 conv_2_pad_0!
 pad_type
 
-conv_2_pad_type_0#
-	dilations
-
-conv_2_dilations_0
-groups
-
-conv_2_groups_0!
-bias
-
-conv_2_bias_0_to_fp16
-x
-
-prelu_1_cast_fp16
-strides
-
-conv_2_strides_04
+conv_2_pad_type_04
 conv_2_cast_fp16 
 
 
@@ -712,28 +712,28 @@ $com.github.apple.coremltools.version9.0¢2
 conv%
 weight
 
-conv_3_weight_0_to_fp16
+conv_3_weight_0_to_fp16!
+bias
+
+conv_3_bias_0_to_fp16
+groups
+
+conv_3_groups_0
+strides
+
+conv_3_strides_0#
+	dilations
+
+conv_3_dilations_0
+x
+
+prelu_2_cast_fp16
 pad
 
 conv_3_pad_0!
 pad_type
 
-conv_3_pad_type_0#
-	dilations
-
-conv_3_dilations_0
-groups
-
-conv_3_groups_0!
-bias
-
-conv_3_bias_0_to_fp16
-x
-
-prelu_2_cast_fp16
-strides
-
-conv_3_strides_04
+conv_3_pad_type_04
 conv_3_cast_fp16 
 
 
@@ -887,28 +887,28 @@ $com.github.apple.coremltools.version9.0¢2
 conv%
 weight
 
-conv_4_weight_0_to_fp16
+conv_4_weight_0_to_fp16!
+bias
+
+conv_4_bias_0_to_fp16
+groups
+
+conv_4_groups_0
+strides
+
+conv_4_strides_0#
+	dilations
+
+conv_4_dilations_0
+x
+
+prelu_3_cast_fp16
 pad
 
 conv_4_pad_0!
 pad_type
 
-conv_4_pad_type_0#
-	dilations
-
-conv_4_dilations_0
-groups
-
-conv_4_groups_0!
-bias
-
-conv_4_bias_0_to_fp16
-x
-
-prelu_3_cast_fp16
-strides
-
-conv_4_strides_04
+conv_4_pad_type_04
 conv_4_cast_fp16 
 
 
@@ -1062,28 +1062,28 @@ $com.github.apple.coremltools.version9.0¢2
 conv%
 weight
 
-conv_5_weight_0_to_fp16
+conv_5_weight_0_to_fp16!
+bias
+
+conv_5_bias_0_to_fp16
+groups
+
+conv_5_groups_0
+strides
+
+conv_5_strides_0#
+	dilations
+
+conv_5_dilations_0
+x
+
+prelu_4_cast_fp16
 pad
 
 conv_5_pad_0!
 pad_type
 
-conv_5_pad_type_0#
-	dilations
-
-conv_5_dilations_0
-groups
-
-conv_5_groups_0!
-bias
-
-conv_5_bias_0_to_fp16
-x
-
-prelu_4_cast_fp16
-strides
-
-conv_5_strides_04
+conv_5_pad_type_04
 conv_5_cast_fp16 
 
 
@@ -1237,28 +1237,28 @@ $com.github.apple.coremltools.version9.0¢2
 conv%
 weight
 
-conv_6_weight_0_to_fp16
+conv_6_weight_0_to_fp16!
+bias
+
+conv_6_bias_0_to_fp16
+groups
+
+conv_6_groups_0
+strides
+
+conv_6_strides_0#
+	dilations
+
+conv_6_dilations_0
+x
+
+prelu_5_cast_fp16
 pad
 
 conv_6_pad_0!
 pad_type
 
-conv_6_pad_type_0#
-	dilations
-
-conv_6_dilations_0
-groups
-
-conv_6_groups_0!
-bias
-
-conv_6_bias_0_to_fp16
-x
-
-prelu_5_cast_fp16
-strides
-
-conv_6_strides_04
+conv_6_pad_type_04
 conv_6_cast_fp16 
 
 
@@ -1412,28 +1412,28 @@ $com.github.apple.coremltools.version9.0¢2
 conv%
 weight
 
-conv_7_weight_0_to_fp16
+conv_7_weight_0_to_fp16!
+bias
+
+conv_7_bias_0_to_fp16
+groups
+
+conv_7_groups_0
+strides
+
+conv_7_strides_0#
+	dilations
+
+conv_7_dilations_0
+x
+
+prelu_6_cast_fp16
 pad
 
 conv_7_pad_0!
 pad_type
 
-conv_7_pad_type_0#
-	dilations
-
-conv_7_dilations_0
-groups
-
-conv_7_groups_0!
-bias
-
-conv_7_bias_0_to_fp16
-x
-
-prelu_6_cast_fp16
-strides
-
-conv_7_strides_04
+conv_7_pad_type_04
 conv_7_cast_fp16 
 
 
@@ -1587,28 +1587,28 @@ $com.github.apple.coremltools.version9.0¢2
 conv%
 weight
 
-conv_8_weight_0_to_fp16
+conv_8_weight_0_to_fp16!
+bias
+
+conv_8_bias_0_to_fp16
+groups
+
+conv_8_groups_0
+strides
+
+conv_8_strides_0#
+	dilations
+
+conv_8_dilations_0
+x
+
+prelu_7_cast_fp16
 pad
 
 conv_8_pad_0!
 pad_type
 
-conv_8_pad_type_0#
-	dilations
-
-conv_8_dilations_0
-groups
-
-conv_8_groups_0!
-bias
-
-conv_8_bias_0_to_fp16
-x
-
-prelu_7_cast_fp16
-strides
-
-conv_8_strides_04
+conv_8_pad_type_04
 conv_8_cast_fp16 
 
 
@@ -1762,28 +1762,28 @@ $com.github.apple.coremltools.version9.0¢2
 conv%
 weight
 
-conv_9_weight_0_to_fp16
+conv_9_weight_0_to_fp16!
+bias
+
+conv_9_bias_0_to_fp16
+groups
+
+conv_9_groups_0
+strides
+
+conv_9_strides_0#
+	dilations
+
+conv_9_dilations_0
+x
+
+prelu_8_cast_fp16
 pad
 
 conv_9_pad_0!
 pad_type
 
-conv_9_pad_type_0#
-	dilations
-
-conv_9_dilations_0
-groups
-
-conv_9_groups_0!
-bias
-
-conv_9_bias_0_to_fp16
-x
-
-prelu_8_cast_fp16
-strides
-
-conv_9_strides_04
+conv_9_pad_type_04
 conv_9_cast_fp16 
 
 
@@ -1937,28 +1937,28 @@ $com.github.apple.coremltools.version9.0¢2
 conv&
 weight
 
-conv_10_weight_0_to_fp16
+conv_10_weight_0_to_fp16"
+bias
+
+conv_10_bias_0_to_fp16
+groups
+
+conv_10_groups_0 
+strides
+
+conv_10_strides_0$
+	dilations
+
+conv_10_dilations_0
+x
+
+prelu_9_cast_fp16
 pad
 
 conv_10_pad_0"
 pad_type
 
-conv_10_pad_type_0$
-	dilations
-
-conv_10_dilations_0
-groups
-
-conv_10_groups_0"
-bias
-
-conv_10_bias_0_to_fp16
-x
-
-prelu_9_cast_fp16 
-strides
-
-conv_10_strides_05
+conv_10_pad_type_05
 conv_10_cast_fp16 
 
 
@@ -2112,28 +2112,28 @@ $com.github.apple.coremltools.version9.0¢2
 conv&
 weight
 
-conv_11_weight_0_to_fp16
+conv_11_weight_0_to_fp16"
+bias
+
+conv_11_bias_0_to_fp16
+groups
+
+conv_11_groups_0 
+strides
+
+conv_11_strides_0$
+	dilations
+
+conv_11_dilations_0
+x
+
+prelu_10_cast_fp16
 pad
 
 conv_11_pad_0"
 pad_type
 
-conv_11_pad_type_0$
-	dilations
-
-conv_11_dilations_0
-groups
-
-conv_11_groups_0"
-bias
-
-conv_11_bias_0_to_fp16
-x
-
-prelu_10_cast_fp16 
-strides
-
-conv_11_strides_05
+conv_11_pad_type_05
 conv_11_cast_fp16 
 
 
@@ -2287,28 +2287,28 @@ $com.github.apple.coremltools.version9.0¢2
 conv&
 weight
 
-conv_12_weight_0_to_fp16
+conv_12_weight_0_to_fp16"
+bias
+
+conv_12_bias_0_to_fp16
+groups
+
+conv_12_groups_0 
+strides
+
+conv_12_strides_0$
+	dilations
+
+conv_12_dilations_0
+x
+
+prelu_11_cast_fp16
 pad
 
 conv_12_pad_0"
 pad_type
 
-conv_12_pad_type_0$
-	dilations
-
-conv_12_dilations_0
-groups
-
-conv_12_groups_0"
-bias
-
-conv_12_bias_0_to_fp16
-x
-
-prelu_11_cast_fp16 
-strides
-
-conv_12_strides_05
+conv_12_pad_type_05
 conv_12_cast_fp16 
 
 
@@ -2462,28 +2462,28 @@ $com.github.apple.coremltools.version9.0¢2
 conv&
 weight
 
-conv_13_weight_0_to_fp16
+conv_13_weight_0_to_fp16"
+bias
+
+conv_13_bias_0_to_fp16
+groups
+
+conv_13_groups_0 
+strides
+
+conv_13_strides_0$
+	dilations
+
+conv_13_dilations_0
+x
+
+prelu_12_cast_fp16
 pad
 
 conv_13_pad_0"
 pad_type
 
-conv_13_pad_type_0$
-	dilations
-
-conv_13_dilations_0
-groups
-
-conv_13_groups_0"
-bias
-
-conv_13_bias_0_to_fp16
-x
-
-prelu_12_cast_fp16 
-strides
-
-conv_13_strides_05
+conv_13_pad_type_05
 conv_13_cast_fp16 
 
 
@@ -2637,28 +2637,28 @@ $com.github.apple.coremltools.version9.0¢2
 conv&
 weight
 
-conv_14_weight_0_to_fp16
+conv_14_weight_0_to_fp16"
+bias
+
+conv_14_bias_0_to_fp16
+groups
+
+conv_14_groups_0 
+strides
+
+conv_14_strides_0$
+	dilations
+
+conv_14_dilations_0
+x
+
+prelu_13_cast_fp16
 pad
 
 conv_14_pad_0"
 pad_type
 
-conv_14_pad_type_0$
-	dilations
-
-conv_14_dilations_0
-groups
-
-conv_14_groups_0"
-bias
-
-conv_14_bias_0_to_fp16
-x
-
-prelu_13_cast_fp16 
-strides
-
-conv_14_strides_05
+conv_14_pad_type_05
 conv_14_cast_fp16 
 
 
@@ -2812,28 +2812,28 @@ $com.github.apple.coremltools.version9.0¢2
 conv&
 weight
 
-conv_15_weight_0_to_fp16
+conv_15_weight_0_to_fp16"
+bias
+
+conv_15_bias_0_to_fp16
+groups
+
+conv_15_groups_0 
+strides
+
+conv_15_strides_0$
+	dilations
+
+conv_15_dilations_0
+x
+
+prelu_14_cast_fp16
 pad
 
 conv_15_pad_0"
 pad_type
 
-conv_15_pad_type_0$
-	dilations
-
-conv_15_dilations_0
-groups
-
-conv_15_groups_0"
-bias
-
-conv_15_bias_0_to_fp16
-x
-
-prelu_14_cast_fp16 
-strides
-
-conv_15_strides_05
+conv_15_pad_type_05
 conv_15_cast_fp16 
 
 
@@ -2987,28 +2987,28 @@ $com.github.apple.coremltools.version9.0¢2
 conv&
 weight
 
-conv_16_weight_0_to_fp16
+conv_16_weight_0_to_fp16"
+bias
+
+conv_16_bias_0_to_fp16
+groups
+
+conv_16_groups_0 
+strides
+
+conv_16_strides_0$
+	dilations
+
+conv_16_dilations_0
+x
+
+prelu_15_cast_fp16
 pad
 
 conv_16_pad_0"
 pad_type
 
-conv_16_pad_type_0$
-	dilations
-
-conv_16_dilations_0
-groups
-
-conv_16_groups_0"
-bias
-
-conv_16_bias_0_to_fp16
-x
-
-prelu_15_cast_fp16 
-strides
-
-conv_16_strides_05
+conv_16_pad_type_05
 conv_16_cast_fp16 
 
 
@@ -3162,28 +3162,28 @@ $com.github.apple.coremltools.version9.0¢2
 conv&
 weight
 
-conv_17_weight_0_to_fp16
+conv_17_weight_0_to_fp16"
+bias
+
+conv_17_bias_0_to_fp16
+groups
+
+conv_17_groups_0 
+strides
+
+conv_17_strides_0$
+	dilations
+
+conv_17_dilations_0
+x
+
+prelu_16_cast_fp16
 pad
 
 conv_17_pad_0"
 pad_type
 
-conv_17_pad_type_0$
-	dilations
-
-conv_17_dilations_0
-groups
-
-conv_17_groups_0"
-bias
-
-conv_17_bias_0_to_fp16
-x
-
-prelu_16_cast_fp16 
-strides
-
-conv_17_strides_05
+conv_17_pad_type_05
 conv_17_cast_fp16 
 
 
@@ -3337,28 +3337,28 @@ $com.github.apple.coremltools.version9.0¢2
 conv&
 weight
 
-conv_18_weight_0_to_fp16
+conv_18_weight_0_to_fp16"
+bias
+
+conv_18_bias_0_to_fp16
+groups
+
+conv_18_groups_0 
+strides
+
+conv_18_strides_0$
+	dilations
+
+conv_18_dilations_0
+x
+
+prelu_17_cast_fp16
 pad
 
 conv_18_pad_0"
 pad_type
 
-conv_18_pad_type_0$
-	dilations
-
-conv_18_dilations_0
-groups
-
-conv_18_groups_0"
-bias
-
-conv_18_bias_0_to_fp16
-x
-
-prelu_17_cast_fp16 
-strides
-
-conv_18_strides_05
+conv_18_pad_type_05
 conv_18_cast_fp16 
 
 
@@ -3512,28 +3512,28 @@ $com.github.apple.coremltools.version9.0¢2
 conv&
 weight
 
-conv_19_weight_0_to_fp16
+conv_19_weight_0_to_fp16"
+bias
+
+conv_19_bias_0_to_fp16
+groups
+
+conv_19_groups_0 
+strides
+
+conv_19_strides_0$
+	dilations
+
+conv_19_dilations_0
+x
+
+prelu_18_cast_fp16
 pad
 
 conv_19_pad_0"
 pad_type
 
-conv_19_pad_type_0$
-	dilations
-
-conv_19_dilations_0
-groups
-
-conv_19_groups_0"
-bias
-
-conv_19_bias_0_to_fp16
-x
-
-prelu_18_cast_fp16 
-strides
-
-conv_19_strides_05
+conv_19_pad_type_05
 conv_19_cast_fp16 
 
 
@@ -3687,28 +3687,28 @@ $com.github.apple.coremltools.version9.0¢2
 conv&
 weight
 
-conv_20_weight_0_to_fp16
+conv_20_weight_0_to_fp16"
+bias
+
+conv_20_bias_0_to_fp16
+groups
+
+conv_20_groups_0 
+strides
+
+conv_20_strides_0$
+	dilations
+
+conv_20_dilations_0
+x
+
+prelu_19_cast_fp16
 pad
 
 conv_20_pad_0"
 pad_type
 
-conv_20_pad_type_0$
-	dilations
-
-conv_20_dilations_0
-groups
-
-conv_20_groups_0"
-bias
-
-conv_20_bias_0_to_fp16
-x
-
-prelu_19_cast_fp16 
-strides
-
-conv_20_strides_05
+conv_20_pad_type_05
 conv_20_cast_fp16 
 
 
@@ -3862,28 +3862,28 @@ $com.github.apple.coremltools.version9.0¢2
 conv&
 weight
 
-conv_21_weight_0_to_fp16
+conv_21_weight_0_to_fp16"
+bias
+
+conv_21_bias_0_to_fp16
+groups
+
+conv_21_groups_0 
+strides
+
+conv_21_strides_0$
+	dilations
+
+conv_21_dilations_0
+x
+
+prelu_20_cast_fp16
 pad
 
 conv_21_pad_0"
 pad_type
 
-conv_21_pad_type_0$
-	dilations
-
-conv_21_dilations_0
-groups
-
-conv_21_groups_0"
-bias
-
-conv_21_bias_0_to_fp16
-x
-
-prelu_20_cast_fp16 
-strides
-
-conv_21_strides_05
+conv_21_pad_type_05
 conv_21_cast_fp16 
 
 
@@ -4037,28 +4037,28 @@ $com.github.apple.coremltools.version9.0¢2
 conv&
 weight
 
-conv_22_weight_0_to_fp16
+conv_22_weight_0_to_fp16"
+bias
+
+conv_22_bias_0_to_fp16
+groups
+
+conv_22_groups_0 
+strides
+
+conv_22_strides_0$
+	dilations
+
+conv_22_dilations_0
+x
+
+prelu_21_cast_fp16
 pad
 
 conv_22_pad_0"
 pad_type
 
-conv_22_pad_type_0$
-	dilations
-
-conv_22_dilations_0
-groups
-
-conv_22_groups_0"
-bias
-
-conv_22_bias_0_to_fp16
-x
-
-prelu_21_cast_fp16 
-strides
-
-conv_22_strides_05
+conv_22_pad_type_05
 conv_22_cast_fp16 
 
 
@@ -4212,28 +4212,28 @@ $com.github.apple.coremltools.version9.0¢2
 conv&
 weight
 
-conv_23_weight_0_to_fp16
+conv_23_weight_0_to_fp16"
+bias
+
+conv_23_bias_0_to_fp16
+groups
+
+conv_23_groups_0 
+strides
+
+conv_23_strides_0$
+	dilations
+
+conv_23_dilations_0
+x
+
+prelu_22_cast_fp16
 pad
 
 conv_23_pad_0"
 pad_type
 
-conv_23_pad_type_0$
-	dilations
-
-conv_23_dilations_0
-groups
-
-conv_23_groups_0"
-bias
-
-conv_23_bias_0_to_fp16
-x
-
-prelu_22_cast_fp16 
-strides
-
-conv_23_strides_05
+conv_23_pad_type_05
 conv_23_cast_fp16 
 
 
@@ -4387,28 +4387,28 @@ $com.github.apple.coremltools.version9.0¢2
 conv&
 weight
 
-conv_24_weight_0_to_fp16
+conv_24_weight_0_to_fp16"
+bias
+
+conv_24_bias_0_to_fp16
+groups
+
+conv_24_groups_0 
+strides
+
+conv_24_strides_0$
+	dilations
+
+conv_24_dilations_0
+x
+
+prelu_23_cast_fp16
 pad
 
 conv_24_pad_0"
 pad_type
 
-conv_24_pad_type_0$
-	dilations
-
-conv_24_dilations_0
-groups
-
-conv_24_groups_0"
-bias
-
-conv_24_bias_0_to_fp16
-x
-
-prelu_23_cast_fp16 
-strides
-
-conv_24_strides_05
+conv_24_pad_type_05
 conv_24_cast_fp16 
 
 
@@ -4562,28 +4562,28 @@ $com.github.apple.coremltools.version9.0¢2
 conv&
 weight
 
-conv_25_weight_0_to_fp16
+conv_25_weight_0_to_fp16"
+bias
+
+conv_25_bias_0_to_fp16
+groups
+
+conv_25_groups_0 
+strides
+
+conv_25_strides_0$
+	dilations
+
+conv_25_dilations_0
+x
+
+prelu_24_cast_fp16
 pad
 
 conv_25_pad_0"
 pad_type
 
-conv_25_pad_type_0$
-	dilations
-
-conv_25_dilations_0
-groups
-
-conv_25_groups_0"
-bias
-
-conv_25_bias_0_to_fp16
-x
-
-prelu_24_cast_fp16 
-strides
-
-conv_25_strides_05
+conv_25_pad_type_05
 conv_25_cast_fp16 
 
 
@@ -4737,28 +4737,28 @@ $com.github.apple.coremltools.version9.0¢2
 conv&
 weight
 
-conv_26_weight_0_to_fp16
+conv_26_weight_0_to_fp16"
+bias
+
+conv_26_bias_0_to_fp16
+groups
+
+conv_26_groups_0 
+strides
+
+conv_26_strides_0$
+	dilations
+
+conv_26_dilations_0
+x
+
+prelu_25_cast_fp16
 pad
 
 conv_26_pad_0"
 pad_type
 
-conv_26_pad_type_0$
-	dilations
-
-conv_26_dilations_0
-groups
-
-conv_26_groups_0"
-bias
-
-conv_26_bias_0_to_fp16
-x
-
-prelu_25_cast_fp16 
-strides
-
-conv_26_strides_05
+conv_26_pad_type_05
 conv_26_cast_fp16 
 
 
@@ -4912,28 +4912,28 @@ $com.github.apple.coremltools.version9.0¢2
 conv&
 weight
 
-conv_27_weight_0_to_fp16
+conv_27_weight_0_to_fp16"
+bias
+
+conv_27_bias_0_to_fp16
+groups
+
+conv_27_groups_0 
+strides
+
+conv_27_strides_0$
+	dilations
+
+conv_27_dilations_0
+x
+
+prelu_26_cast_fp16
 pad
 
 conv_27_pad_0"
 pad_type
 
-conv_27_pad_type_0$
-	dilations
-
-conv_27_dilations_0
-groups
-
-conv_27_groups_0"
-bias
-
-conv_27_bias_0_to_fp16
-x
-
-prelu_26_cast_fp16 
-strides
-
-conv_27_strides_05
+conv_27_pad_type_05
 conv_27_cast_fp16 
 
 
@@ -5087,28 +5087,28 @@ $com.github.apple.coremltools.version9.0¢2
 conv&
 weight
 
-conv_28_weight_0_to_fp16
+conv_28_weight_0_to_fp16"
+bias
+
+conv_28_bias_0_to_fp16
+groups
+
+conv_28_groups_0 
+strides
+
+conv_28_strides_0$
+	dilations
+
+conv_28_dilations_0
+x
+
+prelu_27_cast_fp16
 pad
 
 conv_28_pad_0"
 pad_type
 
-conv_28_pad_type_0$
-	dilations
-
-conv_28_dilations_0
-groups
-
-conv_28_groups_0"
-bias
-
-conv_28_bias_0_to_fp16
-x
-
-prelu_27_cast_fp16 
-strides
-
-conv_28_strides_05
+conv_28_pad_type_05
 conv_28_cast_fp16 
 
 
@@ -5262,28 +5262,28 @@ $com.github.apple.coremltools.version9.0¢2
 conv&
 weight
 
-conv_29_weight_0_to_fp16
+conv_29_weight_0_to_fp16"
+bias
+
+conv_29_bias_0_to_fp16
+groups
+
+conv_29_groups_0 
+strides
+
+conv_29_strides_0$
+	dilations
+
+conv_29_dilations_0
+x
+
+prelu_28_cast_fp16
 pad
 
 conv_29_pad_0"
 pad_type
 
-conv_29_pad_type_0$
-	dilations
-
-conv_29_dilations_0
-groups
-
-conv_29_groups_0"
-bias
-
-conv_29_bias_0_to_fp16
-x
-
-prelu_28_cast_fp16 
-strides
-
-conv_29_strides_05
+conv_29_pad_type_05
 conv_29_cast_fp16 
 
 
@@ -5437,28 +5437,28 @@ $com.github.apple.coremltools.version9.0¢2
 conv&
 weight
 
-conv_30_weight_0_to_fp16
+conv_30_weight_0_to_fp16"
+bias
+
+conv_30_bias_0_to_fp16
+groups
+
+conv_30_groups_0 
+strides
+
+conv_30_strides_0$
+	dilations
+
+conv_30_dilations_0
+x
+
+prelu_29_cast_fp16
 pad
 
 conv_30_pad_0"
 pad_type
 
-conv_30_pad_type_0$
-	dilations
-
-conv_30_dilations_0
-groups
-
-conv_30_groups_0"
-bias
-
-conv_30_bias_0_to_fp16
-x
-
-prelu_29_cast_fp16 
-strides
-
-conv_30_strides_05
+conv_30_pad_type_05
 conv_30_cast_fp16 
 
 
@@ -5612,28 +5612,28 @@ $com.github.apple.coremltools.version9.0¢2
 conv&
 weight
 
-conv_31_weight_0_to_fp16
+conv_31_weight_0_to_fp16"
+bias
+
+conv_31_bias_0_to_fp16
+groups
+
+conv_31_groups_0 
+strides
+
+conv_31_strides_0$
+	dilations
+
+conv_31_dilations_0
+x
+
+prelu_30_cast_fp16
 pad
 
 conv_31_pad_0"
 pad_type
 
-conv_31_pad_type_0$
-	dilations
-
-conv_31_dilations_0
-groups
-
-conv_31_groups_0"
-bias
-
-conv_31_bias_0_to_fp16
-x
-
-prelu_30_cast_fp16 
-strides
-
-conv_31_strides_05
+conv_31_pad_type_05
 conv_31_cast_fp16 
 
 
@@ -5787,28 +5787,28 @@ $com.github.apple.coremltools.version9.0¢2
 conv&
 weight
 
-conv_32_weight_0_to_fp16
+conv_32_weight_0_to_fp16"
+bias
+
+conv_32_bias_0_to_fp16
+groups
+
+conv_32_groups_0 
+strides
+
+conv_32_strides_0$
+	dilations
+
+conv_32_dilations_0
+x
+
+prelu_31_cast_fp16
 pad
 
 conv_32_pad_0"
 pad_type
 
-conv_32_pad_type_0$
-	dilations
-
-conv_32_dilations_0
-groups
-
-conv_32_groups_0"
-bias
-
-conv_32_bias_0_to_fp16
-x
-
-prelu_31_cast_fp16 
-strides
-
-conv_32_strides_05
+conv_32_pad_type_05
 conv_32_cast_fp16 
 
 
@@ -5962,28 +5962,28 @@ $com.github.apple.coremltools.version9.0¢2
 conv&
 weight
 
-conv_33_weight_0_to_fp16
+conv_33_weight_0_to_fp16"
+bias
+
+conv_33_bias_0_to_fp16
+groups
+
+conv_33_groups_0 
+strides
+
+conv_33_strides_0$
+	dilations
+
+conv_33_dilations_0
+x
+
+prelu_32_cast_fp16
 pad
 
 conv_33_pad_0"
 pad_type
 
-conv_33_pad_type_0$
-	dilations
-
-conv_33_dilations_0
-groups
-
-conv_33_groups_0"
-bias
-
-conv_33_bias_0_to_fp16
-x
-
-prelu_32_cast_fp16 
-strides
-
-conv_33_strides_05
+conv_33_pad_type_05
 conv_33_cast_fp16 
 
 
@@ -6046,16 +6046,16 @@ $""
 6
 4"2
 0upsample_nearest_neighbor_0_scale_factor_width_0Ó
-upsample_nearest_neighbor
+upsample_nearest_neighborJ
+scale_factor_width4
+2
+0upsample_nearest_neighbor_0_scale_factor_width_0
 x
 
 src_to_fp16L
 scale_factor_height5
 3
-1upsample_nearest_neighbor_0_scale_factor_height_0J
-scale_factor_width4
-2
-0upsample_nearest_neighbor_0_scale_factor_width_0I
+1upsample_nearest_neighbor_0_scale_factor_height_0I
 %upsample_nearest_neighbor_0_cast_fp16 
 
 
@@ -6111,16 +6111,16 @@ $""
 
 "
 clip_0_beta_0_to_fp16Æ
-clip
+clip!
+beta
+
+clip_0_beta_0_to_fp16
 x
 
 add_0_cast_fp16#
 alpha
 
-clip_0_alpha_0_to_fp16!
-beta
-
-clip_0_beta_0_to_fp164
+clip_0_alpha_0_to_fp164
 clip_0_cast_fp16 
 
 

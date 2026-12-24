@@ -32,7 +32,7 @@ Alles steht im Menü „IINA Pro“ und im Rechtsklick auf die Leiste. Jeder Ein
 
 Mit gedrückter ⌥-Taste steht im Menü „Bild“ zusätzlich **Messwerte …**: fünf Sekunden messen, wie viele Bilder gezeigt und gerechnet werden und wie lange der Grafikchip braucht.
 
-Drei trainierte Netze liegen in der App und arbeiten ohne Internet: Robust Video Matting (GPL 3.0) für das Hologramm, Depth Anything V2 Small in der Fassung von Apple (Apache 2.0) für den 3D-Blick und „realesr-general-x4v3“ von Real-ESRGAN (BSD 3-Clause, `netz/LICENSE-Real-ESRGAN.txt`) für 4K. Die ersten beiden lädt `build.sh` und vergleicht ihre Prüfsummen, das dritte liegt fertig umgewandelt in `netz` (`netz.py`). „Schärfer in 4K“ rechnet nach AMD FidelityFX Super Resolution 1.0 (MIT). Die Testvideos `gehen`, `frau` und `laden` in `effekte` und die Bilder in `lab/bilder` stammen aus den „sample-videos“ von Intel (CC BY 4.0), gekürzt.
+Drei trainierte Netze liegen in der App und arbeiten ohne Internet: Robust Video Matting (GPL 3.0) für das Hologramm, Depth Anything V2 Small in der Fassung von Apple (Apache 2.0) für den 3D-Blick und „realesr-general-wdn-x4v3“ von Real-ESRGAN (BSD 3-Clause, `netz/LICENSE-Real-ESRGAN.txt`) für 4K. Die ersten beiden lädt `build.sh` und vergleicht ihre Prüfsummen, das dritte liegt fertig umgewandelt in `netz` (`netz.py`). „Schärfer in 4K“ rechnet nach AMD FidelityFX Super Resolution 1.0 (MIT). Die Testvideos `gehen`, `frau` und `laden` in `effekte` und die Bilder in `lab/bilder` stammen aus den „sample-videos“ von Intel (CC BY 4.0), gekürzt.
 
 ## Zwei Abspieler
 

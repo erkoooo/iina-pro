@@ -10,7 +10,7 @@ import CoreVideo
 import Foundation
 import Metal
 
-/// "realesr-general-x4v3" of Real-ESRGAN by Xintao Wang (BSD 3-Clause). It has learned what blurred edges, hair and fabric look like when they are sharp.
+/// "realesr-general-wdn-x4v3" of Real-ESRGAN by Xintao Wang (BSD 3-Clause). It has learned what blurred edges, hair and fabric look like when they are sharp.
 /// It sees the picture in pieces of 512 x 512.
 final class ProFine {
   static let side = 512

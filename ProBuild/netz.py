@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
-"""Turns the network "realesr-general-x4v3" of Real-ESRGAN (Xintao Wang, BSD 3-Clause) into a model for Core ML.
+"""Turns the network "realesr-general-wdn-x4v3" of Real-ESRGAN (Xintao Wang, BSD 3-Clause) into a model for Core ML.
 Only needed once, the result lies in netz/ProFein.mlpackage. Needs: pip install coremltools numpy
 
-  python3 netz.py realesr-general-x4v3.pth realesr-general-wdn-x4v3.pth netz/ProFein.mlpackage
+  python3 netz.py realesr-general-wdn-x4v3.pth netz/ProFein.mlpackage
 
-The two files come from https://github.com/xinntao/Real-ESRGAN/releases/tag/v0.2.5.0. They are mixed the way the authors do it:
-the first one takes away noise, the second one leaves it. A third of the first keeps skin and film grain natural."""
+The file comes from https://github.com/xinntao/Real-ESRGAN/releases/tag/v0.2.5.0. This one leaves skin and film grain natural. Its sister without "wdn"
+makes everything very smooth, and a mixture of both paints a fine grid into quiet places."""
 import collections, io, pickle, sys, zipfile
 import numpy as np
 import coremltools as ct
 from coremltools.converters.mil import Builder as mb
 from coremltools.proto import FeatureTypes_pb2 as ft
 
-SIDE, CLEAN = 512, 0.35
+SIDE = 512
 
 
 def read(path):
@@ -38,9 +38,8 @@ def read(path):
     return found.get('params_ema', found.get('params', found))
 
 
-def main(first, second, out):
-    a, b = read(first), read(second)
-    w = {k: (a[k] * CLEAN + b[k] * (1 - CLEAN)).astype(np.float32) for k in a}
+def main(file, out):
+    w = {k: v.astype(np.float32) for k, v in read(file).items()}
     steps = sorted({int(k.split('.')[1]) for k in w})
 
     @mb.program(input_specs=[mb.TensorSpec(shape=(1, 3, SIDE, SIDE))], opset_version=ct.target.macOS13)
@@ -64,7 +63,7 @@ def main(first, second, out):
     picture.colorSpace, picture.width, picture.height = ft.ImageFeatureType.RGB, 4 * SIDE, 4 * SIDE
     model = ct.models.MLModel(spec, weights_dir=model.weights_dir, skip_model_load=True)
     model.author, model.license = 'Xintao Wang (Real-ESRGAN)', 'BSD 3-Clause'
-    model.short_description = 'realesr-general-x4v3, four times as large'
+    model.short_description = 'realesr-general-wdn-x4v3, four times as large'
     model.save(out)
 
 
