@@ -552,6 +552,7 @@ final class ProCanvas: NSView {
     frames?.cancel()
     frames = nil
     endTransition()
+    dropView()
     shown = next
     zoom = 1
     pan = .zero
@@ -593,6 +594,48 @@ final class ProCanvas: NSView {
     picture.frame = CGRect(x: fit.midX - w / 2 + pan.x, y: fit.midY - h / 2 + pan.y, width: w, height: h)
     let pixel = w * (window?.backingScaleFactor ?? 2) / shown.size.width
     picture.magnificationFilter = pixel > 6 ? .nearest : .linear
+    if let relief = relief {
+      relief.layer.frame = picture.frame
+      relief.resize(picture.frame.size, window?.backingScaleFactor ?? 2)
+    }
+  }
+
+  // MARK: 3D-Blick
+
+  private var relief: ProRelief?, watcher: Timer?, viewing = 0
+  private(set) var hasView = false
+
+  /// `done` tells whether it works. It belongs to this picture, the next one starts without it.
+  func startView(_ done: @escaping (Bool) -> Void) {
+    guard let shown = shown, !hasView else { return }
+    hasView = true
+    viewing += 1
+    let mine = viewing
+    DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+      let made = ProGPU.shared.flatMap { ProRelief(shown.image, $0) }
+      DispatchQueue.main.async {
+        guard let self = self, self.hasView, mine == self.viewing else { return }
+        guard let made = made else { self.hasView = false; done(false); return }
+        self.relief = made
+        self.quiet { self.base.addSublayer(made.layer); self.place() }
+        let timer = Timer(timeInterval: 1 / 60, repeats: true) { [weak self] _ in
+          guard let self = self, let window = self.window, window.isVisible else { return }
+          self.relief?.look(NSEvent.mouseLocation, window.convertToScreen(self.convert(self.bounds, to: nil)))
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        self.watcher = timer
+        done(true)
+      }
+    }
+  }
+
+  func dropView() {
+    hasView = false
+    watcher?.invalidate()
+    watcher = nil
+    guard let old = relief else { return }
+    relief = nil
+    quiet { old.layer.removeFromSuperlayer() }
   }
 
   override func layout() {
@@ -643,6 +686,7 @@ final class ProCanvas: NSView {
   func transition(to next: ProPicture, _ effect: ProEffect, _ time: Double, done: @escaping () -> Void) {
     guard let old = shown, bounds.width > 1 else { show(next); done(); return }
     if zoom != 1 { resetZoom() }
+    dropView()
     let size = bounds.size, a = fitted(old.size), b = fitted(next.size)
     let now = picture.contents
     let first = now.map { CFGetTypeID($0 as CFTypeRef) == CGImage.typeID ? ($0 as! CGImage) : old.image } ?? old.image
@@ -1271,10 +1315,24 @@ final class ProImageWindow: NSObject, NSWindowDelegate {
 
   // MARK: Files
 
+  var hasView: Bool { canvas.hasView }
+
+  func toggleView() {
+    if canvas.hasView { canvas.dropView(); ProToast.show("3D-Blick aus", over: window, time: 1); return }
+    if playing { pauseShow() }
+    canvas.startView { [weak self] good in
+      guard let self = self else { return }
+      ProToast.show(good ? "3D-Blick: Bewege die Maus" : "3D-Blick geht auf diesem Mac nicht", over: self.window, good: good, time: 1.6)
+    }
+  }
+
   func context() -> NSMenu {
     let menu = NSMenu()
     guard let url = current else { return menu }
     ProPrompts.shared.fill(menu, url)
+    menu.addItem(.separator())
+    ProMagicMenu.add(menu, "3D-Blick", on: hasView) { [weak self] in self?.toggleView() }
+    ProMagicMenu.add(menu, "Mehr davon") { ProKin.open(url, .image) }
     menu.addItem(.separator())
     for (title, action) in [("Kopieren", #selector(copyPicture)), ("Im Finder zeigen", #selector(reveal)), ("In den Papierkorb", #selector(trash))] {
       menu.addItem(withTitle: title, action: action, keyEquivalent: "").target = self

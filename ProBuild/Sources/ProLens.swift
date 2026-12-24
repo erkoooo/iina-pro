@@ -677,7 +677,7 @@ final class ProSmooth {
           let px = min(w - 1, (x * 3 + k % 3) * w / 144 + w / 288), py = min(h - 1, (y * 3 + k / 3) * h / 81 + h / 162), p = base + py * row + px * 4
           sum += Int(p[0]) * 29 + Int(p[1]) * 150 + Int(p[2]) * 77
         }
-        out[y * 48 + x] = UInt8(sum / 9 >> 8)
+        out[y * 48 + x] = UInt8((sum / 9) >> 8)
       }
     }
     return out
