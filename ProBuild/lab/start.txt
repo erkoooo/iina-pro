@@ -1,6 +1,6 @@
 ["macos-26-intel"]
-teile
-#15
+fenster
+#16
 51616256690
-job glatt
 
+[nur holo] [nur magnet] [nur wisch]
