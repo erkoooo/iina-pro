@@ -68,7 +68,7 @@ func calculations() {
   func random(_ n: Int) -> Int { seed = seed &* 6364136223846793005 &+ 1442695040888963407; return Int((seed >> 33) % UInt64(max(1, n))) }
   let sizes = [(1920, 1080), (1890, 1070), (1080, 1920), (1081, 607), (720, 576), (640, 480), (2560, 1080), (3840, 2160), (854, 480), (1366, 768), (200, 1000), (1000, 34), (64, 64), (1279, 719)]
   for (w, h) in sizes { for turn in [0, 90, 180, 270] { for pixel in [1.0, 64.0 / 45, 8.0 / 9] { for side in 0..<4 {
-    let picture = ProPicture(width: w, height: h, pixel: pixel, turn: turn, mirror: side & 1 == 1, flip: side & 2 == 2)
+    let picture = ProSource(width: w, height: h, pixel: pixel, turn: turn, mirror: side & 1 == 1, flip: side & 2 == 2)
     /// Where a point of the file is seen, step by step like the player does it.
     func seen(_ px: Double, _ py: Double) -> (Double, Double) {
       var x = px / Double(w), y = py / Double(h)
@@ -80,7 +80,7 @@ func calculations() {
     for round in 0..<6 {
       var part = CGRect(x: Double(random(900)) / 1000, y: Double(random(900)) / 1000, width: 0, height: 0)
       part.size = CGSize(width: Double(random(1000)) / 1000 * (1 - part.minX), height: Double(random(1000)) / 1000 * (1 - part.minY))
-      if round == 0 { part = ProPicture.whole }
+      if round == 0 { part = ProSource.whole }
       if round == 1 { part.size = .zero }
       if round == 2 { part = picture.middle([4.0 / 3, 16.0 / 9, 1, 2.35][random(4)]) }
       let cut = picture.cut(part)

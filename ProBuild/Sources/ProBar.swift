@@ -76,7 +76,7 @@ struct ProLight {
                              glow: Tone(colour: 0xBEF4FF, alpha: 0.9), shine: (0.8, 0.1), height: 0.45, rim: (1, 0.75))
   static let water = ProLight(top: Tone(colour: 0xE2ECFF, alpha: 0.3), middle: Tone(colour: 0x96B0E2, alpha: 0.2), bottom: Tone(colour: 0xB0E6FF, alpha: 0.42),
                               glow: Tone(colour: 0xA0EBFF, alpha: 0.75), shine: (0.62, 0.02), height: 0.36, rim: (1, 0.9))
-  static let current = aqua
+  static let current = water
 }
 
 enum ProGlass {

@@ -56,7 +56,7 @@ want() { [ "$2" = "$3" ] && good "$1" || bad "$1 (ist: $2, soll: $3)"; }
 finder() { osascript -e 'tell application "Finder"' -e activate -e 'close every window' -e "open (POSIX file \"$1\" as alias)" -e 'set current view of front window to list view' -e "set bounds of front window to {40, 60, 840, 560}" -e 'end tell' >/dev/null 2>&1; sleep 3; }
 warm() { ps -o %cpu=,rss= -p "$(pgrep -x "IINA Pro" | head -1)" | awk '{printf "Last '"$1"': %s %% CPU, %d MB\n", $1, $2/1024}'; }
 box() { read -r X Y WW HH <<< "$(t win "$1")"; echo "Fenster $1: $X $Y $WW $HH"; }
-low() { t move $((X+WW/2)) $((Y+HH-24)); sleep 1; }
+low() { t move $((X+WW/2)) $((Y+HH+22)); sleep 1; }
 # The icon service of the test machines often hangs from the start, then every program with an icon waits for it, even Safari.
 # There, and only there, the copy under test gets a small library that leaves icons out.
 lim 15 /tmp/tool icon /Applications/Safari.app "$OUT/00-safari.png" 2>/dev/null
@@ -138,21 +138,21 @@ place 180 90 960 540; home; box muster; low; shot 11-leiste 900
 Q="$X,$((Y+HH-60)),$WW,110"; B=$((Y+HH+22))
 t move $((X+WW*2/3)) $B; sleep 0.7; part 12-tropfen-zeit "$Q" 960
 t move $((X+165)) $B; sleep 0.5; part 13-tropfen-ton "$Q" 960
-(sleep 2.6; part 14-ziehen "$Q" 960) & t hold $((X+350)) $B $((X+700)) $B; wait
-type_ l "" 1; t click $((X+800)) $B; sleep 1; type_ l "" 1; low; t move $((X+500)) $B; sleep 0.5; part 15-ab "$Q" 960
+(sleep 2.6; part 14-ziehen "$Q" 960) & t hold $((X+580)) $B $((X+820)) $B; wait
+type_ l "" 1; t click $((X+800)) $B; sleep 1; type_ l "" 1; low; t move $((X+650)) $B; sleep 0.5; part 15-ab "$Q" 960
 t click $((X+107)) $B; sleep 0.7; part 16-stumm "$Q" 960; t click $((X+107)) $B; sleep 0.4
 t click $((X+52)) $B; sleep 0.7; part 17-pause "$Q" 960; warm "Video in Pause"; t click $((X+52)) $B
 t right $((X+500)) $B; sleep 1; shot 18-leistenmenue 700; key 53; sleep 1
 skin "IINA Pro Dunkel"; home; low; t move $((X+600)) $B; sleep 0.6; shot 19-dunkel 900; home
 # Just above the Dock, then half behind it: the window makes room and goes back.
 for y in 440 700; do
-  ev "set position of window 1 to {180, $y}"; sleep 1; box muster; OLD="$X $Y $WW $HH"; t move $((X+WW/2)) 960; sleep 1.2; shot "20-platz-$y" 700; box muster; NEW="$Y"; home; sleep 1; box muster
+  ev "set position of window 1 to {180, $y}"; sleep 1; box muster; OLD="$X $Y $WW $HH"; for d in $(seq 1050 -5 950); do t move $((X+WW/2)) $d; sleep 0.3; [ -n "$(t strip)" ] && break; done; echo "Leiste kam bei $d"; sleep 1; shot "20-platz-$y" 700; box muster; NEW="$Y"; home; sleep 1; box muster
   want "Fenster wieder am alten Platz ($y)" "$X $Y $WW $HH" "$OLD"; [ "$NEW" -lt "$Y" ] && good "ist hochgerutscht" || bad "nicht hochgerutscht"
 done
 place 180 90 960 540; box muster
 t move $((X+400)) $((Y+20)); sleep 1; shot 21-oben 700
 skin "IINA Original"; t move $((X+400)) $((Y+300)); sleep 1; t move $((X+440)) $((Y+320)); sleep 0.5; shot 22-original 700
-skin "IINA Pro Hell"; t right $((X+400)) $((Y+300)); sleep 1; shot 23-rechtsklick 700; key 53
+skin "IINA Pro Hell"; t right $((X+400)) $((Y+300)); sleep 1; shot 23-rechtsklick 700; t right $((X+400)) $((Y+300)); sleep 0.6
 type_ e "command down" 4; ls "$K"; ls "$W" | grep -i "a-b\|muster" ; shot 24-ab-export 700; key 53
 type_ w "command down" 1
 open -a "$APP" "$W/ton.wav"; sleep 5; box ton; low; shot 25-ton 700; type_ w "command down" 1

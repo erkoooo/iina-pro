@@ -120,6 +120,58 @@ case "film":
 case "colours":
   guard let r = bitmap(a[2]) else { print("FEHLT"); break }
   print((0..<12).map { i in pixel(r, (Double(i) + 0.5) / 12, 0.2).map(String.init).joined(separator: ",") }.joined(separator: " "))
+case "match":
+  // Is this picture exactly this part of the film? match <film> <x> <y> <width> <height> <picture>, counted in the upright film.
+  // A picture may stand in for a film that only mpv can read.
+  let asset = AVURLAsset(url: URL(fileURLWithPath: a[2])), maker = AVAssetImageGenerator(asset: asset), track = asset.tracks(withMediaType: .video).first
+  maker.appliesPreferredTrackTransform = true
+  guard let film = a[2].hasSuffix(".png") ? bitmap(a[2])?.cgImage : try? maker.copyCGImage(at: CMTime(value: 1, timescale: 1), actualTime: nil),
+        let shot = bitmap(a[7])?.cgImage else { print("FEHLT"); break }
+  let upright = track.map { CGRect(origin: .zero, size: $0.naturalSize).applying($0.preferredTransform).standardized.size } ?? CGSize(width: film.width, height: film.height)
+  func raw(_ image: CGImage, _ w: Int, _ h: Int) -> [UInt8] {
+    var data = [UInt8](repeating: 0, count: w * h * 4)
+    data.withUnsafeMutableBytes { p in
+      let c = CGContext(data: p.baseAddress, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+      c?.interpolationQuality = .high
+      c?.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+    }
+    return data
+  }
+  let fw = Int(upright.width.rounded()), fh = Int(upright.height.rounded()), all = raw(film, fw, fh), sw = shot.width, sh = shot.height, seen = raw(shot, sw, sh)
+  func far(_ dx: Double, _ dy: Double, _ grow: Double) -> Double {
+    var sum = 0.0, count = 0.0
+    for j in 0..<60 { for i in 0..<80 {
+      let u = 0.02 + 0.96 * (Double(i) + 0.37) / 80, v = 0.02 + 0.96 * (Double(j) + 0.41) / 60
+      let x = Int(n(3) + dx + n(5) / 2 + (u - 0.5) * n(5) * grow), y = Int(n(4) + dy + n(6) / 2 + (v - 0.5) * n(6) * grow)
+      guard x >= 0, y >= 0, x < fw, y < fh else { continue }
+      let p = (y * fw + x) * 4, q = (Int(v * Double(sh)) * sw + Int(u * Double(sw))) * 4
+      sum += Double(abs(Int(all[p]) - Int(seen[q])) + abs(Int(all[p + 1]) - Int(seen[q + 1])) + abs(Int(all[p + 2]) - Int(seen[q + 2]))) / 3; count += 1
+    } }
+    return count > 0 ? sum / count : 999
+  }
+  var best = (0.0, 0.0, 1.0, far(0, 0, 1))
+  let here = best.3
+  for grow in [0.97, 0.985, 1, 1.015, 1.03] { for dy in stride(from: -24.0, through: 24, by: 2) { for dx in stride(from: -24.0, through: 24, by: 2) {
+    let d = far(dx, dy, grow)
+    if d < best.3 - 0.05 { best = (dx, dy, grow, d) }
+  } } }
+  // One pixel on the screen may hold several of the film.
+  let loose = max(2, 1.5 * n(5) / Double(sw)), ok = abs(best.0) <= loose && abs(best.1) <= loose && best.2 == 1 && best.3 < 40
+  print(ok ? "GENAU" : "DANEBEN", String(format: "verschoben %.0f/%.0f, Größe %.3f, Abstand %.1f statt %.1f", best.0, best.1, best.2, best.3, here), "\(sw)x\(sh)")
+case "info":
+  let asset = AVURLAsset(url: URL(fileURLWithPath: a[2]))
+  for track in asset.tracks {
+    guard track.mediaType == .video, let f = track.formatDescriptions.first else { print(track.mediaType.rawValue, track.timeRange.duration.seconds); continue }
+    let d = CMVideoFormatDescriptionGetDimensions(f as! CMFormatDescription), shown = CMVideoFormatDescriptionGetPresentationDimensions(f as! CMFormatDescription, usePixelAspectRatio: true, useCleanAperture: true)
+    print("\(d.width)x\(d.height) gezeigt \(Int(shown.width.rounded()))x\(Int(shown.height.rounded())), \(String(format: "%.2f", asset.duration.seconds)) s, \(track.nominalFrameRate) Bilder")
+  }
+case "strip":
+  // The slim bar below a window: its place, or nothing.
+  let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+  for w in list where w[kCGWindowOwnerName as String] as? String == "IINA Pro" {
+    let b = w[kCGWindowBounds as String] as? [String: Double] ?? [:]
+    if b["Height"] == 28, (w[kCGWindowAlpha as String] as? Double ?? 1) > 0.5 { print(Int(b["X"] ?? 0), Int(b["Y"] ?? 0), Int(b["Width"] ?? 0)) }
+  }
 case "wins":
   let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
   for w in list where w[kCGWindowOwnerName as String] as? String == a[2] {

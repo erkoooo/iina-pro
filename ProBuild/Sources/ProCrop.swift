@@ -12,10 +12,10 @@ import Cocoa
 
 extension PlayerCore {
   /// The whole picture of the open file, how it is stored and how it is seen.
-  var proPicture: ProPicture? {
+  var proPicture: ProSource? {
     guard info.state.loaded, let w = info.videoWidth, let h = info.videoHeight, w > 1, h > 1 else { return nil }
     let shape = engine.shape ?? mpv.getDouble("video-params/aspect")
-    return ProPicture(width: w, height: h, pixel: shape > 0 ? shape * Double(h) / Double(w) : 1, turn: mpv.getInt(MPVProperty.videoParamsRotate),
+    return ProSource(width: w, height: h, pixel: shape > 0 ? shape * Double(h) / Double(w) : 1, turn: mpv.getInt(MPVProperty.videoParamsRotate),
                       mirror: info.mirrorFilter != nil, flip: info.flipFilter != nil)
   }
 
@@ -58,7 +58,7 @@ final class ProCropFrame: NSView {
   /// Where the picture lies in this view, and its size in pixels.
   var picture = CGRect.zero { didSet { if picture != oldValue { needsDisplay = true } } }
   var pixels = CGSize(width: 1920, height: 1080) { didSet { if pixels != oldValue { needsDisplay = true } } }
-  var part = ProPicture.whole { didSet { if part != oldValue { needsDisplay = true } } }
+  var part = ProSource.whole { didSet { if part != oldValue { needsDisplay = true } } }
   /// Opposite edges move together.
   var even = false
   /// Every change by the mouse. At the end with `true`.
@@ -86,7 +86,7 @@ final class ProCropFrame: NSView {
     if bottom { return left ? .bottomLeft : right ? .bottomRight : .bottom }
     if left { return .left }
     if right { return .right }
-    return part == ProPicture.whole ? .new : .inside
+    return part == ProSource.whole ? .new : .inside
   }
 
   // MARK: Mouse
@@ -340,7 +340,7 @@ private final class ProPlate: NSView {
 final class ProCropper: NSObject {
   private weak var host: MainWindowController?
   private let player: PlayerCore, window: NSWindow
-  private var picture: ProPicture
+  private var picture: ProSource
   private let frame = ProCropFrame(), fields = ProEdgeFields()
   private var panel: ProCropPanel?
   private var keys: Any?, notes = [NSObjectProtocol]()
@@ -384,6 +384,7 @@ final class ProCropper: NSObject {
   private func wait(_ round: Int) {
     ProMain.later(0.05) { [weak self] in
       guard let self = self, !self.over else { return }
+      guard self.player.info.state.loaded, self.player.info.currentURL == self.url else { self.leave(); return }
       let size = self.player.videoSizeForDisplay, whole = self.picture.seen
       if round > 30 || (abs(CGFloat(size.0) - whole.width) < 3 && abs(CGFloat(size.1) - whole.height) < 3 && round > 1) { self.open() } else { self.wait(round + 1) }
     }
@@ -408,7 +409,7 @@ final class ProCropper: NSObject {
     frame.frame = content.bounds
     frame.autoresizingMask = [.width, .height]
     content.addSubview(frame, positioned: .above, relativeTo: nil)
-    frame.part = old.map(picture.part) ?? ProPicture.whole
+    frame.part = old.map(picture.part) ?? ProSource.whole
     frame.changed = { [weak self] _ in self?.numbers() }
     fields.changed = { [weak self] edges in
       guard let self = self else { return }
@@ -498,7 +499,7 @@ final class ProCropper: NSObject {
   }
 
   @objc private func reset() {
-    frame.part = ProPicture.whole
+    frame.part = ProSource.whole
     numbers()
   }
 
@@ -509,7 +510,11 @@ final class ProCropper: NSObject {
     case 53: cancel(); return nil
     case 36, 76: if typing { return event }; finish(); return nil
     // Space and the arrows show another moment of the film. Everything else could open the next file.
-    case 49, 123, 124: return event
+    case 49, 123, 124:
+      if typing || event.window === window { return event }
+      window.makeKey()
+      window.keyDown(with: event)
+      return nil
     default: return typing ? event : nil
     }
   }
@@ -697,7 +702,7 @@ private final class ProStage: NSView {
 private final class ProTubeView: NSView {
   let film = CALayer()
   private let safe = CAShapeLayer()
-  var part = ProPicture.whole { didSet { show() } }
+  var part = ProSource.whole { didSet { show() } }
 
   override init(frame: NSRect) {
     super.init(frame: frame)
@@ -951,12 +956,12 @@ final class ProCutter: NSObject, NSWindowDelegate {
   @objc private func clearMarks() { (a, b) = (0, 0); keep.selectedSegment = 0; refresh() }
 
   @objc private func reset() {
-    stage.frameView.part = ProPicture.whole
+    stage.frameView.part = ProSource.whole
     if isTube { compromise() } else { refresh() }
   }
 
   /// The upright picture and what is left of it.
-  private var region: ProCut { ProPicture(width: Int(size.width.rounded()), height: Int(size.height.rounded())).cut(stage.frameView.part) }
+  private var region: ProCut { ProSource(width: Int(size.width.rounded()), height: Int(size.height.rounded())).cut(stage.frameView.part) }
 
   private var spans: [ProSpan] {
     let on = a > 0 && b > a
@@ -986,7 +991,7 @@ final class ProCutter: NSObject, NSWindowDelegate {
     let stored = CMVideoFormatDescriptionGetDimensions(track.formatDescriptions[0] as! CMFormatDescription)
     let t = track.preferredTransform, turn = Int((atan2(Double(t.b), Double(t.a)) * 180 / .pi).rounded())
     let shape = Double(track.naturalSize.width / max(1, track.naturalSize.height)) / (Double(stored.width) / Double(max(1, stored.height)))
-    let picture = ProPicture(width: Int(stored.width), height: Int(stored.height), pixel: shape, turn: turn), c = picture.cut(stage.frameView.part)
+    let picture = ProSource(width: Int(stored.width), height: Int(stored.height), pixel: shape, turn: turn), c = picture.cut(stage.frameView.part)
     return "links \(c.x), rechts \(picture.width - c.x - c.w), oben \(c.y), unten \(picture.height - c.y - c.h) · \(ProTube.width) × \(kind.lines), Pixel \(kind.pixel.0):\(kind.pixel.1)"
   }
 

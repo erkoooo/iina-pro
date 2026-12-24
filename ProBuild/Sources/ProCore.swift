@@ -1215,7 +1215,7 @@ struct ProCut: Equatable {
 }
 
 /// A picture as it lies in the file, and how it is seen.
-struct ProPicture: Equatable {
+struct ProSource: Equatable {
   var width: Int, height: Int
   /// Width of one stored pixel divided by its height.
   var pixel = 1.0

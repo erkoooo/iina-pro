@@ -20,17 +20,17 @@ closed() { type_ w "command down" 0.5; local L; L=$(t win | awk '$3>200' | head 
 
 full() {
   echo "== Engine: Vollbild"
-  # The film makes room for the bar. On some test machines the Dock never hides, so it is switched off and the mouse stays beside it.
+  # The film makes room for the bar. On some test machines the Dock never hides, so it is switched off.
   launchctl bootout "gui/$(id -u)/com.apple.Dock.agent" 2>&1; sleep 2; pgrep -x Dock >/dev/null && echo "Dock läuft noch"
   defaults write $ID useLegacyFullScreen -bool true
-  opened "$(new lang.mp4 voll.mp4)"; box voll; OLD="$X $Y $WW $HH"; type_ f "control down, command down" 2.5; t move 700 400; sleep 3; shot engine-voll 700; SH=$(t win voll | awk '{print $4}'); t move 60 $((SH-14)); sleep 1.4; shot engine-voll-leiste 1100
+  opened "$(new lang.mp4 voll.mp4)"; box voll; OLD="$X $Y $WW $HH"; type_ f "control down, command down" 2.5; t move 700 400; sleep 3; shot engine-voll 700; SH=$(t win voll | awk '{print $4}'); t move 760 $((SH-14)); sleep 1.4; shot engine-voll-leiste 1100
   t move 760 $((SH-30)); sleep 0.7; shot engine-voll-tropfen 1100; t move 700 300; sleep 1.8; shot engine-voll-ohne 700; type_ f "control down, command down" 2.5; box voll; want "Fenster nach dem Vollbild" "$X $Y $WW $HH" "$OLD"; closed
   # The same with mpv, for comparison
-  opened "$(new h264.mkv vollmpv.mkv)"; type_ f "control down, command down" 2.5; t move 60 $((SH-14)); sleep 1.4; shot engine-voll-mpv 1100; type_ f "control down, command down" 2.5; closed; fresh; defaults delete $ID useLegacyFullScreen
+  opened "$(new h264.mkv vollmpv.mkv)"; type_ f "control down, command down" 2.5; t move 760 $((SH-14)); sleep 1.4; shot engine-voll-mpv 1100; type_ f "control down, command down" 2.5; closed; fresh; defaults delete $ID useLegacyFullScreen
 }
 # Questions of the system about default apps would take the keyboard away.
 (while sleep 3; do killall CoreServicesUIAgent; done) >/dev/null 2>&1 &
-case "$TITLE" in *"[voll]"*) full; return 0;; *"[original]"*) . ./control.sh; return 0;; *"[schnitt]"*) . ./crop.sh; return 0;; esac
+case "$TITLE" in *"[voll]"*) full; return 0;; *"[original]"*) . ./control.sh; return 0;; *"[neu]"*) . ./neu.sh; return 0;; esac
 
 echo "== Engine: Formate"
 open -a "$APP"; sleep 5
@@ -121,6 +121,7 @@ opened "$(clip h264.mp4)" "$(clip hvc1.mp4)" "$(clip h264.mkv)" "$(clip stumm.mp
 fresh; logs | grep -i "\[e\]\|error" | grep -v "Cannot find\|ytdl" | sort | uniq -c | sort -rn | head -12; story bedienung
 
 full
+. ./neu.sh
 
 echo "== Engine: Vergleich mit QuickTime"
 defaults write $ID pauseWhenOpen -bool true; rm -rf "$HOME/Library/Application Support/$ID/watch_later"

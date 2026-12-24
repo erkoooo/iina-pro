@@ -1,0 +1,119 @@
+# Everything that is new in 1.4: right click, the bar, the file strip, cutting for every size, 4:3 for tube televisions, one movie from the list. Part of engine.sh.
+R="$W/raster"; mkdir -p "$R"
+film() { local E="${3:-mp4}"; mkdir -p "$R/$2"; cp "raster/$1.$E" "$R/$2/$2.$E"; echo "$R/$2/$2.$E"; }
+main_() { read -r X Y WW HH _ <<< "$(t win | awk '$3>200 && $4!=82 && $4!=28{print;exit}')"; }
+size() { ev "set size of window 1 to {$1, $2}"; sleep 0.8; main_; }
+video_() { ev "click menu item \"$2\" of menu 1 of menu item \"$1\" of menu 1 of menu bar item \"Video\" of menu bar 1"; sleep "${3:-1.6}"; }
+custom() { ev 'click menu item (count of menu items of menu 1 of menu item "Crop" of menu 1 of menu bar item "Video" of menu bar 1) of menu 1 of menu item "Crop" of menu 1 of menu bar item "Video" of menu bar 1'; sleep "${1:-1.8}"; }
+PANEL='(first window whose size is {640, 82})'
+press() { ev "click button \"$1\" of $PANEL"; sleep "${2:-1.8}"; }
+values() { lim 12 osascript -e "tell application \"System Events\" to tell process \"IINA Pro\" to get value of every text field of $PANEL" 2>&1 | tr -d ' '; }
+# Types the four numbers like a person: click, select all, write.
+numbers() {
+  local i=0 v P; for v in "$@"; do i=$((i+1)); [ "$v" = - ] && continue
+    P=$(lim 12 osascript -e "tell application \"System Events\" to tell process \"IINA Pro\" to get position of text field $i of $PANEL" 2>&1); t click $(( ${P%%,*} + 26 )) $(( ${P##* } + 11 )); sleep 0.25; type_ a "command down" 0.1; type_ "$v" "" 0.15; key 48 "" 0.2
+  done
+}
+# Compares the window with the part of the film that should be in it: exact <text> <film> <width> <height> <left> <right> <top> <bottom> [photo of the app itself]
+exact() {
+  local N="$1" F_="$2" w=$(($3-$5-$6)) h=$(($4-$7-$8)) P RES; main_
+  if [ -n "$9" ]; then P="$9"; else
+    # The picture lies in the middle of the window.
+    P=/tmp/exact.png; screencapture -x -R"$(python3 -c "
+a=$w/$h;W,H=$WW,$HH
+w,h=(W,W/a) if W/a<=H+1 else (H*a,H)
+print(','.join(str(round(v)) for v in ($X+(W-w)/2,$Y+(H-h)/2,w,min(h,H))))")" $P; fi
+  RES=$(t match "$F_" "$5" "$7" "$w" "$h" "$P"); echo "$N: ${w}x$h, Fenster ${WW}x$HH, $RES"
+  case "$RES" in GENAU*) good "$N";; *) bad "$N"; sips -Z 700 -s format jpeg -s formatOptions 55 "$P" --out "$OUT/daneben.jpg" >/dev/null; echo "@@IMG daneben-$(tr ' /' '__' <<< "$N")"; base64 -b 4000 -i "$OUT/daneben.jpg"; echo "@@END";; esac
+}
+photo_() { type_ s "command down" 2; ls -t "$HOME/Pictures/Screenshots/"* | head -1; }
+
+neu_bedienung() {
+  echo "== Neu: Rechtsklick, Leiste, Dateileiste"
+  opened "$(new lang.mp4 rechts.mp4)"; place 300 200 960 540; box rechts >/dev/null; home
+  t right $((X+400)) $((Y+200)); sleep 0.6; A=$(nr); sleep 0.6; B=$(nr); want "Rechtsklick hält an" "$A" "$B"; shot neu-rechts 700
+  t right $((X+400)) $((Y+200)); sleep 0.6; C=$(nr); [ "$C" != "$B" ] && good "Rechtsklick spielt weiter" || bad "Rechtsklick spielt weiter ($B $C)"
+  # Only the place of the bar itself brings it up.
+  for y in 270 480 516 536; do t move $((X+500)) $((Y+y)); sleep 0.6; S=$(t strip); [ -z "$S" ] && good "Maus im Bild ($y): keine Leiste" || bad "Maus im Bild ($y): Leiste da ($S)"; done; shot neu-clean 700
+  t move $((X+500)) $((Y+HH+22)); sleep 0.6; S=$(t strip); [ -n "$S" ] && good "Maus am Platz der Leiste: $S" || bad "keine Leiste an ihrem Platz"; shot neu-leiste 900
+  t move $((X+500)) $((Y+HH-60)); sleep 0.9; S=$(t strip); [ -z "$S" ] && good "wieder weg" || bad "Leiste bleibt ($S)"
+  # The strip with the files: nothing without a click, there after one click, gone with the next film.
+  tags_() { lim 10 osascript -e 'tell application "System Events" to tell process "IINA Pro" to get exists (first button of window 1 whose name is "Tags")' 2>&1; }
+  files_() { t move $((X+WW-120)) $((Y+${1:-30})); sleep 0.8; tags_; }
+  fresh; opened "$(new lang.mp4 datei.mp4)"; place 300 200 960 540; box datei >/dev/null; home; want "Dateileiste ohne Klick" "$(files_)" false; shot neu-datei-ohne 700
+  t click $((X+300)) $((Y+300)); sleep 0.7; want "Dateileiste nach dem Klick" "$(files_)" true; shot neu-datei-mit 700; t move $((X+200)) $((Y+400)); sleep 1; want "Dateileiste geht wieder weg" "$(tags_)" false; closed
+  for s in Dunkel Hell; do
+    skin "IINA Pro $s"; home; opened "$(new lang.mp4 "breit-$s.mp4")"
+    for w in 960 480 340 285; do place 300 200 $w $((w*9/16)); main_; t move $((X+WW/2)) $((Y+HH+22)); sleep 0.6; part "neu-$s-$w" "$X,$((Y+HH-20)),$WW,60" 960; done; closed
+  done
+}
+
+neu_schnitt() {
+  echo "== Neu: Zuschneiden"
+  # name, film, its size, window, left right top bottom
+  opened "$(film r1890x1070 frei)"; size 945 535; home; exact "ganzes Bild" "$R/frei/frei.mp4" 1890 1070 0 0 0 0; custom; shot neu-rahmen 1100; t win | head -4
+  ev "get {name of every button, value of every text field} of $PANEL"; numbers 200 100 60 0; echo "Felder: $(values)"; shot neu-rahmen-zahlen 900; press Fertig; exact "mit Zahlen" "$R/frei/frei.mp4" 1890 1070 200 100 60 0; shot neu-schnitt 900; since | grep -i "added video filter" | tail -2 | cut -c1-160
+  A="$X $Y $WW $HH"; custom; want "alter Zuschnitt steht im Rahmen" "$(values)" "200,100,60,0"; press Abbrechen; main_; want "Fenster nach Abbrechen" "$X $Y $WW $HH" "$A"; exact "nach Abbrechen" "$R/frei/frei.mp4" 1890 1070 200 100 60 0
+  custom; numbers 0 0 0 300; press Fertig; exact "zweiter Zuschnitt" "$R/frei/frei.mp4" 1890 1070 0 0 0 300
+  custom; key 53 "" 1.8; exact "nach Escape" "$R/frei/frei.mp4" 1890 1070 0 0 0 300; custom; press Alles 0.4; press Fertig; exact "wieder alles" "$R/frei/frei.mp4" 1890 1070 0 0 0 0
+  # With the mouse, right at the edge of the window
+  custom; main_; t drag $((X+1)) $((Y+HH/2)) $((X+101)) $((Y+HH/2)); t drag $((X+WW/2)) $((Y+1)) $((X+WW/2)) $((Y+51)); t drag $((X+WW-2)) $((Y+HH-2)) $((X+WW-152)) $((Y+HH-82)); sleep 0.4; V=$(values); echo "gezogen: $V"; shot neu-gezogen 900
+  IFS=, read -r a b c d <<< "$V"; [ "${a:-0}" -gt 180 ] && [ "${b:-0}" -gt 280 ] && [ "${c:-0}" -gt 80 ] && [ "${d:-0}" -gt 140 ] && good "an allen Seiten gezogen" || bad "Ziehen ($V)"
+  t drag $((X+WW/2)) $((Y+HH/2)) $((X+WW/2+40)) $((Y+HH/2+20)); sleep 0.3; echo "verschoben: $(values)"; IFS=, read -r a b c d <<< "$(values)"; key 36 "" 1.8; exact "mit der Maus" "$R/frei/frei.mp4" 1890 1070 "$a" "$b" "$c" "$d"
+  while read -r n C <&4; do video_ Crop "$n"; exact "Menü $n" "$R/frei/frei.mp4" 1890 1070 $C; done 4<<'L'
+4:3 232 232 0 0
+1:1 410 410 0 0
+2.35:1 0 0 132 134
+16:9 0 0 4 4
+None 0 0 0 0
+L
+  # So thin that it crashed before
+  custom; numbers 0 0 0 1069; echo "hauchdünn: $(values)"; press Fertig; main_; echo "Fenster $WW x $HH"; shot neu-duenn 700; custom; numbers 1889 0 0 0; press Fertig; shot neu-schmal 700; pgrep -x "IINA Pro" >/dev/null && good "hauchdünn ohne Absturz" || bad "Absturz bei hauchdünn"; type_ w "command down" 1
+  while read -r N F_ SW SH FW FH L_ R_ T_ B_ <&4; do
+    opened "$(film "$F_" "$N")"; size "$FW" "$FH"; home; exact "$N ganz" "$R/$N/$N.mp4" "$SW" "$SH" 0 0 0 0; custom; main_; echo "$N: Fenster beim Zuschneiden ${WW}x$HH"; numbers "$L_" "$R_" "$T_" "$B_"; echo "Felder: $(values)"; shot "neu-$N" 700; press Fertig; exact "$N" "$R/$N/$N.mp4" "$SW" "$SH" "$L_" "$R_" "$T_" "$B_"; type_ w "command down" 1
+  done 4<<'L'
+hochkant r1080x1920 1080 1920 304 540 100 40 200 300
+gedreht gedreht 1080 1920 304 540 90 30 400 200
+pal r720x576 1024 576 900 506 120 60 50 26
+winzig klein 64 48 320 240 16 8 10 4
+mini mini 320 180 640 360 100 20 6 40
+breit breit 2560 400 1280 200 700 300 20 100
+hoch hoch 400 2000 160 800 20 60 500 700
+uhd uhd 3840 2160 960 540 1000 200 300 900
+klein r1890x1070 1890 1070 285 161 300 500 200 100
+gross r1890x1070 1890 1070 1700 962 10 700 30 6
+L
+  echo "-- der Zuschnitt gehört nur zu diesem Video"
+  A=$(film r1890x1070 liste-1); B=$(film r1080x1920 liste-2); mark; open -a "$APP" "$A" "$B"; sleep 4; size 945 535; video_ Crop 1:1; exact "erstes Video" "$A" 1890 1070 410 410 0 0; key 124 "command down" 2.5; exact "nächstes Video ist ganz" "$B" 1080 1920 0 0 0 0
+  key 123 "command down" 2.5; main_; echo "zurück beim ersten: Fenster ${WW}x$HH"; shot neu-liste-zurueck 700; type_ w "command down" 1
+  opened "$(film mini neues)"; exact "neu geöffnetes Video ist ganz" "$R/neues/neues.mp4" 320 180 0 0 0 0; type_ w "command down" 1
+  echo "-- mpv"
+  while read -r N SW SH REF C <&4; do
+    opened "$(film "${N%.*}" "mpv-${N%%.*}" "${N##*.}")"; sleep 1; size 900 $((900*SH/SW)); custom; numbers $C; echo "Felder: $(values)"; press Fertig 2.5; main_; echo "$N: $(said) Fenster ${WW}x$HH"; since | grep -i "added video filter" | tail -1 | cut -c1-170
+    P=$(photo_); sips -g pixelWidth -g pixelHeight "$P" | tail -2 | tr '\n' ' '; echo; exact "$N" "raster/$REF" $SW $SH $C "$P"; type_ w "command down" 1
+  done 4<<'L'
+r1890x1070.mkv 1890 1070 r1890x1070.mp4 200 100 60 40
+r720x576.mkv 1024 576 r720x576.mp4 120 60 50 26
+ungerade.webm 853 479 ungerade.webm.png 100 53 30 79
+L
+  echo "-- im Vollbild"
+  opened "$(film r1890x1070 voll-schnitt)"; type_ f "control down, command down" 4; custom; shot neu-voll 900; numbers 200 200 0 0; press Fertig; shot neu-voll-danach 700; type_ f "control down, command down" 4; exact "nach dem Vollbild" "$R/voll-schnitt/voll-schnitt.mp4" 1890 1070 200 200 0 0; type_ w "command down" 1
+}
+
+neu_roehre() {
+  echo "== Neu: Crop & Cut und 4:3"
+  opened "$(film r1890x1070 roehre)"; type_ c "command down, shift down" 3; shot neu-cut 1150; t win | head -3
+  ev 'click radio button "4:3 für Röhre" of radio group 1 of window 1'; sleep 1; shot neu-roehre 1150; key 49 "" 1.5; shot neu-roehre-laeuft 900; key 49 "" 0.4
+  ev 'click button "Echtes 4:3" of window 1'; sleep 0.6; shot neu-roehre-echt 900; ev 'click button "Kompromiss" of window 1'; sleep 0.5; ev 'click button "Kopieren" of window 1'; sleep 0.4; echo "kopiert: $(pbpaste)"
+  ev 'click button "Speichern" of window 1'; for i in $(seq 1 60); do sleep 2; ls "$K"/*PAL*.mp4 >/dev/null 2>&1 && break; done; shot neu-roehre-fertig 700; ls -la "$K"; for f in "$K"/*PAL*.mp4; do echo "$f: $(t info "$f")"; done
+  t info "$K/roehre – 4x3 PAL.mp4" | grep -q "720x576 gezeigt 768x576" && good "Datei für die Röhre" || bad "Datei für die Röhre"
+  ev 'click radio button "480p NTSC" of radio group 1 of window 1'; ev 'click radio button "Frei zuschneiden" of radio group 1 of window 1'; sleep 0.6; shot neu-cut-frei 900; type_ w "command down" 1; type_ w "command down" 1; fresh
+}
+
+neu_liste() {
+  echo "== Neu: Liste zusammenfügen"
+  open -a "$APP" "$(film mini m-1)" "$(film r1080x1920 m-2)" "$(film r1890x1070 m-3)"; sleep 5; type_ p "command down, shift down" 2; shot neu-liste 900
+  ev 'click (first button of window 1 whose name is "Liste zusammenfügen")'; sleep 1; for i in $(seq 1 90); do sleep 2; ls "$K"/merged-*.mp4 >/dev/null 2>&1 && break; done; shot neu-liste-fertig 700; ls -la "$K"; for f in "$K"/merged-*.mp4; do echo "$f: $(t info "$f" | tr '\n' ' ')"; done
+  F_=$(ls "$K"/merged-*.mp4 | head -1); [[ "$(basename "$F_")" =~ ^merged-[0-9][0-9]\.[0-9][0-9]\.[0-9][0-9]-[0-9][0-9]\.[0-9][0-9]h\.mp4$ ]] && good "Name $(basename "$F_")" || bad "Name $(basename "$F_")"; type_ w "command down" 1; fresh
+}
+case "$TITLE" in *"[nur"*) for i in bedienung schnitt roehre liste; do case "$TITLE" in *"[nur $i]"*) neu_$i;; esac; done;; *) neu_bedienung; neu_schnitt; neu_roehre; neu_liste;; esac

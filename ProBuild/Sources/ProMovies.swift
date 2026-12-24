@@ -44,7 +44,7 @@ final class ProWriter {
     lock.unlock()
   }
 
-  func canWrite(_ settings: [String: Any], _ type: AVMediaType) -> Bool { writer.canApply(outputSettings: settings, forMediaType: type) }
+  func canWrite(_ settings: [String: Any], _ type: AVFoundation.AVMediaType) -> Bool { writer.canApply(outputSettings: settings, forMediaType: type) }
 
   func add(_ input: AVAssetWriterInput) throws {
     input.expectsMediaDataInRealTime = false
