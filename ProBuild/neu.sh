@@ -91,6 +91,10 @@ L
   A=$(film r1890x1070 liste-1); B=$(film r1080x1920 liste-2); mark; open -a "$APP" "$A" "$B"; sleep 4; size 945 535; video_ Crop 1:1; exact "erstes Video" "$A" 1890 1070 410 410 0 0; key 124 "command down" 2.5; exact "nächstes Video ist ganz" "$B" 1080 1920 0 0 0 0
   key 123 "command down" 2.5; main_; echo "zurück beim ersten: Fenster ${WW}x$HH"; shot neu-liste-zurueck 700; type_ w "command down" 1
   opened "$(film mini neues)"; exact "neu geöffnetes Video ist ganz" "$R/neues/neues.mp4" 320 180 0 0 0 0; type_ w "command down" 1
+  echo "-- nach dem Beenden"
+  opened "$(film r1890x1070 sitzung)"; size 945 535; custom; numbers 300 200 100 50; press Fertig; main_; A="$WW $HH"; fresh; open -a "$APP"; sleep 6; main_; want "Fenster nach dem Neustart" "$WW $HH" "$A"; exact "Zuschnitt nach dem Neustart" "$R/sitzung/sitzung.mp4" 1890 1070 300 200 100 50; type_ w "command down" 1
+  echo "-- vom Benutzer gedreht und gespiegelt"
+  opened "$(film r1890x1070 quer)"; size 945 535; video_ Rotation "90°"; video_ Flip "Horizontal (Mirror)"; shot neu-dreh-0 600; custom; numbers 100 300 200 500; echo "Felder: $(values)"; shot neu-dreh-1 600; press Fertig; shot neu-dreh-2 600; custom; echo "Felder: $(values)"; press Abbrechen; video_ Rotation "0°"; video_ Flip "Horizontal (Mirror)"; shot neu-dreh-3 600; type_ w "command down" 1
   echo "-- mpv"
   while read -r N SW SH REF C <&4; do
     opened "$(film "${N%.*}" "mpv-${N%%.*}" "${N##*.}")"; sleep 1; size 900 $((900*SH/SW)); custom; numbers $C; echo "Felder: $(values)"; press Fertig 2.5; main_; echo "$N: $(said) Fenster ${WW}x$HH"; since | grep -i "added video filter" | tail -1 | cut -c1-170
