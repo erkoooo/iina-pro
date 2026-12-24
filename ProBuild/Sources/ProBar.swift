@@ -60,6 +60,25 @@ extension NSColor {
 
 // MARK: - Drawing
 
+/// The light glass, four versions of the same idea. The numbers are those of the sketch.
+struct ProLight {
+  struct Tone { var colour: UInt32, alpha: CGFloat }
+  var top: Tone, middle: Tone, bottom: Tone, glow: Tone
+  /// The shine at its upper and lower edge, and its share of the height.
+  var shine: (CGFloat, CGFloat), height: CGFloat
+  var rim: (CGFloat, CGFloat)
+
+  static let gloss = ProLight(top: Tone(colour: 0xBCC8E8, alpha: 0.8), middle: Tone(colour: 0x7082B6, alpha: 0.74), bottom: Tone(colour: 0x8CB0E2, alpha: 0.82),
+                              glow: Tone(colour: 0xC8E2FF, alpha: 0.7), shine: (0.66, 0.06), height: 0.45, rim: (1, 0.6))
+  static let aqua = ProLight(top: Tone(colour: 0xBED8FC, alpha: 0.74), middle: Tone(colour: 0x5C92DE, alpha: 0.62), bottom: Tone(colour: 0x7ED4FC, alpha: 0.8),
+                             glow: Tone(colour: 0xC4F4FF, alpha: 0.85), shine: (0.74, 0.06), height: 0.45, rim: (1, 0.8))
+  static let blue = ProLight(top: Tone(colour: 0x80B8F8, alpha: 0.86), middle: Tone(colour: 0x1C68DC, alpha: 0.84), bottom: Tone(colour: 0x54C4FF, alpha: 0.94),
+                             glow: Tone(colour: 0xBEF4FF, alpha: 0.9), shine: (0.8, 0.1), height: 0.45, rim: (1, 0.75))
+  static let water = ProLight(top: Tone(colour: 0xE2ECFF, alpha: 0.3), middle: Tone(colour: 0x96B0E2, alpha: 0.2), bottom: Tone(colour: 0xB0E6FF, alpha: 0.42),
+                              glow: Tone(colour: 0xA0EBFF, alpha: 0.75), shine: (0.62, 0.02), height: 0.36, rim: (1, 0.9))
+  static let current = aqua
+}
+
 enum ProGlass {
   enum Icon: String {
     case play = "M 7 4.6 L 7 19.4 C 7 20.6 8.3 21.3 9.3 20.7 L 20.5 13.3 C 21.4 12.7 21.4 11.3 20.5 10.7 L 9.3 3.3 C 8.3 2.7 7 3.4 7 4.6 Z"
@@ -134,17 +153,26 @@ enum ProGlass {
       }
       return
     }
-    let a: CGFloat = blurred ? 0.8 : 1
-    gradient([(NSColor(pro: 0xA9AFC4, a), 0), (NSColor(pro: 0x7F869C, a), 1)], shape, 90)
+    // Clear light glass like water: bright at the edges, a shine on the upper half and light that gathers at the bottom.
+    let look = ProLight.current, a: CGFloat = blurred ? 1 : 1.35
+    func tone(_ c: ProLight.Tone) -> NSColor { NSColor(pro: c.colour, min(1, c.alpha * a)) }
+    gradient([(tone(look.top), 0), (tone(look.middle), 0.5), (tone(look.bottom), 1)], shape, 90)
     NSGraphicsContext.saveGraphicsState()
     shape.addClip()
-    let rim = NSBezierPath(roundedRect: r.insetBy(dx: 0.5, dy: 0.5), xRadius: r.height / 2, yRadius: r.height / 2)
-    rim.lineWidth = 1
-    NSColor(white: 1, alpha: 0.38).setStroke()
-    rim.stroke()
-    NSRect(x: r.minX, y: r.minY, width: r.width, height: r.height / 2).clip()
-    NSColor(white: 1, alpha: 0.75).setStroke()
-    rim.stroke()
+    let glow = NSColor(pro: look.glow.colour, look.glow.alpha), deep: CGFloat = 9
+    NSGradient(colors: [glow.withAlphaComponent(0), glow.withAlphaComponent(look.glow.alpha * 0.32), glow], atLocations: [0, 0.55, 1], colorSpace: .sRGB)?
+      .draw(in: NSRect(x: r.minX, y: r.maxY - deep, width: r.width, height: deep), angle: 90)
+    let shine = NSRect(x: r.minX + 7, y: r.minY + 1.6, width: max(1, r.width - 14), height: r.height * look.height)
+    gradient([(NSColor(white: 1, alpha: look.shine.0), 0), (NSColor(white: 1, alpha: look.shine.1), 1)],
+             NSBezierPath(roundedRect: shine, xRadius: min(9, shine.height / 2), yRadius: min(9, shine.height / 2)), 90)
+    NSGraphicsContext.restoreGraphicsState()
+    NSGraphicsContext.saveGraphicsState()
+    let ring = NSBezierPath(roundedRect: r, xRadius: r.height / 2, yRadius: r.height / 2), inner = r.insetBy(dx: 1, dy: 1)
+    ring.append(NSBezierPath(roundedRect: inner, xRadius: inner.height / 2, yRadius: inner.height / 2))
+    ring.windingRule = .evenOdd
+    ring.addClip()
+    NSGradient(colors: [NSColor(white: 1, alpha: look.rim.0), NSColor(white: 1, alpha: 0.2), NSColor(white: 1, alpha: look.rim.1)], atLocations: [0, 0.45, 1], colorSpace: .sRGB)?
+      .draw(in: r, angle: 90)
     NSGraphicsContext.restoreGraphicsState()
   }
 
@@ -251,7 +279,7 @@ final class ProBarView: NSView {
   private var hold = Date.distantPast
   private var fade: Timer?
   private var area: NSTrackingArea?
-  private let font = NSFont.monospacedDigitSystemFont(ofSize: 12.5, weight: .medium)
+  private var font: NSFont { .monospacedDigitSystemFont(ofSize: images ? 12.5 : 11 + 1.5 * ProBarPlan.room(bounds.width), weight: .medium) }
 
   init(images: Bool) {
     self.images = images
@@ -269,6 +297,13 @@ final class ProBarView: NSView {
   private func places() -> [(part: Part, rect: NSRect)] {
     let h = bounds.height, w = bounds.width
     var result = [(part: Part, rect: NSRect)]()
+    if !images {
+      let p = plan
+      for (part, span) in [(Part.previous, p.previous), (.play, p.play), (.next, p.next), (.speaker, p.speaker), (.volume, p.volume), (.time, p.time)] {
+        result.append((part, NSRect(x: span.x, y: 0, width: span.width, height: h)))
+      }
+      return result
+    }
     var x: CGFloat = 11
     func add(_ part: Part, _ width: CGFloat) {
       result.append((part, NSRect(x: x, y: 0, width: width, height: h)))
@@ -277,29 +312,28 @@ final class ProBarView: NSView {
     add(.previous, 27)
     add(.play, 29)
     add(.next, 27)
-    if images {
-      var right = w - 11
-      for (part, width) in [(Part.music, CGFloat(33)), (.duration, 46), (.effect, 58)] {
-        right -= width
-        result.append((part, NSRect(x: right, y: 0, width: width, height: h)))
-        right -= 9
-      }
-      return result
+    var right = w - 11
+    for (part, width) in [(Part.music, CGFloat(33)), (.duration, 46), (.effect, 58)] {
+      right -= width
+      result.append((part, NSRect(x: right, y: 0, width: width, height: h)))
+      right -= 9
     }
-    add(.speaker, 27)
-    if w >= 440 { add(.volume, 97) }
-    let left = x + 14 + clock
-    let end = w - (w >= 330 ? clock + 14 : 14)
-    if end - left > 20 { result.append((.time, NSRect(x: left, y: 0, width: end - left, height: h))) }
     return result
   }
-  private var clock: CGFloat { state.length >= 3600 ? 60 : 42 }
+
+  /// The places in the bar of a video.
+  private var plan: ProBarPlan {
+    let text = String(ProGlass.time(state.length).map { $0.isNumber ? "0" : $0 }), font = self.font
+    func wide(_ s: String) -> CGFloat { ceil((s as NSString).size(withAttributes: [.font: font]).width) + 1 }
+    return ProBarPlan(width: bounds.width, clock: wide(text), rest: wide("−" + text))
+  }
 
   func rect(of part: Part) -> NSRect? { places().first { $0.part == part }?.rect }
 
   private func track(_ part: Part) -> NSRect? {
     guard let r = rect(of: part) else { return nil }
-    return NSRect(x: r.minX + 6, y: r.midY - 1.5, width: max(1, r.width - 12), height: 3)
+    let free = plan.inset
+    return NSRect(x: r.minX + free, y: r.midY - 1.5, width: max(1, r.width - 2 * free), height: 3)
   }
 
   private var shownPosition: Double { dragged == .time || Date() < hold ? target : state.position }
@@ -307,7 +341,15 @@ final class ProBarView: NSView {
   override func draw(_ dirtyRect: NSRect) {
     let dark = ProSkin.isDark
     ProGlass.capsule(bounds, dark: dark, blurred: blurred)
-    let white = NSColor(white: 1, alpha: 0.96), y = bounds.midY
+    let white = NSColor(white: 1, alpha: 0.96), y = bounds.midY, room = images ? 1 : ProBarPlan.room(bounds.width), small = 12 + 3 * room, large = 13.5 + 3.5 * room
+    if !dark {
+      // White on bright glass needs a fine edge.
+      let edge = NSShadow()
+      edge.shadowColor = NSColor(pro: 0x05143C, 0.6)
+      edge.shadowBlurRadius = 1.2
+      edge.shadowOffset = NSSize(width: 0, height: -0.6)
+      edge.set()
+    }
     func center(_ part: Part) -> NSPoint? { rect(of: part).map { NSPoint(x: $0.midX, y: y) } }
     func glow(_ part: Part) {
       guard hovered == part || state.open == part, let r = rect(of: part) else { return }
@@ -317,9 +359,9 @@ final class ProBarView: NSView {
       else { NSColor(white: 1, alpha: open ? 0.3 : 0.14).setFill(); pill.fill() }
     }
     for part in [Part.previous, .play, .next, .speaker, .effect, .duration, .music] { glow(part) }
-    if let c = center(.previous) { ProGlass.draw(.next, c, 15, white, mirror: true) }
-    if let c = center(.play) { ProGlass.draw(state.playing ? .pause : .play, c, 17, white) }
-    if let c = center(.next) { ProGlass.draw(.next, c, 15, white) }
+    if let c = center(.previous) { ProGlass.draw(.next, c, small, white, mirror: true) }
+    if let c = center(.play) { ProGlass.draw(state.playing ? .pause : .play, c, large, white) }
+    if let c = center(.next) { ProGlass.draw(.next, c, small, white) }
     func divider(_ x: CGFloat) {
       NSColor(white: 1, alpha: 0.32).setFill()
       NSRect(x: x, y: y - 7, width: 1, height: 14).fill()
@@ -337,9 +379,9 @@ final class ProBarView: NSView {
     }
     if let c = center(.speaker) {
       let tone = state.silent ? NSColor(white: 1, alpha: 0.4) : white
-      ProGlass.draw(.speaker, c, 17, tone)
+      ProGlass.draw(.speaker, c, large, tone)
       let quiet = state.muted || state.silent || state.volume <= 0
-      ProGlass.draw(quiet ? .cross : .waves, c, 17, tone, line: 1.9)
+      ProGlass.draw(quiet ? .cross : .waves, c, large, tone, line: 1.9)
     }
     func line(_ r: NSRect, _ part: Double) {
       let full = NSBezierPath(roundedRect: r, xRadius: 1.5, yRadius: 1.5)
@@ -354,19 +396,18 @@ final class ProBarView: NSView {
       let v = state.muted ? 0 : state.volume
       line(r, v)
       let big = dragged == .volume
-      ProGlass.drop(NSPoint(x: r.minX + r.width * CGFloat(v), y: y), NSSize(width: big ? 28 : 24, height: big ? 18 : 16), drops[.volume] ?? 0)
+      let size = 1 - 0.2 * (1 - room)
+      ProGlass.drop(NSPoint(x: r.minX + r.width * CGFloat(v), y: y), NSSize(width: (big ? 28 : 24) * size, height: (big ? 18 : 16) * size), drops[.volume] ?? 0)
     }
-    if let last = rect(of: .volume) ?? rect(of: .speaker) {
-      divider(last.maxX + 4)
-      ProGlass.text(ProGlass.time(shownPosition), NSRect(x: last.maxX + 13, y: 0, width: clock, height: bounds.height), font, white)
-    }
+    let plan = self.plan
+    divider(plan.divider)
+    ProGlass.text(ProGlass.time(shownPosition), NSRect(x: plan.clock, y: 0, width: plan.time.x - plan.clock, height: bounds.height), font, white, .left, .byClipping)
     guard let r = track(.time) else { return }
     let part = state.length > 0 ? shownPosition / state.length : 0
     line(r, part)
-    if bounds.width >= 330 {
+    if let edge = plan.rest {
       let rest = max(0, state.length - shownPosition)
-      ProGlass.text("−" + ProGlass.time(rest), NSRect(x: bounds.maxX - clock - 16, y: 0, width: clock, height: bounds.height), font,
-                    NSColor(white: 1, alpha: 0.9), .right)
+      ProGlass.text("−" + ProGlass.time(rest), NSRect(x: plan.time.end, y: 0, width: edge - plan.time.end, height: bounds.height), font, white, .right, .byClipping)
     }
     if state.length > 0 {
       for (value, name) in [(state.a, "A"), (state.b, "B")] where value > 0 {
@@ -379,7 +420,7 @@ final class ProBarView: NSView {
       }
     }
     let big = dragged == .time
-    ProGlass.drop(NSPoint(x: r.minX + r.width * CGFloat(max(0, min(1, part))), y: y), NSSize(width: big ? 44 : 36, height: big ? 24 : 19), drops[.time] ?? 0)
+    ProGlass.drop(NSPoint(x: r.minX + r.width * CGFloat(max(0, min(1, part))), y: y), NSSize(width: (big ? 44 : 36) - 10 * (1 - room), height: (big ? 24 : 19) - 3 * (1 - room)), drops[.time] ?? 0)
   }
 
   // MARK: Mouse
@@ -528,6 +569,11 @@ final class ProBarHost: NSObject {
   private var panel: ProBarPanel?
   private var timer: Timer?
   private var outside: Date?
+  /// Since when the mouse is where the bar belongs.
+  private var entered: Date?
+  /// Where the mouse stood still until the bar went away in full screen.
+  private var rested: NSPoint?
+  private var scout: Timer?
   private var lastMove = Date()
   private var lastPoint = NSPoint.zero
   private var original: NSRect?
@@ -546,11 +592,16 @@ final class ProBarHost: NSObject {
       observers.append(center.addObserver(forName: name, object: window, queue: nil) { [weak self] _ in self?.follow() })
     }
     observers.append(center.addObserver(forName: .proSkinChanged, object: nil, queue: .main) { [weak self] _ in self?.bar.needsDisplay = true })
+    let next = Timer(timeInterval: 1 / 20, repeats: true) { [weak self] _ in self?.mouseMoved() }
+    next.tolerance = 0.01
+    RunLoop.main.add(next, forMode: .common)
+    scout = next
   }
 
   deinit {
     observers.forEach { NotificationCenter.default.removeObserver($0) }
     timer?.invalidate()
+    scout?.invalidate()
     panel?.orderOut(nil)
   }
 
@@ -561,27 +612,55 @@ final class ProBarHost: NSObject {
     shown && overlay && bar.superview != nil && bar.bounds.contains(bar.convert(event.locationInWindow, from: nil))
   }
 
-  /// The lowest part of the window that can be seen. The Dock may cover the real lower edge.
-  private func lower(_ height: CGFloat) -> NSRect {
-    guard let w = window else { return .zero }
-    let f = w.frame
-    var base = f.minY
-    if !fullscreen(), let area = (w.screen ?? NSScreen.main)?.visibleFrame { base = max(base, min(area.minY, f.maxY - f.height * 0.4)) }
-    return NSRect(x: f.minX, y: base, width: f.width, height: min(height, f.height * 0.4))
+  /// The bar inside a full screen window: in the black border, if that is high enough.
+  private func inner(_ size: NSSize) -> NSRect {
+    let free = border(), width = min(1100, size.width - 40)
+    return NSRect(x: (size.width - width) / 2, y: free >= ProBarView.height + 12 ? (free - ProBarView.height) / 2 : Self.gap, width: width, height: ProBarView.height)
   }
 
-  /// Call for every mouse movement inside the window.
+  /// Only here does the mouse bring up the bar: where the bar itself lies, never over the picture.
+  private var zone: NSRect {
+    guard let w = window else { return .zero }
+    let f = w.frame
+    if fullscreen() {
+      let place = inner(w.contentView?.bounds.size ?? f.size)
+      return NSRect(x: f.minX + place.minX, y: f.minY, width: place.width, height: place.maxY + 4)
+    }
+    let place = NSRect(x: f.minX, y: f.minY - Self.gap - ProBarView.height, width: f.width, height: ProBarView.height + 3)
+    guard let area = (w.screen ?? NSScreen.main)?.visibleFrame, place.minY < area.minY - 0.5 else { return place }
+    // There is no space below the window, so its lowest visible edge has to do.
+    let edge = max(f.minY, area.minY)
+    return NSRect(x: f.minX, y: area.minY, width: f.width, height: edge - area.minY + 8)
+  }
+
+  /// Another window may lie over the place of the bar.
+  private func covered(_ point: NSPoint) -> Bool {
+    guard let w = window else { return true }
+    let top = NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0)
+    guard top > 0, top != w.windowNumber else { return false }
+    let above = CGWindowListCopyWindowInfo([.optionOnScreenAboveWindow, .excludeDesktopElements], CGWindowID(w.windowNumber)) as? [[String: Any]] ?? []
+    return above.contains { ($0[kCGWindowNumber as String] as? Int) == top }
+  }
+
+  /// Looks for the mouse. Outside of the window it sends no events.
   func mouseMoved() {
-    guard !shown, let w = window, ready(), w.isVisible, !w.isMiniaturized, NSEvent.pressedMouseButtons == 0 else { return }
+    guard !shown, !moving, let w = window, w.isVisible, !w.isMiniaturized, w.isOnActiveSpace, NSEvent.pressedMouseButtons == 0 else { entered = nil; return }
     let point = NSEvent.mouseLocation
-    guard lower(64).contains(point), NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0) == w.windowNumber else { return }
-    show()
+    if let rested = rested {
+      if rested == point { return }
+      self.rested = nil
+    }
+    guard zone.contains(point), ready(), !covered(point) else { entered = nil; return }
+    // A mouse that only passes by changes nothing.
+    guard let since = entered else { entered = Date(); return }
+    if Date().timeIntervalSince(since) > 0.03 { show() }
   }
 
   func show() {
     guard !shown, !moving, let w = window else { return }
     shown = true
     outside = nil
+    entered = nil
     lastMove = Date()
     overlay = fullscreen()
     bar.forgetMouse()
@@ -599,14 +678,11 @@ final class ProBarHost: NSObject {
 
   private func showInside(_ w: NSWindow) {
     guard let content = w.contentView else { return }
-    let size = content.bounds.size, free = border()
-    let width = min(1100, size.width - 40)
-    let roomy = free >= ProBarView.height + 12
-    let y = roomy ? (free - ProBarView.height) / 2 : Self.gap
+    let size = content.bounds.size, place = inner(size), roomy = border() >= ProBarView.height + 12
     bar.removeFromSuperview()
     bar.blurred = false
     content.addSubview(bar, positioned: .above, relativeTo: nil)
-    bar.frame = NSRect(x: (size.width - width) / 2, y: content.isFlipped ? size.height - y - ProBarView.height : y, width: width, height: ProBarView.height)
+    bar.frame = NSRect(x: place.minX, y: content.isFlipped ? size.height - place.maxY : place.minY, width: place.width, height: place.height)
     reserve(roomy ? 0 : Self.need + 4)
   }
 
@@ -693,15 +769,15 @@ final class ProBarHost: NSObject {
       placed = nil
       makeRoom()
     }
-    var inside = lower(100).contains(point)
-    if !overlay, let p = panel { inside = inside || p.frame.insetBy(dx: -14, dy: -12).contains(point) }
+    let inside = overlay ? zone.insetBy(dx: -10, dy: -6).contains(point) : panel.map { $0.frame.insetBy(dx: -8, dy: -Self.gap).contains(point) } ?? false
     if overlay, !busy, Date().timeIntervalSince(lastMove) > 3 {
       NSCursor.setHiddenUntilMouseMoves(true)
+      rested = point
       hide()
       return
     }
     if inside || busy || moving { outside = nil; return }
-    if let since = outside { if Date().timeIntervalSince(since) > 0.3 { hide() } } else { outside = Date() }
+    if let since = outside { if Date().timeIntervalSince(since) > 0.2 { hide() } } else { outside = Date() }
   }
 
   func hide() {

@@ -6,6 +6,11 @@ func check(_ ok: Bool, _ what: String) {
   print("OK: " + what)
 }
 
+func fail(_ what: String) -> Never {
+  print("error: Test fehlgeschlagen: " + what)
+  exit(1)
+}
+
 func wait(_ job: ProTask) -> Result<URL, Error> {
   var result: Result<URL, Error>?
   job.start(progress: { _ in }) { result = $0 }
@@ -82,18 +87,18 @@ func calculations() {
       cuts += 1
       let inside = cut.x >= 0 && cut.y >= 0 && cut.w >= min(16, w / 2 * 2) && cut.h >= min(16, h / 2 * 2) && cut.x + cut.w <= w && cut.y + cut.h <= h
       let even = cut.x % 2 == 0 && cut.y % 2 == 0 && cut.w % 2 == 0 && cut.h % 2 == 0
-      guard inside, even, ProCut(cut.text) == cut else { check(false, "Zuschnitt \(picture) \(part) -> \(cut)") }
+      guard inside, even, ProCut(cut.text) == cut else { fail("Zuschnitt \(picture) \(part) -> \(cut)") }
       let (ax, ay) = seen(Double(cut.x), Double(cut.y)), (bx, by) = seen(Double(cut.x + cut.w), Double(cut.y + cut.h))
       let back = picture.part(cut), exact = CGRect(x: min(ax, bx), y: min(ay, by), width: abs(ax - bx), height: abs(ay - by))
       let same = abs(back.minX - exact.minX) < 1e-9 && abs(back.minY - exact.minY) < 1e-9 && abs(back.width - exact.width) < 1e-9 && abs(back.height - exact.height) < 1e-9
       let tx = 2.1 / Double(turn % 180 == 0 ? w : h), ty = 2.1 / Double(turn % 180 == 0 ? h : w)
       let small = part.width * CGFloat(turn % 180 == 0 ? w : h) < 20 || part.height * CGFloat(turn % 180 == 0 ? h : w) < 20
       let near = abs(exact.minX - part.minX) < tx && abs(exact.minY - part.minY) < ty && abs(exact.maxX - part.maxX) < tx && abs(exact.maxY - part.maxY) < ty
-      guard same, near || small else { check(false, "Stelle \(picture) \(part) -> \(cut) \(exact)") }
-      if round == 0 { guard picture.isWhole(cut) else { check(false, "ganzes Bild \(picture) \(cut)") } }
+      guard same, near || small else { fail("Stelle \(picture) \(part) -> \(cut) \(exact)") }
+      if round == 0, !picture.isWhole(cut) { fail("ganzes Bild \(picture) \(cut)") }
       if round == 2, !small {
         let got = exact.width * picture.seen.width / (exact.height * picture.seen.height), want = part.width * picture.seen.width / (part.height * picture.seen.height)
-        guard abs(got / want - 1) < 0.2 else { check(false, "Form \(picture) \(got) statt \(want)") }
+        guard abs(got / want - 1) < 0.2 else { fail("Form \(picture) \(got) statt \(want)") }
       }
     }
   } } } }
@@ -106,7 +111,7 @@ func calculations() {
   check(ProTube.side(CGSize(width: 1890, height: 1070), stretch: 0) == 232, "1890 × 1070: echtes 4:3 bei 232")
   for size in [full, CGSize(width: 1080, height: 1920), CGSize(width: 2560, height: 1080), CGSize(width: 640, height: 480), CGSize(width: 1000, height: 1000)] {
     let side = ProTube.side(size, stretch: 0), left = ProTube.stretch(size, ProTube.edges(size, side)), some = ProTube.compromise(size)
-    guard abs(left) < 0.006, some <= side, abs(ProTube.stretch(size, ProTube.edges(size, some))) < 0.07 else { check(false, "4:3 aus \(size): \(side) \(left) \(some)") }
+    guard abs(left) < 0.006, some <= side, abs(ProTube.stretch(size, ProTube.edges(size, some))) < 0.07 else { fail("4:3 aus \(size): \(side) \(left) \(some)") }
   }
   check(ProTube.allCases.allSatisfy { abs(Double(ProTube.width * $0.pixel.0) / Double($0.lines * $0.pixel.1) - ProTube.shape) < 1e-9 }, "576 und 480 Zeilen füllen genau 4:3")
 
@@ -114,7 +119,7 @@ func calculations() {
     let plan = ProBarPlan(width: width, clock: clock, rest: rest)
     let order = [plan.previous.x, plan.play.x, plan.next.x, plan.speaker.x, plan.volume.x, plan.divider, plan.clock, plan.time.x, plan.time.end]
     guard plan.volume.width == plan.time.width, plan.volume.width >= 36, zip(order, order.dropFirst()).allSatisfy({ $0 < $1 }), plan.time.x >= plan.clock + clock,
-          plan.time.end + (plan.rest == nil ? 0 : rest) <= (plan.rest ?? width), plan.time.end < width - 8 else { check(false, "Leiste \(width) \(clock): \(plan)") }
+          plan.time.end + (plan.rest == nil ? 0 : rest) <= (plan.rest ?? width), plan.time.end < width - 8 else { fail("Leiste \(width) \(clock): \(plan)") }
   } }
   check(true, "Leiste von 285 bis 2600 Punkten: beide Balken gleich lang")
 
@@ -238,7 +243,7 @@ func movies(_ raster: URL, _ media: URL, _ work: URL) throws {
     try store.link(built, to: [clip])
     check(store.find(clip)?.id == built.id && store.find(clip)?.used == "2 Bilder, 1 Video", "zugewiesen: \(store.find(clip)?.used ?? "")")
     store = try ProStore(root: root, temp: temp)
-    guard let page = store.find(clip) else { check(false, "nach Neustart noch da"); return }
+    guard let page = store.find(clip) else { fail("nach Neustart noch da"); return }
     check(page.prompt == wanted && page.items.count == html.media.count && html.media.count == 5, "nach Neustart unverändert \(page.items.count) \(html.media.count)")
     try store.link(page, to: [clip])
     check(store.find(clip)?.links.count == 1 && (try? store.page(page)) != nil, "dieselbe Seite noch einmal zugewiesen, nichts geht verloren")
