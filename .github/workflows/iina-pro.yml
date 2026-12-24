@@ -2,7 +2,7 @@ name: IINA Pro DMG
 on:
   push:
     branches: [iina-pro-1.2]
-    paths: ['ProBuild/**', '!ProBuild/probe.sh', '!ProBuild/smoke.sh', '!ProBuild/engine.sh', '!ProBuild/control.sh', '!ProBuild/smoke_tool.swift', '!ProBuild/run.txt', '!ProBuild/draft.txt', '!ProBuild/formate/**', '!ProBuild/testformats.py']
+    paths: ['ProBuild/**', '!ProBuild/probe.sh', '!ProBuild/smoke.sh', '!ProBuild/engine.sh', '!ProBuild/control.sh', '!ProBuild/crop.sh', '!ProBuild/raster/**', '!ProBuild/smoke_tool.swift', '!ProBuild/run.txt', '!ProBuild/draft.txt', '!ProBuild/formate/**', '!ProBuild/testformats.py']
   workflow_dispatch:
     inputs:
       os:

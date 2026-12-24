@@ -30,7 +30,7 @@ full() {
 }
 # Questions of the system about default apps would take the keyboard away.
 (while sleep 3; do killall CoreServicesUIAgent; done) >/dev/null 2>&1 &
-case "$TITLE" in *"[voll]"*) full; return 0;; *"[original]"*) . ./control.sh; return 0;; esac
+case "$TITLE" in *"[voll]"*) full; return 0;; *"[original]"*) . ./control.sh; return 0;; *"[schnitt]"*) . ./crop.sh; return 0;; esac
 
 echo "== Engine: Formate"
 open -a "$APP"; sleep 5
