@@ -13,7 +13,7 @@ on:
         description: Name of the run
         default: ''
       tests:
-        description: "[kurz] builds for one kind of Mac, [engine] tries only the two engines, [engine] [neu] only what the newest version brings"
+        description: "[m4] builds only for Macs with an M chip and tries nothing, [kurz] builds for one kind of Mac, [engine] tries only the two engines, [engine] [neu] only what the newest version brings"
         default: ''
       use:
         description: Number of an earlier run whose disk image is only tried again
@@ -59,6 +59,7 @@ jobs:
           export DEVELOPER_DIR="$SDK/Contents/Developer"
           xcodebuild -version
           if [[ "$TITLE" == *"[kurz]"* ]]; then export QUICK=1; fi
+          if [[ "$TITLE" == *"[m4]"* ]]; then export ONLY=arm64 FAST=1; fi
           bash ProBuild/build.sh 2>&1 | tee "$RUNNER_TEMP/build.log" | grep --line-buffered -E 'error:|fatal:|^OK|^Engine|BUILD |^Xcode|^Missing|dmg|failed|^curl:|^error|[Ii]con' || { tail -80 "$RUNNER_TEMP/build.log"; exit 1; }
       - uses: actions/upload-artifact@v6
         id: up
@@ -84,6 +85,7 @@ jobs:
           name: build-log-${{ matrix.os }}
           path: ${{ runner.temp }}/build.log
       - name: Try the app
+        if: ${{ !contains(format('{0} {1} {2}', github.event.head_commit.message, inputs.title, inputs.tests), '[m4]') }}
         continue-on-error: true
         timeout-minutes: 75
         env:
