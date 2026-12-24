@@ -168,7 +168,11 @@ neu_ende() {
   A=$(film kurz ende-1); B=$(film r1080x1920 ende-2); mark; open -a "$APP" "$A" "$B"; sleep 2; type_ " " "" 0.5; main_; size 945 535; video_ Crop 1:1; exact "zugeschnitten" "$A" 1890 1070 410 410 0 0
   type_ " " "" 0.2; echo "bis zum Ende: $(shapes 40)"; sleep 4; exact "danach kommt das nächste ganz" "$B" 1080 1920 0 0 0 0
   key 124 "command down" 0; echo "zurück am Anfang: $(shapes 30)"; sleep 3; exact "der erste hat seinen Zuschnitt wieder" "$A" 1890 1070 410 410 0 0; since | grep -iE "crop|File started|File loaded|plays this file" | cut -c1-150 | tail -30
-  key 123 "command down" 0; echo "und wieder zurück: $(shapes 30)"; type_ w "command down" 1; fresh
+  key 123 "command down" 0; echo "und wieder zurück: $(shapes 30)"; type_ w "command down" 1
+  # The crop is set while the film runs, and then nobody touches anything until the film is over.
+  A=$(film r1890x1070 lauf-1); B=$(film r1080x1920 lauf-2); mark; open -a "$APP" "$A" "$B"; sleep 4; main_; size 945 535; video_ Crop 1:1 1; main_; echo "zugeschnitten im Lauf: ${WW}x$HH"
+  for i in $(seq 1 80); do main_; [ "$HH" -gt 600 ] && break; sleep 0.5; done; echo "von selbst weiter: ${WW}x$HH"; sleep 6; key 124 "command down" 0; echo "zurück am Anfang: $(shapes 25)"; sleep 2; main_
+  want "Zuschnitt aus dem Lauf ist noch da" "${WW}x$HH" 535x535; type_ w "command down" 1; fresh
 }
 # Next film just when the first one ends, a little before and a little later. The first one is 535 x 535 with its crop, 659 x 373 without, the second one 371 x 660.
 neu_rennen() {
