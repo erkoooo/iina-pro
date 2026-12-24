@@ -10,8 +10,8 @@ trap 'rm -rf "$TMP"' EXIT
   test "$(git -C "$TMP/iina" rev-parse HEAD)" = 1b144c5cf3aa29f84819da3a80b21ac0ccee6e75
 git -C "$TMP/iina" submodule update --init --recursive
 cd "$TMP/iina"
-git apply --check "$ROOT/IINA-Pro-12.patch"
-git apply "$ROOT/IINA-Pro-12.patch"
+git apply --check "$ROOT/IINA-Pro.patch"
+git apply "$ROOT/IINA-Pro.patch"
 cp "$ROOT"/Sources/*.{swift,c,h} iina/
 cp -R "$ROOT/IconPro.icon" iina/
 cp -R "$ROOT/Assets/ProGlasDunkel.imageset" iina/Assets.xcassets/

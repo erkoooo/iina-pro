@@ -1,7 +1,7 @@
 # Everything that is new in 1.4: right click, the bar, the file strip, cutting for every size, 4:3 for tube televisions, one movie from the list. Part of engine.sh.
 R="$W/raster"; mkdir -p "$R"
 film() { local E="${3:-mp4}"; mkdir -p "$R/$2"; cp "raster/$1.$E" "$R/$2/$2.$E"; echo "$R/$2/$2.$E"; }
-main_() { read -r X Y WW HH _ <<< "$(t win | awk '$3>150 && $4!=82 && $4!=28{print;exit}')"; }
+main_() { read -r X Y WW HH _ <<< "$(t win | awk '$3>100 && $4!=82 && $4!=28{print;exit}')"; }
 size() { ev "set size of window 1 to {$1, $2}"; sleep 0.8; main_; }
 video_() { ev "click menu item \"$2\" of menu 1 of menu item \"$1\" of menu 1 of menu bar item \"Video\" of menu bar 1"; sleep "${3:-1.6}"; }
 custom() { ev 'click menu item (count of menu items of menu 1 of menu item "Crop" of menu 1 of menu bar item "Video" of menu bar 1) of menu 1 of menu item "Crop" of menu 1 of menu bar item "Video" of menu bar 1'; sleep "${1:-1.8}"; }

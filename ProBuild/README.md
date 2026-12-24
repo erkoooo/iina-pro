@@ -1,6 +1,6 @@
 # IINA Pro 1.4
 
-Basis: IINA 1.4.1 mit dem Patch `IINA-Pro-12.patch` und den Dateien in `Sources`. Gebaut wird automatisch bei jedem Upload in den Zweig `iina-pro-1.4`. Die Zweige älterer Fassungen bleiben unverändert.
+Basis: IINA 1.4.1 mit dem Patch `IINA-Pro.patch` und den Dateien in `Sources`. Gebaut wird automatisch bei jedem Upload in den Zweig `iina-pro-1.4`. Die Zweige älterer Fassungen bleiben unverändert.
 
 Die Nummer steht nur in `build.sh`. Große Neuerungen: 1.3 → 1.4. Kleine Änderungen: 1.4 → 1.4.1, dafür reicht ein kurzer Bau mit `[kurz]` und dem Teil der Tests, der dazu gehört.
 
