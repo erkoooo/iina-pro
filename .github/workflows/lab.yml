@@ -1,0 +1,39 @@
+# Small experiments: what a machine can do, and single parts of the app without building all of it.
+name: IINA Pro Labor
+run-name: Labor ${{ github.event.head_commit.message }}
+on:
+  push:
+    branches: [iina-pro-1.5]
+    paths: ['ProBuild/lab/start.txt']
+permissions:
+  contents: read
+concurrency:
+  group: iina-pro-lab-${{ github.sha }}
+jobs:
+  plan:
+    if: github.repository == 'erkoooo/iina-pro'
+    runs-on: ubuntu-latest
+    outputs:
+      os: ${{ steps.read.outputs.os }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - id: read
+        run: echo "os=$(sed -n 1p ProBuild/lab/start.txt)" >> "$GITHUB_OUTPUT"
+  lab:
+    needs: plan
+    strategy:
+      fail-fast: false
+      matrix:
+        os: ${{ fromJSON(needs.plan.outputs.os) }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: |
+          SDK=$( (ls -d /Applications/Xcode_26*.app /Applications/Xcode_27*.app 2>/dev/null || ls -d /Applications/Xcode*.app) | grep -iv beta | sort -V | tail -1)
+          export DEVELOPER_DIR="$SDK/Contents/Developer"
+          bash ProBuild/lab/run.sh "$(sed -n 2p ProBuild/lab/start.txt)" "$RUNNER_TEMP/lab"
