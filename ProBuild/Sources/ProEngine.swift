@@ -71,6 +71,14 @@ final class ProEngine: NSObject {
   private var savesChanged = false
   /// The file that the crop belongs to, and the crop as mpv writes it.
   @Atomic private var cropOf: (path: String, text: String)? = nil
+  /// The picture follows somebody. That takes the place of the crop.
+  var trail: ProTrail? {
+    didSet {
+      guard active, shown, trail != oldValue else { return }
+      setPlace()
+      if (trail == nil) != (oldValue == nil) || trail?.shape != oldValue?.shape { player.onVideoReconfig() }
+    }
+  }
 
   init(_ player: PlayerCore) {
     self.player = player
@@ -79,6 +87,26 @@ final class ProEngine: NSObject {
 
   /// The sound that Apple plays now.
   var soundTrack: CMPersistentTrackID? { active ? reel?.sounds[sound] : nil }
+
+  // MARK: - For the effects
+
+  /// The film that Apple plays now.
+  var film: ProReel? { active ? reel : nil }
+  /// It is really moving.
+  var goes: Bool { active && shown && hold == false && !ended && !moving && !closing && !finishing }
+  /// The part that is played again and again.
+  var round: (Double, Double)? { active ? lap.map { ($0.start, $0.end) } : nil }
+
+  func connect(_ tap: ProTap) {
+    copies.forEach { tap.add($0) }
+    tap.use(item)
+  }
+
+  /// A picture that is already on the screen is not handed out again. A jump to the same place helps.
+  func nudge() {
+    guard active, shown, !goes, !moving, goal == nil, let reel = reel else { return }
+    again(min(time, max(0, reel.length - frame / 2)))
+  }
 
   /// The small note in the information about a video.
   var label: String { active ? "Apple" : reason.isEmpty ? "mpv" : "mpv (\(reason))" }
@@ -268,6 +296,7 @@ final class ProEngine: NSObject {
     self.item = item
     self.av = av
     dress(item)
+    player.magic.turned(item)
     let step: () -> Void = { [weak self] in
       DispatchQueue.main.async { if let self = self, self.serial == id { self.proceed() } }
     }
@@ -353,6 +382,7 @@ final class ProEngine: NSObject {
     limit?.invalidate()
     setPlace()
     if reel.hasPicture { screen.show() } else { screen.clear() }
+    player.magic.changed()
     if returning {
       returning = false
       choose("no", "no")
@@ -372,6 +402,11 @@ final class ProEngine: NSObject {
   }
 
   private func run() {
+    go()
+    player.magic.ran()
+  }
+
+  private func go() {
     turn()
     guard active, shown, let av = av else { return }
     guard hold == false, !ended, !closing else { av.pause(); return }
@@ -458,6 +493,7 @@ final class ProEngine: NSObject {
     guard shown else { proceed(); return }
     fence()
     run()
+    player.magic.jumped()
     if quiet { quiet = false; player.syncUI(.time) } else { mpv.seekEnded() }
     noteChapter()
   }
@@ -590,6 +626,7 @@ final class ProEngine: NSObject {
       av.insert(one, after: nil)
       if let lap = lap { count(lap) }
     } else { return }
+    player.magic.turned(item)
     inside = true
     player.log("Next round at \(av.currentTime().seconds)")
     guard goal == nil else { return }
@@ -691,6 +728,7 @@ final class ProEngine: NSObject {
   private var copies: [AVPlayerItem] { [item].compactMap { $0 } + twins.map { $0.item } }
 
   private func dress(_ one: AVPlayerItem) {
+    player.magic.dressed(one)
     if mpv.real("audio-pitch-correction") == "no" { one.audioTimePitchAlgorithm = .varispeed }
     if one.audioMix == nil, mpv.getDouble(MPVOption.Audio.volume) > 100 || item?.audioMix != nil { one.audioMix = ObjcUtils.louder(one.asset, factor: louder) }
   }
@@ -752,6 +790,7 @@ final class ProEngine: NSObject {
     hold = nil
     reason = why
     reset()
+    player.magic.left()
     screen.freeze()
     av = nil
     item = nil
@@ -767,6 +806,7 @@ final class ProEngine: NSObject {
   /// mpv shows its first picture, so Apple's last one can go.
   func mpvIsReady() {
     handingOver = false
+    if !active { player.magic.changed() }
     guard !active, player.mainWindow.loaded, !screen.isHidden else { return }
     let id = serial
     // Drawn once more, so that the picture of mpv is really there.
@@ -810,8 +850,9 @@ final class ProEngine: NSObject {
     let seen = shown
     av?.pause()
     reset()
+    player.magic.left()
     if seen { screen.freeze() } else { screen.drop() }
-    if !player.info.state.active { screen.clear() }
+    if !player.info.state.active { screen.clear(); player.magic.cleared() }
     // The setting was changed while mpv had another value for this file only.
     if savesChanged, let saves = saves { savesChanged = false; mpv.realSet("save-position-on-quit", saves ? "yes" : "no") }
     av = nil
@@ -822,7 +863,7 @@ final class ProEngine: NSObject {
   func rest() {
     leave()
     reel = nil
-    if player.mainWindow.loaded { screen.clear() }
+    if player.mainWindow.loaded { screen.clear(); player.magic.cleared() }
   }
 
   // MARK: - Settings of mpv
@@ -868,6 +909,15 @@ final class ProEngine: NSObject {
       let cw = min(part.width, w), ch = min(part.height, h)
       let x = max(0, min(part.x ?? (w - cw) / 2, w - cw)), y = max(0, min(part.y ?? (h - ch) / 2, h - ch))
       crop = CGRect(x: x / w, y: y / h, width: cw / w, height: ch / h)
+    }
+    if let trail = trail {
+      let side = reel.turn % 180 != 0, u = trail.part(time, side ? height / width : width / height)
+      switch reel.turn {
+      case 90: crop = CGRect(x: u.minY, y: 1 - u.maxX, width: u.height, height: u.width)
+      case 180: crop = CGRect(x: 1 - u.maxX, y: 1 - u.maxY, width: u.width, height: u.height)
+      case 270: crop = CGRect(x: 1 - u.maxY, y: u.minX, width: u.height, height: u.width)
+      default: crop = u
+      }
     }
     return (width, height, crop)
   }
@@ -1199,6 +1249,16 @@ final class ProScreen: NSView {
   var place = Place() {
     didSet { if place != oldValue { quietly(arrange) } }
   }
+  /// Draws the film with its effects, on top of Apple's picture and in the same place.
+  var pane: ProPane? {
+    didSet {
+      quietly {
+        if oldValue !== pane { oldValue?.layer.removeFromSuperlayer() }
+        if let new = pane { frameLayer.addSublayer(new.layer) }
+        arrange()
+      }
+    }
+  }
   private let frameLayer = CALayer()
   private var now: AVPlayerLayer?
   private var next: AVPlayerLayer?
@@ -1223,6 +1283,11 @@ final class ProScreen: NSView {
 
   override func layout() {
     super.layout()
+    quietly(arrange)
+  }
+
+  override func viewDidChangeBackingProperties() {
+    super.viewDidChangeBackingProperties()
     quietly(arrange)
   }
 
@@ -1304,10 +1369,14 @@ final class ProScreen: NSView {
     frameLayer.masksToBounds = place.crop != CGRect(x: 0, y: 0, width: 1, height: 1)
     layer?.masksToBounds = place.zoom != 0 || place.scan != 0 || place.x != 0 || place.y != 0
     let flat = side ? CGSize(width: size.height, height: size.width) : size
-    film.setAffineTransform(.identity)
-    film.anchorPoint = CGPoint(x: place.crop.midX, y: 1 - place.crop.midY)
-    film.bounds = CGRect(x: 0, y: 0, width: flat.width / place.crop.width, height: flat.height / place.crop.height)
-    film.position = CGPoint(x: size.width / 2, y: size.height / 2)
-    film.setAffineTransform(place.transform)
+    for one in [film, pane?.layer].compactMap({ $0 as CALayer? }) {
+      one.setAffineTransform(.identity)
+      one.anchorPoint = CGPoint(x: place.crop.midX, y: 1 - place.crop.midY)
+      one.bounds = CGRect(x: 0, y: 0, width: flat.width / place.crop.width, height: flat.height / place.crop.height)
+      one.position = CGPoint(x: size.width / 2, y: size.height / 2)
+      one.setAffineTransform(place.transform)
+    }
+    let scale = window?.backingScaleFactor ?? 2
+    pane?.resize(CGSize(width: film.bounds.width * scale, height: film.bounds.height * scale))
   }
 }

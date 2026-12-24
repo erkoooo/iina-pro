@@ -1,2 +1,2 @@
-["macos-15", "macos-26", "macos-26-intel", "macos-14", "macos-15-intel"]
-kann linse
+["macos-26-intel", "macos-15"]
+linse

@@ -305,7 +305,7 @@ return clamp(c, 0.0, 1.0);
     var all = [String: ProStep](), now: [(name: String, size: String, reads: [String], number: Int?)] = [], body = ""
     func close() {
       for one in now {
-        let own = one.number.map { body.replacingOccurrences(of: "#", with: "\($0)").replacingOccurrences(of: "FOUR", with: "\($0).0") } ?? body
+        let own = one.number.map { (n: Int) in body.replacingOccurrences(of: "#", with: String(n)).replacingOccurrences(of: "FOUR", with: String(n) + ".0") } ?? body
         all[one.name] = ProStep(name: one.name, size: one.size, reads: one.reads, body: own)
       }
       body = ""
@@ -314,13 +314,13 @@ return clamp(c, 0.0, 1.0);
       guard line.hasPrefix("//# ") else { body += line + "\n"; continue }
       close()
       let words = line.split(separator: " ").map(String.init), reads = Array(words.dropFirst(4))
-      now = words[1] == "four" ? (0..<4).map { n in (words[2] + "\(n)", words[3], reads.map { $0.replacingOccurrences(of: "#", with: "\(n)") }, n) } : [(words[2], words[3], reads, nil)]
+      now = words[1] == "four" ? (0..<4).map { (n: Int) in (words[2] + String(n), words[3], reads.map { $0.replacingOccurrences(of: "#", with: String(n)) }, n) } : [(words[2], words[3], reads, nil)]
     }
     close()
     return all
   }()
 
-  static let four: [String] = (0..<4).flatMap { n in ["ROW", "COL", "BACK", "LINE"].map { $0 + "\(n)" } }
+  static let four: [String] = (0..<4).flatMap { (n: Int) in ["ROW", "COL", "BACK", "LINE"].map { $0 + String(n) } }
 
   /// The steps of a look, the last one is the result.
   static func chain(_ style: ProStyle) -> [String] {
@@ -373,7 +373,7 @@ return clamp(c, 0.0, 1.0);
       struct Values { float4 k0, k1, k2; float2 own; float seed; };
       vertex Way whole(uint i [[vertex_id]]) { float2 p = float2((i << 1) & 2, i & 2); return { float4(p * float2(2, -2) + float2(-1, 1), 0, 1) }; }
 
-      """ + common
+      """ + common + "\n"
     for step in steps.values.sorted(by: { $0.name < $1.name }) {
       let reads = step.reads.enumerated().map { "texture2d<float> \($1) [[texture(\($0))]]" }
       out += "fragment float4 f_\(step.name)(Way way [[stage_in]], constant Values &v [[buffer(0)]]" + reads.map { ", " + $0 }.joined() + ") {\n"
@@ -395,7 +395,7 @@ return clamp(c, 0.0, 1.0);
       text += "//!WIDTH \(w)\n//!HEIGHT \(h)\n//!COMPONENTS 4\n"
       for read in step.reads { let n = read == "MAIN" ? "HOOKED" : "PRO_" + read; text += "#define \(read)_t(p) \(n)_tex(p)\n#define \(read)_s \(n)_size\n" }
       // The names of the pictures are put together with the reading.
-      text += "#define T(t, p) t##_t(p)\n#define S(t) t##_s\n" + common
+      text += "#define T(t, p) t##_t(p)\n#define S(t) t##_s\n" + common + "\n"
       let first = step.reads.first.map { $0 == "MAIN" ? "HOOKED" : "PRO_" + $0 } ?? "HOOKED"
       return text + "vec4 hook() {\nvec2 own = vec2(\(w).0, \(h).0), px = floor(\(first)_pos * own), pos = (px + 0.5) / own; vec4 k0 = vec4(\(weak), 1.0, 0.0, 0.0); float seed = float(frame % 4096);\n" + step.body + "}\n"
     }.joined(separator: "\n")

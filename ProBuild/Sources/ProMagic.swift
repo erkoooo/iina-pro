@@ -1,0 +1,405 @@
+//
+//  ProMagic.swift
+//  IINA Pro
+//
+//  The effects of a film: what is switched on, who draws it, and the menu for it.
+//
+
+import AVFoundation
+import Cocoa
+import Metal
+
+/// What is switched on for one film. The next film starts without it, unless it was used there before.
+struct ProWish: Codable, Equatable {
+  var style: ProStyle?
+  var smooth: Bool?
+  var view: Bool?
+  /// The way of the picture that follows somebody.
+  var trail: ProTrail?
+
+  var isSmooth: Bool { smooth == true }
+  var isView: Bool { view == true }
+  var plain: Bool { style == nil && !isSmooth && !isView && trail == nil }
+}
+
+final class ProMagic {
+  unowned let player: PlayerCore
+  private(set) var wish = ProWish()
+  private var pane: ProPane?, smooth: ProSmooth?, depth: ProDepthView?
+  private var shader: URL?, drawn = "", settled = false, waiting = false, follow: Timer?, sleeper: NSObjectProtocol?, mover: NSObjectProtocol?
+  private weak var watched: NSWindow?
+  /// Other listeners that take pictures out of the player, like the hologram.
+  private(set) var taps = [ProTap]()
+
+  init(_ player: PlayerCore) { self.player = player }
+
+  private var engine: ProEngine { player.engine }
+  private var screen: ProScreen { player.mainWindow.videoView.screen }
+
+  // MARK: - Wishes
+
+  /// By hand, from the menu.
+  func change(_ work: (inout ProWish) -> Void) {
+    guard player.info.state.loaded else { NSSound.beep(); return }
+    var next = wish
+    work(&next)
+    guard next != wish else { return }
+    wish = next
+    update()
+  }
+
+  /// Another file comes, and it starts with nothing.
+  func reset() {
+    settled = false
+    wish = ProWish()
+    engine.trail = nil
+    if !engine.active { shaders(nil) }
+  }
+
+  /// What was set for this film before comes back.
+  func load(_ saved: ProWish?) {
+    let next = saved ?? ProWish()
+    guard next != wish else { return }
+    wish = next
+    // Otherwise the first picture is still on its way, and then it is looked at anyway.
+    if settled { update() }
+  }
+
+  func toggle(_ style: ProStyle) {
+    change { $0.style = $0.style == style ? nil : style }
+    tell(wish.style == style ? style.title : style.title + " aus")
+  }
+
+  func toggleSmooth() {
+    if !wish.isSmooth, let why = cantSmooth { tell(why); return }
+    change { $0.smooth = $0.isSmooth ? nil : true }
+    tell(!wish.isSmooth ? "Butterweich aus" : needsSmooth ? "Butterweich" : "Butterweich: Das Video läuft schon mit \(Int(rate.rounded())) Bildern")
+  }
+
+  func toggleView() {
+    if !wish.isView, !engine.active || engine.film?.hasPicture != true { tell("3D-Blick geht mit MP4 und MOV"); return }
+    change { $0.view = $0.isView ? nil : true }
+    tell(!wish.isView ? "3D-Blick aus" : player.info.state == .playing ? "3D-Blick: Halte das Video an und bewege die Maus" : "3D-Blick: Bewege die Maus")
+  }
+
+  func clear() {
+    change { $0 = ProWish() }
+    tell("Alle Effekte aus")
+  }
+
+  func tell(_ text: String) { player.sendOSD(.custom(text)) }
+
+  // MARK: - Smooth or not
+
+  private var rate: Double { engine.film?.rate ?? 0 }
+
+  private var beat: Double {
+    let id = player.mainWindow.window?.screen?.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID
+    let hz = id.flatMap { CGDisplayCopyDisplayMode($0) }?.refreshRate ?? 0
+    return hz > 20 ? hz : 60
+  }
+
+  private var cantSmooth: String? {
+    if !engine.active || engine.film?.hasPicture != true { return "Butterweich geht mit MP4 und MOV" }
+    return nil
+  }
+
+  /// A film that already has one picture for each picture of the display needs nothing in between.
+  private var needsSmooth: Bool {
+    guard let film = engine.film, let track = film.asset.tracks(withMediaType: .video).first, film.rate > 0 else { return false }
+    let least = track.minFrameDuration.seconds, even = least.isFinite && least > 0 && abs(1 / least - film.rate) < 0.06
+    return !even || film.rate * max(0.01, player.info.playSpeed) < beat * 0.985
+  }
+
+  // MARK: - Switching on and off
+
+  /// Looks at the wishes and at who plays the film, and changes only what has to change.
+  func update() {
+    guard player.mainWindow.loaded else { return }
+    DispatchQueue.main.async { [weak self] in self?.player.syncUI(.time) }
+    trailChanged()
+    let apple = engine.active && engine.film?.hasPicture == true
+    shaders(apple ? nil : wish.style)
+    guard apple, let film = engine.film, wish.style != nil || wish.isSmooth || wish.isView else { drop(); return }
+    guard let gpu = ready() else { return }
+    if pane == nil {
+      let new = ProPane(gpu)
+      pane = new
+      taps.append(new.tap)
+      new.ready = { [weak self, weak new] in if let new = new, new === self?.pane { new.layer.opacity = 1 } }
+      engine.connect(new.tap)
+      screen.pane = new
+      watchWindow()
+      new.start(display)
+      engine.nudge()
+    }
+    let track = film.asset.tracks(withMediaType: .video).first
+    if wish.isSmooth, needsSmooth, let track = track {
+      if smooth == nil {
+        let new = ProSmooth(film.asset, track, gpu)
+        new.lap = engine.round
+        smooth = new
+        new.start(at: engine.time)
+      }
+    } else { smooth?.close(); smooth = nil }
+    if wish.isView, depth == nil { depth = ProDepthView(self) } else if !wish.isView { depth?.close(); depth = nil }
+    arrange()
+    if wish.isView { depth?.moved() }
+  }
+
+  /// Translating the steps for the graphics chip takes a moment the first time.
+  private func ready() -> ProGPU? {
+    if waiting { return nil }
+    if ProGPU.known { if ProGPU.shared == nil { player.log("Graphics: \(ProGPU.trouble)") }; return ProGPU.shared }
+    waiting = true
+    ProGPU.warm(["SHOW"] + (wish.style.map(ProShader.chain) ?? []) + (wish.isSmooth ? ProSmooth.steps : [])) { [weak self] good in
+      guard let self = self else { return }
+      self.waiting = false
+      if !good { self.tell("Dieser Mac kann die Effekte nicht zeichnen") }
+      self.update()
+    }
+    return nil
+  }
+
+  private func arrange() {
+    guard let pane = pane, let film = engine.film else { return }
+    var s = pane.scene
+    s.style = wish.style
+    s.smooth = smooth
+    s.turn = film.turn
+    let side = film.turn % 180 != 0
+    s.seen = side ? CGSize(width: film.size.height, height: film.size.width) : film.size
+    s.playing = engine.goes
+    if s.playing || !wish.isView { s.depth = nil }
+    pane.scene = s
+  }
+
+  private func drop() {
+    depth?.close()
+    depth = nil
+    smooth?.close()
+    smooth = nil
+    if player.mainWindow.loaded { screen.pane = nil }
+    if let old = pane {
+      pane = nil
+      old.stop()
+      taps.removeAll { $0 === old.tap }
+    }
+    for token in [sleeper, mover] { if let token = token { NotificationCenter.default.removeObserver(token) } }
+    (sleeper, mover) = (nil, nil)
+  }
+
+  private var display: CGDirectDisplayID? { player.mainWindow.window?.screen?.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID }
+
+  private func watchWindow() {
+    guard sleeper == nil, let window = player.mainWindow.window else { return }
+    let center = NotificationCenter.default
+    sleeper = center.addObserver(forName: NSWindow.didChangeOcclusionStateNotification, object: window, queue: .main) { [weak self, weak window] _ in
+      self?.pane?.asleep = window?.occlusionState.contains(.visible) == false
+    }
+    mover = center.addObserver(forName: NSWindow.didChangeScreenNotification, object: window, queue: .main) { [weak self] _ in
+      guard let self = self else { return }
+      self.pane?.start(self.display)
+      self.update()
+    }
+  }
+
+  // MARK: - News from the engine
+
+  /// Another copy of the film waits or plays.
+  func dressed(_ item: AVPlayerItem) { taps.forEach { $0.add(item) } }
+  func turned(_ item: AVPlayerItem?) { taps.forEach { $0.use(item) } }
+
+  /// The film was started, stopped, or it goes round differently.
+  func ran() {
+    if let smooth = smooth, !same(smooth.lap, engine.round) {
+      smooth.lap = engine.round
+      smooth.start(at: engine.time)
+    }
+    if pane != nil { arrange() }
+    depth?.moved()
+  }
+
+  private func same(_ a: (Double, Double)?, _ b: (Double, Double)?) -> Bool {
+    guard let a = a, let b = b else { return a == nil && b == nil }
+    return a == b
+  }
+
+  func jumped() {
+    smooth?.start(at: engine.time)
+    depth?.jumped()
+  }
+
+  /// Apple has shown its first picture of a film, or mpv has taken over.
+  func changed() {
+    settled = true
+    update()
+  }
+
+  /// The film is closed. Its last picture stays until the next one is there.
+  func left() {
+    settled = false
+    depth?.close()
+    depth = nil
+    smooth?.close()
+    smooth = nil
+    guard let old = pane else { return }
+    old.stop()
+    taps.removeAll { $0 === old.tap }
+    pane = nil
+  }
+
+  func cleared() { drop() }
+
+  // MARK: - mpv
+
+  /// Films that mpv plays get the looks as well, mpv draws them itself.
+  private func shaders(_ style: ProStyle?) {
+    guard let style = style, player.info.vid != 0, let w = player.info.videoWidth, let h = player.info.videoHeight, w > 0, h > 0 else {
+      if shader != nil {
+        player.mpv.realSet("glsl-shaders", "")
+        shader.map { try? FileManager.default.removeItem(at: $0) }
+        shader = nil
+      }
+      drawn = ""
+      return
+    }
+    let cut = player.proCutNow, stored = CGSize(width: cut?.w ?? w, height: cut?.h ?? h)
+    let shape = player.mpv.getDouble("video-params/par"), seen = CGSize(width: stored.width * (shape > 0 ? shape : 1), height: stored.height)
+    let area = player.mainWindow.videoView.convertToBacking(player.mainWindow.videoView.bounds).size, scale = min(area.width / max(1, seen.width), area.height / max(1, seen.height))
+    let out = CGSize(width: (seen.width * max(1, scale)).rounded(), height: (seen.height * max(1, scale)).rounded()), key = "\(style) \(stored) \(seen)" + (style == .sharp ? " \(out)" : "")
+    guard key != drawn || shader == nil else { return }
+    drawn = key
+    let text = ProShader.mpv(style, stored: stored, seen: seen, out: out)
+    // A new name every time, mpv keeps what it has read once.
+    let file = FileManager.default.temporaryDirectory.appendingPathComponent("iinapro-look-" + UUID().uuidString.prefix(8) + ".glsl")
+    do { try text.write(to: file, atomically: true, encoding: .utf8) } catch { player.log("Look: \(error)"); return }
+    player.mpv.realSet("glsl-shaders", file.path)
+    shader.map { try? FileManager.default.removeItem(at: $0) }
+    shader = file
+    player.mainWindow.forceDraw("look")
+  }
+
+  // MARK: - Following somebody
+
+  private func trailChanged() {
+    let on = wish.trail != nil && engine.active
+    engine.trail = on ? wish.trail : nil
+    guard on else { follow?.invalidate(); follow = nil; return }
+    guard follow == nil else { return }
+    let timer = Timer(timeInterval: 1 / 60, repeats: true) { [weak self] _ in
+      guard let self = self, self.engine.active else { return }
+      self.engine.setPlace()
+    }
+    RunLoop.main.add(timer, forMode: .common)
+    follow = timer
+  }
+
+  // MARK: - For the 3D view
+
+  var still: ProFrame? { engine.active && !engine.goes ? pane?.frame : nil }
+  var hasPane: Bool { pane != nil }
+
+  func show(depth: MTLTexture?, eye: SIMD2<Float>) {
+    guard let pane = pane else { return }
+    var s = pane.scene
+    guard s.depth !== depth || s.eye != eye else { return }
+    (s.depth, s.eye) = (depth, eye)
+    pane.scene = s
+  }
+
+  /// For the measurements while testing.
+  var report: String {
+    let t = pane?.tally ?? (0, 0, 0)
+    return "Bilder \(t.all), dazwischen \(t.made), zu spät \(t.late), Vorrat \(smooth?.stock ?? 0), Rechenzeit \(String(format: "%.1f", (smooth?.effort ?? 0) * 1000)) ms"
+  }
+
+  func listen(_ tap: ProTap) {
+    taps.append(tap)
+    engine.connect(tap)
+    engine.nudge()
+  }
+
+  func forget(_ tap: ProTap) {
+    taps.removeAll { $0 === tap }
+    tap.close()
+  }
+}
+
+extension ProGPU {
+  private static let lock = NSLock()
+  private static var asked = false
+  /// Whether asking for `shared` answers at once.
+  static var known: Bool { lock.lock(); defer { lock.unlock() }; return asked }
+  static func nowKnown() { lock.lock(); asked = true; lock.unlock() }
+}
+
+// MARK: - Menu
+
+/// The three groups at the top of the menu "IINA Pro". Everything can be switched on and off on its own.
+final class ProMagicMenu: NSObject, NSMenuDelegate {
+  static let shared = ProMagicMenu()
+
+  enum Group: String, CaseIterable { case picture = "Bild", window = "Fenster", clips = "Clips" }
+
+  static func install(_ root: NSMenu) {
+    for group in Group.allCases {
+      let row = NSMenuItem(title: group.rawValue, action: nil, keyEquivalent: ""), menu = NSMenu(title: group.rawValue)
+      menu.delegate = shared
+      menu.autoenablesItems = false
+      row.submenu = menu
+      root.addItem(row)
+    }
+    root.addItem(.separator())
+  }
+
+  func menuNeedsUpdate(_ menu: NSMenu) {
+    guard let group = Group(rawValue: menu.title) else { return }
+    menu.removeAllItems()
+    Self.fill(menu, group, PlayerCore.active)
+  }
+
+  static func add(_ menu: NSMenu, _ title: String, on: Bool = false, enabled: Bool = true, _ work: @escaping () -> Void) {
+    let row = ProMenuItem(title: title, action: #selector(ProMenuItem.fire), keyEquivalent: "")
+    // The menu closes first, a question must not hang in it.
+    row.work = { ProMain.later(0, work) }
+    row.target = row
+    row.state = on ? .on : .off
+    row.isEnabled = enabled
+    menu.addItem(row)
+  }
+
+  static func fill(_ menu: NSMenu, _ group: Group, _ p: PlayerCore) {
+    let picture = ProImageWindow.active, film = picture == nil && p.info.state.loaded && p.info.vid != 0, wish = p.magic.wish
+    switch group {
+    case .picture:
+      add(menu, "Butterweich", on: film && wish.isSmooth, enabled: film) { p.magic.toggleSmooth() }
+      menu.addItem(.separator())
+      for style in ProStyle.allCases { add(menu, style.title, on: film && wish.style == style, enabled: film) { p.magic.toggle(style) } }
+      menu.addItem(.separator())
+      if let picture = picture { add(menu, "3D-Blick", on: picture.hasView) { picture.toggleView() } } else {
+        add(menu, "3D-Blick", on: film && wish.isView, enabled: film) { p.magic.toggleView() }
+      }
+      menu.addItem(.separator())
+      add(menu, "Als 4K speichern", enabled: film) { ProRender.save(p, four: true) }
+      add(menu, "Alle Effekte aus", enabled: film && !wish.plain) { p.magic.clear() }
+    case .window:
+      let holo = NSMenuItem(title: "Hologramm", action: nil, keyEquivalent: ""), kinds = NSMenu(title: "Hologramm")
+      kinds.autoenablesItems = false
+      let now = ProHolo.of(p)
+      for kind in ProHolo.Kind.allCases { add(kinds, kind.title, on: now?.kind == kind, enabled: film) { ProHolo.show(p, kind) } }
+      kinds.addItem(.separator())
+      add(kinds, "Normales Fenster", enabled: now != nil) { now?.close() }
+      holo.submenu = kinds
+      holo.isEnabled = film
+      menu.addItem(holo)
+      add(menu, "Magnet-Fenster", on: ProMagnet.on) { ProMagnet.on.toggle() }
+      add(menu, "Wisch-Vergleich", on: ProWipe.of(p) != nil, enabled: film) { ProWipe.toggle(p) }
+    case .clips:
+      add(menu, "Nahtlose Schleife", enabled: film) { ProSeam.find(p) }
+      add(menu, "Folgen", on: film && wish.trail != nil, enabled: film) { ProFollow.toggle(p) }
+      add(menu, "Im Takt …", enabled: film || picture != nil) { ProTakt.open(p) }
+      add(menu, "Mehr davon", enabled: film || picture != nil) { ProKin.open(p) }
+    }
+  }
+}
