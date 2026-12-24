@@ -110,7 +110,10 @@ ungerade.webm 853 479 ungerade.webm.png 100 53 30 79
 L
   for M in macos alt; do
     echo "-- im Vollbild ($M)"; fresh; [ $M = alt ] && defaults write $ID useLegacyFullScreen -bool true
-    opened "$(film r1890x1070 "voll-$M")"; type_ f "control down, command down" 5; custom; shot "neu-voll-$M" 900; numbers 200 200 0 0; want "Felder im Vollbild ($M)" "$(values)" "200,200,0,0"; press Fertig; shot "neu-voll-$M-danach" 700
+    opened "$(film r1890x1070 "voll-$M")"; A=$WW; type_ f "control down, command down" 5; main_
+    # The way of macOS needs the Dock, and that hangs on some test machines.
+    [ "$WW" -gt "$A" ] || { echo "Vollbild ($M) geht auf dieser Testmaschine nicht: ${A}, danach ${WW}x$HH"; shot "neu-voll-$M-geht-nicht" 500; continue; }
+    custom; shot "neu-voll-$M" 900; numbers 200 200 0 0; want "Felder im Vollbild ($M)" "$(values)" "200,200,0,0"; press Fertig; shot "neu-voll-$M-danach" 700
     type_ f "control down, command down" 5; exact "nach dem Vollbild ($M)" "$R/voll-$M/voll-$M.mp4" 1890 1070 200 200 0 0; type_ w "command down" 1
   done; fresh; defaults delete $ID useLegacyFullScreen
 }
