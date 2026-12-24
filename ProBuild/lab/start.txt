@@ -1,6 +1,6 @@
 ["macos-26-intel"]
 fenster
-#21
+#22
 51621052254
 
-[nur bild] [nur 3d]
+[nur wisch] [nur magnet] [nur glatt]
