@@ -32,17 +32,22 @@ final class ProGallery: NSObject, NSWindowDelegate, NSSearchFieldDelegate {
   private let scroll = NSScrollView()
   private let grid = ProGalleryGrid()
   private let search = NSSearchField()
-  private let toggle = NSButton(title: "Clips verbinden", target: nil, action: nil)
+  private let toggle = NSButton(title: "Auswählen", target: nil, action: nil)
   private let kinds = NSSegmentedControl(labels: ["Videos", "Bilder", "Töne"], trackingMode: .selectOne, target: nil, action: nil)
   private let marked = NSPopUpButton()
   private let nothing = ProLook.label("", 14, dim: true)
   private var folder = URL(fileURLWithPath: "/")
   private var kind = ProKind.video
   private var serial = 0
-  private let strip = ProStrip(hint: "Clips oben der Reihe nach anklicken", acceptsFiles: false)
+  private let strip = ProStrip(hint: "Oben der Reihe nach anklicken", acceptsFiles: false)
   private let info = NSTextField(labelWithString: "")
   private let previewButton = NSButton(title: "Vorschau", target: nil, action: nil)
   private let joinButton = NSButton(title: "Verbinden", target: nil, action: nil)
+  private let beatButton = NSButton(title: "Im Takt …", target: nil, action: nil)
+  /// The clip that the others are compared with, how different they are, and how far that search is.
+  private var like: URL?, far = [ObjectIdentifier: Double]()
+  private let state = ProLook.label("", 12, dim: true)
+  private let prints = OperationQueue()
   private let footer = NSStackView()
   private weak var player: PlayerCore?
   private var entries = [ProEntry]()
@@ -56,13 +61,18 @@ final class ProGallery: NSObject, NSWindowDelegate, NSSearchFieldDelegate {
   private var observers = [NSObjectProtocol]()
   private var viewer: NSWindow?
 
-  static func open(_ folder: URL, player: PlayerCore, kind: ProKind = .video) {
+  /// `picking`: clips are chosen at once. `like`: the ones that look like this come first.
+  static func open(_ folder: URL, player: PlayerCore, kind: ProKind = .video, picking: Bool = false, like: URL? = nil) {
     active?.window.close()
     let g = ProGallery()
     active = g
     g.player = player
     g.folder = folder
     g.kind = kind
+    g.like = like
+    g.toggle.state = picking ? .on : .off
+    g.prints.maxConcurrentOperationCount = max(2, min(6, ProcessInfo.processInfo.activeProcessorCount / 2))
+    g.prints.qualityOfService = .userInitiated
     g.queue.maxConcurrentOperationCount = max(2, min(4, ProcessInfo.processInfo.activeProcessorCount / 2))
     g.build(folder)
     g.load()
@@ -72,13 +82,17 @@ final class ProGallery: NSObject, NSWindowDelegate, NSSearchFieldDelegate {
     serial += 1
     let mine = serial, folder = self.folder, kind = self.kind
     queue.cancelAllOperations()
+    prints.cancelAllOperations()
     dropTiles()
     entries = []
     shown = []
-    picked = []
+    far = [:]
+    state.stringValue = ""
+    // Clips and pictures may be mixed, so the choice stays.
+    if !joining { picked = [] }
     nothing.stringValue = ""
-    toggle.isHidden = kind != .video
-    if kind != .video, joining { toggle.state = .off }
+    toggle.isHidden = kind == .audio
+    if kind == .audio, joining { toggle.state = .off; picked = [] }
     footer.isHidden = !joining
     queue.addOperation { [weak self] in
       do {
@@ -93,6 +107,7 @@ final class ProGallery: NSObject, NSWindowDelegate, NSSearchFieldDelegate {
 
   @objc private func changeKind() {
     kind = [.video, .image, .audio][max(0, kinds.selectedSegment)]
+    if let one = like, ProKind.of(one) != kind { like = nil; window.title = "Galerie · " + folder.lastPathComponent }
     load()
   }
   @objc private func changeMark() { filter(); scrollToTop() }
@@ -102,7 +117,7 @@ final class ProGallery: NSObject, NSWindowDelegate, NSSearchFieldDelegate {
   private func build(_ folder: URL) {
     window.isReleasedWhenClosed = false
     window.delegate = self
-    window.title = "Galerie · " + folder.lastPathComponent
+    window.title = like.map { "Mehr davon · wie " + $0.lastPathComponent } ?? "Galerie · " + folder.lastPathComponent
     window.minSize = NSSize(width: 520, height: 420)
     search.placeholderString = "Dateiname oder Prompt suchen"
     search.delegate = self
@@ -120,17 +135,17 @@ final class ProGallery: NSObject, NSWindowDelegate, NSSearchFieldDelegate {
     window.appearance = NSAppearance(named: .darkAqua)
     window.backgroundColor = NSColor(pro: 0x080C26)
     window.titlebarAppearsTransparent = true
-    let header = NSStackView(views: [kinds, search, marked, toggle])
+    let header = NSStackView(views: [kinds, search, state, marked, toggle])
     header.spacing = 12
     header.edgeInsets = NSEdgeInsets(top: 8, left: 12, bottom: 8, right: 12)
-    for (button, action) in [(previewButton, #selector(preview)), (joinButton, #selector(join))] {
+    for (button, action) in [(previewButton, #selector(preview)), (joinButton, #selector(join)), (beatButton, #selector(beat))] {
       button.bezelStyle = .rounded
       button.target = self
       button.action = action
       button.setContentCompressionResistancePriority(.required, for: .horizontal)
     }
     info.textColor = .secondaryLabelColor
-    let buttons = NSStackView(views: [info, previewButton, joinButton])
+    let buttons = NSStackView(views: [info, previewButton, joinButton, beatButton])
     buttons.orientation = .vertical
     buttons.alignment = .trailing
     footer.setViews([strip, buttons], in: .leading)
@@ -190,6 +205,38 @@ final class ProGallery: NSObject, NSWindowDelegate, NSSearchFieldDelegate {
     readPrompts()
     filter()
     scrollToTop()
+    showPicked()
+    compare()
+  }
+
+  // MARK: Mehr davon
+
+  /// The order gets better while the search goes on.
+  private func compare() {
+    guard let like = like, !entries.isEmpty else { return }
+    let mine = serial, all = entries, count = all.count
+    var done = 0, sorted = Date.distantPast
+    state.stringValue = "Ähnliche werden gesucht …"
+    prints.addOperation { [weak self] in
+      guard let own = ProPrint.of(like) else {
+        DispatchQueue.main.async { if mine == self?.serial { self?.state.stringValue = "Dieses lässt sich nicht vergleichen" } }
+        return
+      }
+      for entry in all {
+        self?.prints.addOperation { [weak self] in
+          let gap = entry.url == like ? 0 : autoreleasepool { ProPrint.of(entry.url)?.far(own) }
+          DispatchQueue.main.async {
+            guard let self = self, mine == self.serial, Self.active === self else { return }
+            self.far[ObjectIdentifier(entry)] = gap ?? 1000
+            done += 1
+            self.state.stringValue = done < count ? "Ähnliche \(done) von \(count)" : ""
+            guard done == count || Date().timeIntervalSince(sorted) > 1.2 else { return }
+            sorted = Date()
+            self.filter()
+          }
+        }
+      }
+    }
   }
 
   private func readPrompts() {
@@ -239,6 +286,10 @@ final class ProGallery: NSObject, NSWindowDelegate, NSSearchFieldDelegate {
       if wanted == 2, entry.page != nil { return false }
       return query.isEmpty || entry.url.lastPathComponent.localizedStandardContains(query) || entry.page?.matches(query) == true
     }
+    if like != nil {
+      // Whatever has not been looked at yet keeps its place behind the others.
+      shown = shown.enumerated().map { (far[ObjectIdentifier($0.element)] ?? 999, $0.offset, $0.element) }.sorted { ($0.0, $0.1) < ($1.0, $1.1) }.map { $0.2 }
+    }
     nothing.stringValue = !shown.isEmpty ? "" : !entries.isEmpty ? "Nichts gefunden"
       : "In diesem Ordner sind keine " + (kind == .video ? "Videos." : kind == .image ? "Bilder." : "Töne.")
     layout()
@@ -266,6 +317,8 @@ final class ProGallery: NSObject, NSWindowDelegate, NSSearchFieldDelegate {
   func windowWillClose(_ notification: Notification) {
     observers.forEach { NotificationCenter.default.removeObserver($0) }
     queue.cancelAllOperations()
+    prints.cancelAllOperations()
+    serial += 1
     dropTiles()
     viewer?.close()
     if Self.active === self { Self.active = nil }
@@ -307,9 +360,12 @@ final class ProGallery: NSObject, NSWindowDelegate, NSSearchFieldDelegate {
     strip.items = picked.enumerated().map { index, entry in
       ProStrip.Item(title: "\(index + 1) · " + entry.url.lastPathComponent, image: ProTile.image(entry.url), tip: entry.url.path)
     }
-    info.stringValue = picked.count < 2 ? "Mindestens zwei Clips" : "\(picked.count) Clips"
-    previewButton.isEnabled = picked.count > 1
-    joinButton.isEnabled = picked.count > 1
+    let films = picked.allSatisfy { ProKind.of($0.url) == .video }
+    info.stringValue = picked.count < 2 ? "Mindestens zwei" : films ? "\(picked.count) Clips" : "\(picked.count) ausgewählt"
+    // Pictures have no length of their own, only the beat gives them one.
+    previewButton.isEnabled = picked.count > 1 && films
+    joinButton.isEnabled = picked.count > 1 && films
+    beatButton.isEnabled = picked.count > 1
   }
 
   private func build(_ work: @escaping (AVMutableComposition, AVMutableVideoComposition) -> Void) {
@@ -350,6 +406,11 @@ final class ProGallery: NSObject, NSWindowDelegate, NSSearchFieldDelegate {
       self.viewer = window
       view.player?.play()
     }
+  }
+
+  @objc private func beat() {
+    let urls = picked.map { $0.url }
+    ProMain.later { ProTakt.begin(urls) }
   }
 
   @objc private func join() {

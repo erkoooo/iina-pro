@@ -1798,6 +1798,8 @@ extension ProProgress {
     guard ProImageWindow.active == nil else { NSSound.beep(); return }
     let p = PlayerCore.active
     guard ProFiles.source(p) != nil, let url = p.info.currentURL else { NSSound.beep(); return }
+    // With an effect the film is saved the way it is seen, without A and B all of it.
+    if p.magic.wish.shapesFilm { ProRender.save(p, four: false); return }
     let a = p.abLoopA, b = p.abLoopB
     guard a > 0, b > 0 else {
       p.sendOSD(.custom("Setze zuerst A und B mit der Taste L"))

@@ -1299,6 +1299,8 @@ final class ProScreen: NSView {
   }
 
   var ready: Bool { (next ?? now)?.isReadyForDisplay == true }
+  /// Where the seen part of the film lies.
+  var picture: CGRect { frameLayer.frame }
 
   /// A layer for the next film. It stays invisible until its first picture is there.
   func prepare(_ player: AVPlayer) -> AVPlayerLayer {

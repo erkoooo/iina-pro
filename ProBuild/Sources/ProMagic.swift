@@ -19,10 +19,15 @@ struct ProWish: Codable, Equatable {
 
   var isSmooth: Bool { smooth == true }
   var isView: Bool { view == true }
+  /// Whether a saved film would look different.
+  var shapesFilm: Bool { style != nil || isSmooth || trail != nil }
   var plain: Bool { style == nil && !isSmooth && !isView && trail == nil }
 }
 
 final class ProMagic {
+  /// The version for trying things out shows how fast everything is.
+  static let test = true
+
   unowned let player: PlayerCore
   private(set) var wish = ProWish()
   private var pane: ProPane?, smooth: ProSmooth?, depth: ProDepthView?
@@ -383,6 +388,10 @@ final class ProMagicMenu: NSObject, NSMenuDelegate {
       menu.addItem(.separator())
       add(menu, "Als 4K speichern", enabled: film) { ProRender.save(p, four: true) }
       add(menu, "Alle Effekte aus", enabled: film && !wish.plain) { p.magic.clear() }
+      if ProMagic.test {
+        menu.addItem(.separator())
+        add(menu, "Messwerte zeigen", enabled: film) { p.magic.tell(p.magic.report); p.log("Messwerte: " + p.magic.report) }
+      }
     case .window:
       let holo = NSMenuItem(title: "Hologramm", action: nil, keyEquivalent: ""), kinds = NSMenu(title: "Hologramm")
       kinds.autoenablesItems = false

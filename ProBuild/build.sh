@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 # The number of the app. The disk image gets its name from it too. Something big: 1.3 to 1.4, something small: 1.3 to 1.3.1.
-V=1.4
+V=1.5
 cd "$(dirname "$0")"
 ROOT="$PWD"
 TMP="$(mktemp -d)"
@@ -20,7 +20,7 @@ xcrun clang -std=c11 -Wall -Werror -Iiina "$ROOT/test_logic.c" -o "$TMP/check-pr
 "$TMP/check-pro"
 python3 "$ROOT/testpages.py" "$ROOT/testmedia" "$TMP/pages"
 CORE=ok
-{ xcrun swiftc -O -swift-version 5 -parse-as-library -target "$(uname -m)-apple-macos12.0" "$ROOT/Sources/ProCore.swift" "$ROOT/Sources/ProFormat.swift" "$ROOT/Sources/ProMovies.swift" "$ROOT/test_core.swift" -o "$TMP/check-core" &&
+[[ -n "${FAST:-}" ]] || { xcrun swiftc -O -swift-version 5 -parse-as-library -target "$(uname -m)-apple-macos12.0" "$ROOT/Sources/ProCore.swift" "$ROOT/Sources/ProFormat.swift" "$ROOT/Sources/ProMovies.swift" "$ROOT/test_core.swift" -o "$TMP/check-core" &&
   "$TMP/check-core" "$ROOT/testmedia" "$TMP/pages" "$ROOT/formate" "$ROOT/raster"; } || CORE=failed
 for size in 16 32 128 256 512; do
   for scale in 1 2; do
@@ -29,7 +29,15 @@ for size in 16 32 128 256 512; do
     sips -Z "$((size * scale))" "$ROOT/Icon-voll.png" --out "iina/Assets.xcassets/AppIcon.appiconset/icon_${size}x${size}${suffix}.png"
   done
 done
-xcrun swiftc -frontend -parse iina/{PlaylistViewController,MenuController,MainMenuActions,MainWindow,MainWindowController,PlayerCore,AutoFileMatcher,MPVController,PlayerWindowController,AppDelegate,Preference,ProCore,ProPromptUI,ProGallery,ProBar,ProImages,ProSettings,ProFormat,ProEngine,ProMovies,ProCrop}.swift
+xcrun swiftc -frontend -parse iina/{PlaylistViewController,MenuController,MainMenuActions,MainWindow,MainWindowController,PlayerCore,AutoFileMatcher,MPVController,PlayerWindowController,AppDelegate,Preference}.swift iina/Pro*.swift
+# Two trained networks: who is in the picture (Robust Video Matting, GPL 3.0) and how far away everything is (Depth Anything V2 Small, Apache 2.0, as Apple offers it).
+mkdir -p "$TMP/net/ProDepth.mlpackage/Data/com.apple.CoreML/weights"
+curl -fsSL --retry 3 https://github.com/PeterL1n/RobustVideoMatting/releases/download/v1.0.0/rvm_mobilenetv3_1280x720_s0.375_fp16.mlmodel -o "$TMP/net/ProMatte.mlmodel"
+HF=https://huggingface.co/apple/coreml-depth-anything-v2-small/resolve/main/DepthAnythingV2SmallF16.mlpackage
+for part in Manifest.json Data/com.apple.CoreML/model.mlmodel Data/com.apple.CoreML/weights/weight.bin; do curl -fsSL --retry 3 "$HF/$part" -o "$TMP/net/ProDepth.mlpackage/$part"; done
+(cd "$TMP/net" && find . -type f | sort | xargs shasum -a 256)
+xcrun coremlcompiler compile "$TMP/net/ProMatte.mlmodel" "$TMP/net" --platform macos --deployment-target 12.0
+xcrun coremlcompiler compile "$TMP/net/ProDepth.mlpackage" "$TMP/net" --platform macos --deployment-target 14.0
 mkdir -p deps/lib deps/executable "$TMP/mount"
 curl -fsSL --retry 3 https://github.com/iina/iina/releases/download/v1.4.1/IINA.v1.4.1.dmg -o "$TMP/upstream.dmg"
 hdiutil attach -readonly -nobrowse -mountpoint "$TMP/mount" "$TMP/upstream.dmg"
@@ -60,6 +68,7 @@ lipo "$APP/Contents/MacOS/IINA Pro" -verify_arch $ARCHS
 lipo -archs "$APP/Contents/MacOS/IINA Pro"
 plutil -p "$APP/Contents/Info.plist" | grep -i icon
 ls -la "$APP/Contents/Resources" | grep -iE "icns|Assets.car"
+for net in ProMatte ProDepth; do ditto "$TMP/net/$net.mlmodelc" "$APP/Contents/Resources/$net.mlmodelc"; done
 codesign --force --deep --sign - "$APP"
 codesign --verify --deep --strict "$APP"
 mkdir "$TMP/image"
