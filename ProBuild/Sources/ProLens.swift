@@ -109,10 +109,14 @@ final class ProGPU {
   /// The memory of a picture seen as a sheet, nothing is copied.
   func sheet(_ buffer: CVPixelBuffer) -> MTLTexture? {
     guard let surface = CVPixelBufferGetIOSurface(buffer)?.takeUnretainedValue() else { return nil }
-    let kind = CVPixelBufferGetPixelFormatType(buffer)
-    guard kind == kCVPixelFormatType_32BGRA || kind == kCVPixelFormatType_OneComponent8 else { return nil }
-    let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: kind == kCVPixelFormatType_32BGRA ? .bgra8Unorm : .r8Unorm, width: CVPixelBufferGetWidth(buffer),
-                                                    height: CVPixelBufferGetHeight(buffer), mipmapped: false)
+    let format: MTLPixelFormat
+    switch CVPixelBufferGetPixelFormatType(buffer) {
+    case kCVPixelFormatType_32BGRA: format = .bgra8Unorm
+    case kCVPixelFormatType_ARGB2101010LEPacked: format = .bgr10a2Unorm
+    case kCVPixelFormatType_OneComponent8: format = .r8Unorm
+    default: return nil
+    }
+    let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: format, width: CVPixelBufferGetWidth(buffer), height: CVPixelBufferGetHeight(buffer), mipmapped: false)
     d.usage = [.renderTarget, .shaderRead]
     // Which kind of memory fits depends on the graphics chip, so whatever works is taken.
     for mode in [d.storageMode, .shared, .managed] {
@@ -122,8 +126,20 @@ final class ProGPU {
     return nil
   }
 
-  static let pixels: [String: Any] = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA, kCVPixelBufferMetalCompatibilityKey as String: true,
-                                      kCVPixelBufferIOSurfacePropertiesKey as String: [String: Any]()]
+  /// How pictures are asked for. `fine`: films with more light have more steps between dark and bright.
+  static func pixels(fine: Bool = false) -> [String: Any] {
+    [kCVPixelBufferPixelFormatTypeKey as String: fine ? kCVPixelFormatType_ARGB2101010LEPacked : kCVPixelFormatType_32BGRA, kCVPixelBufferMetalCompatibilityKey as String: true,
+     kCVPixelBufferIOSurfacePropertiesKey as String: [String: Any]()]
+  }
+
+  /// A film with more colours and light as a normal picture. `kind`: 1 for PQ, 2 for HLG.
+  func plain(_ film: MTLTexture, _ kind: Float) -> MTLTexture? {
+    guard let to = sheet(film.width, film.height, .bgra8Unorm), let work = ahead.makeCommandBuffer() else { return nil }
+    ProBrush(self).draw("PLAIN", to, [film], work, SIMD4(kind, 0, 0, 0))
+    work.commit()
+    work.waitUntilCompleted()
+    return work.status == .completed ? to : nil
+  }
 
   static func buffer(_ width: Int, _ height: Int, _ kind: OSType = kCVPixelFormatType_32BGRA) -> CVPixelBuffer? {
     var made: CVPixelBuffer?
@@ -137,16 +153,20 @@ final class ProFrame {
   let buffer: CVPixelBuffer, sheet: MTLTexture
   /// When it is shown, in seconds of the film.
   let time: Double
+  /// It had more light than a normal picture and was turned into one.
+  let bright: Bool
 
   init?(_ buffer: CVPixelBuffer, _ time: Double, _ gpu: ProGPU) {
     guard let sheet = gpu.sheet(buffer) else { return nil }
-    (self.buffer, self.time, self.sheet) = (buffer, time, sheet)
+    let light = CVBufferCopyAttachment(buffer, kCVImageBufferTransferFunctionKey, nil) as? String
+    let kind: Float = light == kCVImageBufferTransferFunction_SMPTE_ST_2084_PQ as String ? 1 : light == kCVImageBufferTransferFunction_ITU_R_2100_HLG as String ? 2 : 0
+    guard let picture = kind > 0 ? gpu.plain(sheet, kind) : sheet else { return nil }
+    (self.buffer, self.time, self.sheet, bright) = (buffer, time, picture, kind > 0)
   }
 
   /// What its numbers mean. The same rule that Apple's own player follows, so no colour changes.
-  var space: CGColorSpace? { Self.space(buffer) }
-
-  static func space(_ buffer: CVPixelBuffer) -> CGColorSpace? {
+  var space: CGColorSpace? {
+    if bright { return CGColorSpace(name: CGColorSpace.itur_709) }
     if let own = CVImageBufferGetColorSpace(buffer)?.takeUnretainedValue() { return own }
     if let notes = CVBufferCopyAttachments(buffer, .shouldPropagate), let made = CVImageBufferCreateColorSpaceFromAttachments(notes)?.takeRetainedValue() { return made }
     return CGColorSpace(name: CGColorSpace.itur_709)
@@ -230,24 +250,13 @@ final class ProTap {
   private let lock = NSLock()
   private var pipes = [Pipe](), now: Pipe?
 
-  /// Films with more colours and light are turned into normal ones, the looks are made for those.
-  static func output(plain: Bool) -> AVPlayerItemVideoOutput {
-    var settings = ProGPU.pixels
-    if plain {
-      settings[AVVideoColorPropertiesKey] = [AVVideoColorPrimariesKey: AVVideoColorPrimaries_ITU_R_709_2, AVVideoTransferFunctionKey: AVVideoTransferFunction_ITU_R_709_2,
-                                             AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_709_2]
-      return AVPlayerItemVideoOutput(outputSettings: settings)
-    }
-    return AVPlayerItemVideoOutput(pixelBufferAttributes: settings)
-  }
-
   func add(_ item: AVPlayerItem) {
     lock.lock()
     let there = pipes.contains { $0.item === item }
     lock.unlock()
     guard !there else { return }
-    let bright = item.asset.tracks(withMediaType: .video).first?.hasMediaCharacteristic(.containsHDRVideo) ?? false
-    let pipe = Pipe(item, Self.output(plain: bright))
+    let fine = item.asset.tracks(withMediaType: .video).first?.hasMediaCharacteristic(.containsHDRVideo) ?? false
+    let pipe = Pipe(item, AVPlayerItemVideoOutput(pixelBufferAttributes: ProGPU.pixels(fine: fine)))
     item.add(pipe.output)
     lock.lock()
     pipes = pipes.filter { $0.item != nil } + [pipe]
@@ -513,7 +522,7 @@ final class ProSmooth {
     deinit { give([forth, back]) }
   }
 
-  private let asset: AVAsset, track: AVAssetTrack, gpu: ProGPU, brush: ProBrush, plain: Bool
+  private let asset: AVAsset, track: AVAssetTrack, gpu: ProGPU, brush: ProBrush
   private let queue = DispatchQueue(label: "IINAPro.smooth", qos: .userInitiated), lock = NSCondition()
   private var ring = [Pair](), run = 0, place = 0.0, round: (Double, Double)?, spare = [MTLTexture](), closed = false, finished = false
   /// How often the player went back to the beginning of the loop, and when it was found at a wrong place the last time.
@@ -535,7 +544,6 @@ final class ProSmooth {
   init(_ asset: AVAsset, _ track: AVAssetTrack, _ gpu: ProGPU) {
     (self.asset, self.track, self.gpu) = (asset, track, gpu)
     brush = ProBrush(gpu)
-    plain = track.hasMediaCharacteristic(.containsHDRVideo)
     // Large pictures need a lot of memory.
     most = track.naturalSize.width * track.naturalSize.height > 4_000_000 ? 4 : 7
   }
@@ -629,12 +637,7 @@ final class ProSmooth {
   private func reader(_ from: Double, _ to: Double?) throws -> (AVAssetReader, AVAssetReaderTrackOutput) {
     let room = 3 / Double(track.nominalFrameRate > 1 ? track.nominalFrameRate : 25)
     let reader = try AVAssetReader(asset: asset)
-    var settings = ProGPU.pixels
-    if plain {
-      settings[AVVideoColorPropertiesKey] = [AVVideoColorPrimariesKey: AVVideoColorPrimaries_ITU_R_709_2, AVVideoTransferFunctionKey: AVVideoTransferFunction_ITU_R_709_2,
-                                             AVVideoYCbCrMatrixKey: AVVideoYCbCrMatrix_ITU_R_709_2]
-    }
-    let output = AVAssetReaderTrackOutput(track: track, outputSettings: settings)
+    let output = AVAssetReaderTrackOutput(track: track, outputSettings: ProGPU.pixels(fine: track.hasMediaCharacteristic(.containsHDRVideo)))
     output.alwaysCopiesSampleData = false
     guard reader.canAdd(output) else { throw CocoaError(.fileReadCorruptFile) }
     reader.add(output)
@@ -843,13 +846,17 @@ final class ProSmooth {
     defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
     guard let base = CVPixelBufferGetBaseAddress(buffer)?.assumingMemoryBound(to: UInt8.self) else { return [] }
     let w = CVPixelBufferGetWidth(buffer), h = CVPixelBufferGetHeight(buffer), row = CVPixelBufferGetBytesPerRow(buffer)
+    let fine = CVPixelBufferGetPixelFormatType(buffer) == kCVPixelFormatType_ARGB2101010LEPacked
     var out = [UInt8](repeating: 0, count: 48 * 27)
     for y in 0..<27 {
       for x in 0..<48 {
         var sum = 0
         for k in 0..<9 {
           let px = min(w - 1, (x * 3 + k % 3) * w / 144 + w / 288), py = min(h - 1, (y * 3 + k / 3) * h / 81 + h / 162), p = base + py * row + px * 4
-          sum += Int(p[0]) * 29 + Int(p[1]) * 150 + Int(p[2]) * 77
+          if fine {
+            let v = Int(UInt32(p[0]) | UInt32(p[1]) << 8 | UInt32(p[2]) << 16 | UInt32(p[3]) << 24)
+            sum += (v >> 2 & 255) * 29 + (v >> 12 & 255) * 150 + (v >> 22 & 255) * 77
+          } else { sum += Int(p[0]) * 29 + Int(p[1]) * 150 + Int(p[2]) * 77 }
         }
         out[y * 48 + x] = UInt8((sum / 9) >> 8)
       }

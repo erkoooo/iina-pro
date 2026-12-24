@@ -184,8 +184,17 @@ final class ProDepthView {
 
 /// The same for a single picture, drawn into a layer on top of it.
 final class ProRelief {
-  let layer = CAMetalLayer()
-  private let gpu: ProGPU, brush: ProBrush, film: ProFrame, depth: MTLTexture
+  /// Made when it is needed first, and that is on the main thread.
+  private(set) lazy var layer: CAMetalLayer = {
+    let layer = CAMetalLayer()
+    layer.device = gpu.device
+    layer.pixelFormat = .bgra8Unorm
+    layer.colorspace = space
+    layer.isOpaque = true
+    layer.contentsGravity = .resize
+    return layer
+  }()
+  private let gpu: ProGPU, brush: ProBrush, film: ProFrame, depth: MTLTexture, space: CGColorSpace
   private var gaze = ProGaze(), pixels = CGSize.zero
 
   /// Never on the main thread.
@@ -202,13 +211,8 @@ final class ProRelief {
     context.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
     CVPixelBufferUnlockBaseAddress(buffer, [])
     guard let film = ProFrame(buffer, 0, gpu), let depth = ProDepth.shared(gpu)?.map(film.sheet, shape: CGFloat(w) / CGFloat(h)) else { return nil }
-    (self.gpu, self.film, self.depth) = (gpu, film, depth)
+    (self.gpu, self.film, self.depth, self.space) = (gpu, film, depth, space)
     brush = ProBrush(gpu)
-    layer.device = gpu.device
-    layer.pixelFormat = .bgra8Unorm
-    layer.colorspace = space
-    layer.isOpaque = true
-    layer.contentsGravity = .resize
   }
 
   func resize(_ size: CGSize, _ scale: CGFloat) {

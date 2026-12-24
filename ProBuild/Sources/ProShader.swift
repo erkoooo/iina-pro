@@ -299,6 +299,18 @@ if (k0.x > 2.5) {
   c = min((mix(vec3(0.431, 0.922, 1.0), vec3(0.588, 0.471, 1.0), clamp(y, 0.0, 1.0)) * (grey * 0.95 + 0.16) + vec3(0.039, 0.078, 0.157)) * (1.0 + 0.55 * exp(-way * way)), vec3(1.0)); a *= line * wave * 0.86;
 }
 return vec4(out_ * (1.0 - a) + c * a, solid * (1.0 - a) + a);
+//# pass PLAIN out IMG
+// A film with more colours and light as a normal picture. The curves are measured from what macOS itself shows on a normal display. k0.x: 1 for PQ, 2 for HLG.
+vec3 e = clamp(T(IMG, pos).rgb, 0.0, 1.0), l; float y, v;
+if (k0.x < 1.5) {
+  vec3 q = pow(e, vec3(0.0126833)); l = pow(max(q - 0.8359375, vec3(0.0)) / (18.8515625 - 18.6875 * q), vec3(6.2773946)); y = 0.5 * (dot(l, vec3(0.2627, 0.678, 0.0593)) + max(l.r, max(l.g, l.b)));
+  float p = pow(max(y, 1e-9), 0.15930176); v = min(pow((0.8359375 + 18.8515625 * p) / (1.0 + 18.6875 * p), 78.84375) / 0.7517, 1.0); v = v * (1.2397 + v * (-6.0464 + v * (23.7967 + v * (-37.7875 + v * (27.265 - 7.4676 * v)))));
+} else {
+  l = mix(e * e / 3.0, (exp((e - 0.55991073) / 0.17883277) + 0.28466892) / 12.0, step(vec3(0.5), e)); y = dot(l, vec3(0.2627, 0.678, 0.0593));
+  v = min(y <= 0.0833333 ? sqrt(3.0 * y) : 0.17883277 * log(12.0 * y - 0.28466892) + 0.55991073, 1.0); v = v * (1.1583 + v * (-1.1781 + v * (1.1695 + v * (0.1152 + v * (-0.2217 - 0.0433 * v)))));
+}
+l *= pow(max(v, 0.0), 2.2) / max(y, 1e-9); l = clamp(vec3(dot(l, vec3(1.6605, -0.5876, -0.0728)), dot(l, vec3(-0.1246, 1.1329, -0.0083)), dot(l, vec3(-0.0182, -0.1006, 1.1187))), 0.0, 1.0);
+l = pow(l, vec3(0.4545455)); l = mix(l / 12.92, pow((l + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), l)); return vec4(pow(l, vec3(0.5099439)), 1.0);
 //# pass SHOW out IMG
 // Onto the screen: larger with soft curves, smaller without losing anything. k0.x: quarter turns to the right, k1: the part that is seen, k0.y and k0.z: mirrored.
 vec2 p = turned(k1.xy + (vec2(k0.y > 0.5 ? 1.0 - pos.x : pos.x, k0.z > 0.5 ? 1.0 - pos.y : pos.y)) * k1.zw, k0.x);

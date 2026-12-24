@@ -91,7 +91,7 @@ final class ProFilmJob: ProMovieTask {
     guard writer.canWrite(wanted, .video) else { throw CocoaError(.fileWriteUnknown) }
     let input = AVAssetWriterInput(mediaType: .video, outputSettings: wanted)
     input.mediaTimeScale = 60000
-    let pen = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sourcePixelBufferAttributes: ProGPU.pixels.merging([
+    let pen = AVAssetWriterInputPixelBufferAdaptor(assetWriterInput: input, sourcePixelBufferAttributes: ProGPU.pixels().merging([
       kCVPixelBufferWidthKey as String: Int(size.width), kCVPixelBufferHeightKey as String: Int(size.height)]) { $1 })
     try writer.add(input)
 
@@ -103,7 +103,7 @@ final class ProFilmJob: ProMovieTask {
     }
     let play = try writer.sound(sound, sound.tracks(withMediaType: .audio).filter { $0.timeRange.duration.seconds > 0 })
     writer.end = CMTime(seconds: total, preferredTimescale: 60000)
-    if plan.four { mind = ProEnlarger.make(track.naturalSize, CGSize(width: size.width, height: size.height)) }
+    if plan.four, !track.hasMediaCharacteristic(.containsHDRVideo) { mind = ProEnlarger.make(track.naturalSize, CGSize(width: size.width, height: size.height)) }
 
     let next = plan.smooth ? smoothly(total) : try plainly(writer, total)
     try writer.begin()
@@ -132,9 +132,7 @@ final class ProFilmJob: ProMovieTask {
   /// Every picture of the film at its own time.
   private func plainly(_ writer: ProWriter, _ total: Double) throws -> () throws -> (Double, MTLTexture, Any)? {
     let reader = try AVAssetReader(asset: asset)
-    var settings = ProGPU.pixels
-    if track.hasMediaCharacteristic(.containsHDRVideo) { settings[AVVideoColorPropertiesKey] = colours }
-    let output = AVAssetReaderTrackOutput(track: track, outputSettings: settings)
+    let output = AVAssetReaderTrackOutput(track: track, outputSettings: ProGPU.pixels(fine: track.hasMediaCharacteristic(.containsHDRVideo)))
     output.alwaysCopiesSampleData = false
     guard reader.canAdd(output) else { throw CocoaError(.fileReadCorruptFile) }
     reader.add(output)
