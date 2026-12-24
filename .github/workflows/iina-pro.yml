@@ -39,7 +39,7 @@ jobs:
         with:
           persist-credentials: false
       - id: nr
-        run: echo "v=$(sed -n 's/^V=//p' ProBuild/build.sh)" >> "$GITHUB_OUTPUT"
+        run: echo "v=$(sed -n 's/^V=//p' ProBuild/build.sh)$(grep -q 'static let test = true' ProBuild/Sources/ProMagic.swift && echo -Test || true)" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@v6
         if: inputs.use
         with:

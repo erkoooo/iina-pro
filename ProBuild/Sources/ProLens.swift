@@ -514,8 +514,6 @@ final class ProSmooth {
   }
 
   private let asset: AVAsset, track: AVAssetTrack, gpu: ProGPU, brush: ProBrush, plain: Bool
-  /// What lies between the time in the file and the time of the film.
-  private lazy var lead = Self.lead(asset, track)
   private let queue = DispatchQueue(label: "IINAPro.smooth", qos: .userInitiated), lock = NSCondition()
   private var ring = [Pair](), run = 0, place = 0.0, round: (Double, Double)?, spare = [MTLTexture](), closed = false, finished = false
   /// How often the player went back to the beginning of the loop, and when it was found at a wrong place the last time.
@@ -540,25 +538,6 @@ final class ProSmooth {
     plain = track.hasMediaCharacteristic(.containsHDRVideo)
     // Large pictures need a lot of memory.
     most = track.naturalSize.width * track.naturalSize.height > 4_000_000 ? 4 : 7
-  }
-
-  /// The reader of the system tells the time of the film or the time in the file, depending on how the film was opened. So it is asked first.
-  static func lead(_ asset: AVAsset, _ track: AVAssetTrack) -> Double {
-    guard let map = track.segments.first(where: { !$0.isEmpty })?.timeMapping else { return 0 }
-    let file = map.source.start.seconds, film = map.target.start.seconds
-    guard abs(file - film) > 0.0005, let reader = try? AVAssetReader(asset: asset) else { return 0 }
-    let output = AVAssetReaderTrackOutput(track: track, outputSettings: nil)
-    guard reader.canAdd(output) else { return 0 }
-    reader.add(output)
-    guard reader.startReading() else { return 0 }
-    var least = Double.infinity, count = 0
-    while count < 8, let piece = output.copyNextSampleBuffer() {
-      guard CMSampleBufferGetNumSamples(piece) > 0 else { continue }
-      least = min(least, CMSampleBufferGetPresentationTimeStamp(piece).seconds)
-      count += 1
-    }
-    reader.cancelReading()
-    return abs(least - file) < abs(least - film) ? film - file : 0
   }
 
   /// Starts again at another place.
@@ -648,7 +627,7 @@ final class ProSmooth {
 
   /// Opens the film a little before a place and up to a little after another one. Whatever is too much is left out later.
   private func reader(_ from: Double, _ to: Double?) throws -> (AVAssetReader, AVAssetReaderTrackOutput) {
-    let room = 3 / Double(track.nominalFrameRate > 1 ? track.nominalFrameRate : 25) + abs(lead)
+    let room = 3 / Double(track.nominalFrameRate > 1 ? track.nominalFrameRate : 25)
     let reader = try AVAssetReader(asset: asset)
     var settings = ProGPU.pixels
     if plain {
@@ -675,7 +654,8 @@ final class ProSmooth {
       autoreleasepool {
         while let piece = output.copyNextSampleBuffer() {
           guard let buffer = CMSampleBufferGetImageBuffer(piece) else { continue }
-          let time = CMSampleBufferGetPresentationTimeStamp(piece).seconds + lead
+          // The time of the film. The other one counts in the file, and that may begin earlier.
+          let time = CMSampleBufferGetOutputPresentationTimeStamp(piece).seconds
           if let end = end, time >= end - 0.0005 { return nil }
           guard let frame = ProFrame(buffer, time, gpu) else { continue }
           return Look(frame: frame, tiny: Self.tiny(buffer), slot: 0)

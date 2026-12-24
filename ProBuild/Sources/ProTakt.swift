@@ -257,6 +257,8 @@ enum ProTaktFilm {
       end = stop
     }
     guard !orders.isEmpty else { throw ProMovieError.tooShort }
+    // Rounding can leave a last bit without an order, and then macOS refuses all of it.
+    if lane.timeRange.end > end { lane.removeTimeRange(CMTimeRange(start: end, end: lane.timeRange.end)) }
     let music = AVURLAsset(url: song)
     if let tone = music.tracks(withMediaType: .audio).first, let under = out.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) {
       let part = CMTimeRange(start: time(begin), duration: end).intersection(tone.timeRange)

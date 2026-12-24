@@ -254,7 +254,7 @@ enum ProLab {
         let output = AVAssetReaderTrackOutput(track: track, outputSettings: nil)
         reader.add(output)
         reader.startReading()
-        while let piece = output.copyNextSampleBuffer() { if CMSampleBufferGetNumSamples(piece) > 0 { times.append(CMSampleBufferGetPresentationTimeStamp(piece).seconds) } }
+        while let piece = output.copyNextSampleBuffer() { if CMSampleBufferGetNumSamples(piece) > 0 { times.append(CMSampleBufferGetOutputPresentationTimeStamp(piece).seconds) } }
       }
       times.sort()
       let steps = zip(times.dropFirst(), times).map { $0 - $1 }, sound = asset.tracks(withMediaType: .audio).first

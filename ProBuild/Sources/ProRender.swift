@@ -138,9 +138,9 @@ final class ProFilmJob: ProMovieTask {
     output.alwaysCopiesSampleData = false
     guard reader.canAdd(output) else { throw CocoaError(.fileReadCorruptFile) }
     reader.add(output)
-    let lead = ProSmooth.lead(asset, track), step = 1 / Double(track.nominalFrameRate > 1 ? track.nominalFrameRate : 25)
+    let step = 1 / Double(track.nominalFrameRate > 1 ? track.nominalFrameRate : 25)
     // A little more on both sides, the picture that is seen at the first moment may have begun before it.
-    let room = 3 * step + abs(lead)
+    let room = 3 * step
     reader.timeRange = CMTimeRange(start: CMTime(seconds: max(0, plan.from - room), preferredTimescale: 60000), end: CMTime(seconds: plan.to + room, preferredTimescale: 60000))
     try writer.read(reader)
     var early: (Double, ProFrame)?, last = -1.0
@@ -153,7 +153,7 @@ final class ProFilmJob: ProMovieTask {
           return try early.map { (0, try larger($0.1), $0.1) }
         }
         guard let buffer = CMSampleBufferGetImageBuffer(piece) else { continue }
-        let time = CMSampleBufferGetPresentationTimeStamp(piece).seconds + lead - plan.from
+        let time = CMSampleBufferGetOutputPresentationTimeStamp(piece).seconds - plan.from
         if time >= total - 0.0005 { reader.cancelReading(); defer { early = nil }; return try early.map { (0, try larger($0.1), $0.1) } }
         guard let frame = ProFrame(buffer, time, gpu) else { throw CocoaError(.fileReadCorruptFile) }
         if time < 0.0005 { early = (time, frame); continue }

@@ -4,6 +4,9 @@ set -euo pipefail
 V=1.5
 cd "$(dirname "$0")"
 ROOT="$PWD"
+# A version for trying things out says so in its name.
+T=""
+if grep -q 'static let test = true' Sources/ProMagic.swift; then T="-Test"; fi
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
   git clone --branch v1.4.1 --depth 1 https://github.com/iina/iina.git "$TMP/iina"
@@ -80,6 +83,6 @@ codesign --verify --deep --strict "$APP"
 mkdir "$TMP/image"
 ditto "$APP" "$TMP/image/IINA Pro.app"
 ln -s /Applications "$TMP/image/Applications"
-hdiutil create -volname "IINA Pro $V" -srcfolder "$TMP/image" -format UDZO "$ROOT/IINA-Pro-$V.dmg"
-hdiutil verify "$ROOT/IINA-Pro-$V.dmg"
-shasum -a 256 "$ROOT/IINA-Pro-$V.dmg"
+hdiutil create -volname "IINA Pro $V${T/-/ }" -srcfolder "$TMP/image" -format UDZO "$ROOT/IINA-Pro-$V$T.dmg"
+hdiutil verify "$ROOT/IINA-Pro-$V$T.dmg"
+shasum -a 256 "$ROOT/IINA-Pro-$V$T.dmg"

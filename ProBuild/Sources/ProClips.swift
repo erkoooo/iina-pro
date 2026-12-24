@@ -64,7 +64,6 @@ struct ProTiny {
     reader.add(output)
     reader.timeRange = CMTimeRange(start: CMTime(seconds: max(0, a), preferredTimescale: 60000), end: CMTime(seconds: b, preferredTimescale: 60000))
     guard reader.startReading() else { throw reader.error ?? CocoaError(.fileReadCorruptFile) }
-    let lead = ProSmooth.lead(asset, track)
     var next = -1.0, going = true
     while going {
       try autoreleasepool {
@@ -73,7 +72,7 @@ struct ProTiny {
           going = false
           return
         }
-        let time = CMSampleBufferGetPresentationTimeStamp(piece).seconds + lead
+        let time = CMSampleBufferGetOutputPresentationTimeStamp(piece).seconds
         guard time >= next - 0.0005, let buffer = CMSampleBufferGetImageBuffer(piece) else { return }
         next = every > 0 ? max(next + every, time + every * 0.5) : -1
         going = try use(buffer, time)
