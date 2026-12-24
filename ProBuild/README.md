@@ -29,6 +29,8 @@ Alles steht im Menü „IINA Pro“ und im Rechtsklick auf die Leiste. Jeder Ein
 - **Im Takt** wechselt Clips und Bilder aus der Galerie auf die Schläge eines Liedes.
 - **Mehr davon** zeigt in der Galerie zuerst, was dem aktuellen Clip ähnlich sieht. Verglichen wird nur auf diesem Mac.
 
+Mit gedrückter ⌥-Taste steht im Menü „Bild“ zusätzlich **Messwerte …**: fünf Sekunden messen, wie viele Bilder gezeigt und gerechnet werden und wie lange der Grafikchip braucht.
+
 Zwei trainierte Netze liegen in der App und arbeiten ohne Internet: Robust Video Matting (GPL 3.0) für das Hologramm und Depth Anything V2 Small in der Fassung von Apple (Apache 2.0) für den 3D-Blick. `build.sh` lädt beide und vergleicht ihre Prüfsummen. „Schärfer in 4K“ rechnet nach AMD FidelityFX Super Resolution 1.0 (MIT). Die Testvideos `gehen`, `frau` und `laden` in `effekte` und die Bilder in `lab/bilder` stammen aus den „sample-videos“ von Intel (CC BY 4.0), gekürzt.
 
 ## Zwei Abspieler

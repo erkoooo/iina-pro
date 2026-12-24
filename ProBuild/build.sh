@@ -72,7 +72,7 @@ if [[ -n "${QUICK:-}" ]]; then ARCHS="${ONLY:-$(uname -m)}"; MORE="SWIFT_OPTIMIZ
 # On some build machines a helper of Xcode falls asleep for ever. Then the build goes on where it was.
 make_app() { perl -e 'alarm shift; exec { $ARGV[0] } @ARGV' "$1" xcodebuild -project iina.xcodeproj -scheme iina -configuration Release -derivedDataPath "$TMP/out" MARKETING_VERSION=$V MACOSX_DEPLOYMENT_TARGET=12.0 CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=NO "ARCHS=$ARCHS" $MORE build; }
 again() { echo "OK noch einmal: Xcode hat nicht mehr geantwortet"; killall -9 ibtoold SWBBuildService swift-frontend xcodebuild 2>/dev/null || true; sleep 5; }
-make_app 1500 || { [[ $? == 142 ]] && again && make_app 1500; } || { [[ $? == 142 ]] && again && make_app 1800; }
+make_app 2700 || { [[ $? == 142 ]] && again && make_app 2700; }
 APP="$TMP/out/Build/Products/Release/IINA Pro.app"
 test "$CORE" = ok || { echo "error: Kerntests nicht bestanden"; exit 1; }
 test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Contents/Info.plist")" = local.iinapro.player
