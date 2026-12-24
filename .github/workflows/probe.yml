@@ -1,7 +1,7 @@
 name: IINA Pro Bedientest
 on:
   push:
-    branches: [iina-pro-1.2]
+    branches: [iina-pro-1.3]
     paths: ['ProBuild/run.txt']
 permissions:
   contents: read
@@ -29,7 +29,8 @@ jobs:
           echo "title=$TITLE" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@v6
         with:
-          name: IINA-Pro-1.2
+          pattern: IINA-Pro*
+          merge-multiple: true
           path: ProBuild
           run-id: ${{ steps.run.outputs.id }}
           github-token: ${{ github.token }}

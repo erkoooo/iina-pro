@@ -5,7 +5,7 @@ OUT="$1"; mkdir -p "$OUT"
 W="$HOME/IINATest"; D="$HOME/Downloads"; K="$HOME/Desktop"; rm -rf "$W"; mkdir -p "$W" "$D" "$K"; cp -R testmedia/* "$W/"
 python3 testpages.py testmedia "$HOME/seiten" && cp "$HOME/seiten"/*.html "$D/"
 xcrun swiftc smoke_tool.swift -o /tmp/tool 2>&1 | grep error:
-hdiutil attach -nobrowse -mountpoint /tmp/pro IINA-Pro-1.2.dmg >/dev/null
+hdiutil attach -nobrowse -mountpoint /tmp/pro IINA-Pro-*.dmg >/dev/null
 ditto "/tmp/pro/IINA Pro.app" "/Applications/IINA Pro.app"; hdiutil detach /tmp/pro >/dev/null
 APP="/Applications/IINA Pro.app"; ID=local.iinapro.player
 /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$APP"

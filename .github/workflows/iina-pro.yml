@@ -1,8 +1,8 @@
 name: IINA Pro DMG
 on:
   push:
-    branches: [iina-pro-1.2]
-    paths: ['ProBuild/**', '!ProBuild/probe.sh', '!ProBuild/smoke.sh', '!ProBuild/engine.sh', '!ProBuild/control.sh', '!ProBuild/crop.sh', '!ProBuild/raster/**', '!ProBuild/smoke_tool.swift', '!ProBuild/run.txt', '!ProBuild/draft.txt', '!ProBuild/formate/**', '!ProBuild/testformats.py']
+    branches: [iina-pro-1.3]
+    paths: ['ProBuild/**', '!ProBuild/probe.sh', '!ProBuild/smoke.sh', '!ProBuild/engine.sh', '!ProBuild/control.sh', '!ProBuild/crop.sh', '!ProBuild/raster/**', '!ProBuild/smoke_tool.swift', '!ProBuild/run.txt', '!ProBuild/formate/**', '!ProBuild/testformats.py']
   workflow_dispatch:
     inputs:
       os:
@@ -37,7 +37,8 @@ jobs:
       - uses: actions/download-artifact@v6
         if: inputs.use
         with:
-          name: IINA-Pro-1.2
+          pattern: IINA-Pro*
+          merge-multiple: true
           path: ProBuild
           run-id: ${{ inputs.use }}
           github-token: ${{ github.token }}
@@ -58,16 +59,16 @@ jobs:
         if: ${{ !inputs.use }}
         continue-on-error: true
         with:
-          name: IINA-Pro-1.2${{ github.event_name != 'workflow_dispatch' && matrix.os == 'macos-26' && '-arm' || '' }}
-          path: ProBuild/IINA-Pro-1.2.dmg
+          name: IINA-Pro${{ github.event_name != 'workflow_dispatch' && matrix.os == 'macos-26' && '-arm' || '' }}
+          path: ProBuild/IINA-Pro-*.dmg
           if-no-files-found: error
       # The network of the build machines sometimes fails at this point.
       - uses: actions/upload-artifact@v6
         if: steps.up.outcome == 'failure'
         continue-on-error: ${{ github.event_name != 'workflow_dispatch' }}
         with:
-          name: IINA-Pro-1.2${{ github.event_name != 'workflow_dispatch' && matrix.os == 'macos-26' && '-arm' || '' }}
-          path: ProBuild/IINA-Pro-1.2.dmg
+          name: IINA-Pro${{ github.event_name != 'workflow_dispatch' && matrix.os == 'macos-26' && '-arm' || '' }}
+          path: ProBuild/IINA-Pro-*.dmg
           if-no-files-found: error
           overwrite: true
       - uses: actions/upload-artifact@v6
