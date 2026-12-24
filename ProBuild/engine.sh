@@ -121,7 +121,8 @@ opened "$(clip h264.mp4)" "$(clip hvc1.mp4)" "$(clip h264.mkv)" "$(clip stumm.mp
 fresh; logs | grep -i "\[e\]\|error" | grep -v "Cannot find\|ytdl" | sort | uniq -c | sort -rn | head -12; story bedienung
 
 full
-. ./neu.sh
+# The newest things have a run of their own ([engine] [neu]), together they would take too long for one machine.
+case "$TITLE" in *"[alles]"*) . ./neu.sh;; esac
 
 echo "== Engine: Vergleich mit QuickTime"
 defaults write $ID pauseWhenOpen -bool true; rm -rf "$HOME/Library/Application Support/$ID/watch_later"

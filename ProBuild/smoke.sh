@@ -91,7 +91,8 @@ fi
 echo "== System"; sw_vers -productVersion; uname -m; t sounds; system_profiler SPDisplaysDataType 2>/dev/null | grep Resolution
 START=$(date '+%Y-%m-%d %H:%M:%S')
 # Only the two engines, for a quick answer while working on them.
-case "$TITLE" in *"[engine]"*) . ./engine.sh; crash_; exit 0;; esac
+trouble() { log show --start "$START" --predicate 'process == "IINA Pro" AND (eventMessage CONTAINS[c] "constraint" OR eventMessage CONTAINS[c] "exception" OR eventMessage CONTAINS[c] "layoutSubtree" OR eventMessage CONTAINS[c] "re-entrant" OR eventMessage CONTAINS[c] "main thread")' --style compact 2>/dev/null | cut -c1-300 | sort -u -k5 | head -40; }
+case "$TITLE" in *"[engine]"*) . ./engine.sh; trouble; crash_; exit 0;; esac
 
 echo "== Prompts"
 open "iinapro://prompt?path=$W/one.mp4"; sleep 9; shot 01-zuweisen
@@ -254,6 +255,6 @@ fresh
 . ./engine.sh
 echo "== Zum Schluss"
 ls -la "$HOME/Library/Application Support/$ID" "$HOME/Library/Application Support/$ID/Seiten"
-log show --start "$START" --predicate 'process == "IINA Pro" AND (eventMessage CONTAINS[c] "constraint" OR eventMessage CONTAINS[c] "exception" OR eventMessage CONTAINS[c] "layoutSubtree" OR eventMessage CONTAINS[c] "re-entrant" OR eventMessage CONTAINS[c] "main thread")' --style compact 2>/dev/null | cut -c1-300 | sort -u -k5 | head -40
+trouble
 crash_
 exit 0

@@ -25,7 +25,7 @@ Die Nummer steht nur in `build.sh`. Große Neuerungen: 1.3 → 1.4. Kleine Ände
 
 ## Zuschneiden im Player
 
-- Video → Zuschneiden: eine Form oder „Eigener …“ mit einem Rahmen über dem Bild. An allen Kanten und Ecken ziehen, innen verschieben, außen neu aufziehen oder die Pixel eintippen. Enter übernimmt, Escape stellt alles wieder her.
+- Video → Zuschneiden: eine Form oder „Eigene …“ mit einem Rahmen über dem Bild. An allen Kanten und Ecken ziehen, innen verschieben, außen neu aufziehen oder die Pixel eintippen. Enter übernimmt, Escape stellt alles wieder her.
 - Gerechnet wird mit dem, was man sieht, und erst am Ende mit den Pixeln der Datei (`ProSource`). So stimmen auch gedrehte, gespiegelte und Videos mit breiten Pixeln.
 - Ein Zuschnitt gehört nur zu seinem Video. Das nächste kommt ganz, das alte hat seinen Zuschnitt noch.
 - Kleine Fenster werden dafür größer und danach wieder klein.

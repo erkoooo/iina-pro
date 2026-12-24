@@ -9,7 +9,7 @@ on:
         description: Which machine
         default: macos-26
       title:
-        description: "[kurz] builds for one kind of Mac, [engine] tries only the two engines"
+        description: "[kurz] builds for one kind of Mac, [engine] tries only the two engines, [engine] [neu] only what the newest version brings"
         default: ''
       use:
         description: Number of an earlier run whose disk image is only tried again

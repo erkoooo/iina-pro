@@ -49,7 +49,7 @@ neu_bedienung() {
     t backdrop 14 & sleep 1.5; home; place 300 200 720 405; main_; t move $((X+WW*3/4)) $((Y+HH+22)); sleep 0.6; part "neu-$s-bunt" "$((X-20)),$((Y+HH-40)),$((WW+40)),110" 1100; wait $!; closed
   done
   # Narrower than the smallest bar
-  home; opened "$(film hoch schmal)"; size 160 800; t move $((X+WW/2)) $((Y+HH+22)); sleep 0.7; echo "schmales Fenster: $X $Y $WW $HH, Leiste $(t strip)"; shot neu-schmales-fenster 700; closed
+  home; opened "$(film hoch schmal)"; size 160 600; t move $((X+WW/2)) $((Y+HH+22)); sleep 0.7; echo "schmales Fenster: $X $Y $WW $HH, Leiste $(t strip)"; shot neu-schmales-fenster 700; closed
 }
 
 neu_schnitt() {
@@ -89,7 +89,7 @@ gross r1890x1070 1890 1070 1700 962 10 700 30 6
 L
   echo "-- der Zuschnitt gehört nur zu diesem Video"
   A=$(film r1890x1070 liste-1); B=$(film r1080x1920 liste-2); mark; open -a "$APP" "$A" "$B"; sleep 4; size 945 535; video_ Crop 1:1; exact "erstes Video" "$A" 1890 1070 410 410 0 0; key 124 "command down" 2.5; exact "nächstes Video ist ganz" "$B" 1080 1920 0 0 0 0
-  key 123 "command down" 2.5; main_; echo "zurück beim ersten: Fenster ${WW}x$HH"; shot neu-liste-zurueck 700; type_ w "command down" 1
+  key 123 "command down" 2.5; main_; echo "zurück beim ersten: Fenster ${WW}x$HH"; shot neu-liste-zurueck 700; sleep 4; exact "beim ersten ist der Zuschnitt noch da" "$A" 1890 1070 410 410 0 0; type_ w "command down" 1
   opened "$(film mini neues)"; exact "neu geöffnetes Video ist ganz" "$R/neues/neues.mp4" 320 180 0 0 0 0; type_ w "command down" 1
   echo "-- nach dem Beenden"
   opened "$(film r1890x1070 sitzung)"; size 945 535; custom; numbers 300 200 100 50; press Fertig; main_; A="$WW $HH"; fresh; open -a "$APP"; sleep 6; main_; want "Fenster nach dem Neustart" "$WW $HH" "$A"; exact "Zuschnitt nach dem Neustart" "$R/sitzung/sitzung.mp4" 1890 1070 300 200 100 50; type_ w "command down" 1
@@ -110,6 +110,7 @@ L
 
 # A place in the window of Crop & Cut: cut_ <from the left> <from the top>, negative numbers count from the other side.
 cut_() { local CX CY CW CH; read -r CX CY CW CH <<< "$(t win 'Crop & Cut')"; t click $(( $1 < 0 ? CX+CW+$1 : CX+$1 )) $(( $2 < 0 ? CY+CH+$2 : CY+$2 )); sleep "${3:-0.8}"; }
+SAVE='click button "Speichern" of (first window whose name starts with "Crop & Cut")'
 saved_() { for i in $(seq 1 60); do sleep 2; ls "$K"/$1 >/dev/null 2>&1 && break; done; for f in "$K"/$1; do echo "$(basename "$f"): $(t info "$f" | tr '\n' ' ')"; done; }
 
 neu_roehre() {
@@ -118,19 +119,19 @@ neu_roehre() {
   ev 'get {role, name, description, position} of every UI element of window 1' | cut -c1-1500; cut_ 191 52; shot neu-roehre 1150; key 49 "" 1.5; shot neu-roehre-laeuft 900; key 49 "" 0.4
   ev 'get {role, name, description, position} of every UI element of window 1' | cut -c1-2500
   ev 'click button "Echtes 4:3" of window 1'; sleep 0.6; shot neu-roehre-echt 900; ev 'click button "Kompromiss" of window 1'; sleep 0.5; ev 'click button "Kopieren" of window 1'; sleep 0.4; echo "kopiert: $(pbpaste)"
-  ev 'click button "Speichern" of window 1'; saved_ '*PAL*.mp4'; shot neu-roehre-fertig 700; ls -la "$K"
+  sleep 2; ev "$SAVE"; saved_ '*PAL*.mp4'; shot neu-roehre-fertig 700; ls -la "$K"
   t info "$K/roehre – 4x3 PAL.mp4" | grep -q "720x576 gezeigt 768x576" && good "Datei für die Röhre" || bad "Datei für die Röhre"
-  cut_ 79 52; shot neu-cut-frei 900; ev 'click button "Speichern" of window 1'; saved_ '*Schnitt.mp4'; type_ w "command down" 1; type_ w "command down" 1; fresh
+  cut_ 79 52; shot neu-cut-frei 900; ev "$SAVE"; saved_ '*Schnitt.mp4'; type_ w "command down" 1; type_ w "command down" 1; fresh
   # A film in MKV with DTS: macOS reads neither, so the app repacks it first.
   opened "$(film dts fremd mkv)"; sleep 1; type_ c "command down, shift down" 5; shot neu-mkv 1000; t win | head -3; ls -la "$TMPDIR" | grep iinapro-film
-  cut_ 191 52; ev 'click button "Speichern" of window 1'; saved_ 'fremd*.mp4'
+  cut_ 191 52; ev "$SAVE"; saved_ 'fremd*.mp4'
   t info "$K/fremd – 4x3 PAL.mp4" | tr '\n' ' ' | grep -q "720x576 gezeigt 768x576.*soun" && good "MKV mit DTS für die Röhre" || bad "MKV mit DTS für die Röhre"; sleep 7; type_ w "command down" 1; sleep 1; [ -z "$(ls "$TMPDIR" | grep iinapro-film)" ] && good "Zwischendatei ist weg" || bad "Zwischendatei liegt noch da"; type_ w "command down" 1; fresh
 }
 
 neu_liste() {
   echo "== Neu: Liste zusammenfügen"
   open -a "$APP" "$(film mini m-1)" "$(film r1080x1920 m-2)" "$(film r1890x1070 m-3)" "$(film dts m-4 mkv)"; sleep 5; type_ p "command down, shift down" 2; shot neu-liste 900
-  main_; t click $((X+WW-128)) $((Y+HH-40)); sleep 1; shot neu-liste-laeuft 700; saved_ 'merged-*.mp4'; saved_ 'merged-*.mp4' >/dev/null; shot neu-liste-fertig 700; ls -la "$K"
+  main_; t click $((X+WW-128)) $((Y+HH-40)); sleep 1; shot neu-liste-laeuft 700; saved_ 'merged-*.mp4'; sleep 60; saved_ 'merged-*.mp4'; shot neu-liste-fertig 700; ls -la "$K"
   F_=$(ls "$K"/merged-*.mp4 | head -1); [[ "$(basename "$F_")" =~ ^merged-[0-9][0-9]\.[0-9][0-9]\.[0-9][0-9]-[0-9][0-9]\.[0-9][0-9]h\.mp4$ ]] && good "Name $(basename "$F_")" || bad "Name $(basename "$F_")"; type_ w "command down" 1; fresh
 }
 case "$TITLE" in *"[nur"*) for i in bedienung schnitt roehre liste; do case "$TITLE" in *"[nur $i]"*) neu_$i;; esac; done;; *) neu_bedienung; neu_schnitt; neu_roehre; neu_liste;; esac
