@@ -33,7 +33,8 @@ full() {
 case "$TITLE" in *"[voll]"*) full; return 0;; *"[original]"*) . ./control.sh; return 0;; *"[neu]"*) . ./neu.sh; return 0;; esac
 
 echo "== Engine: Formate"
-open -a "$APP"; sleep 5
+# Not an empty start: the last session could come back in full screen, and some test machines never get out of that.
+opened "$(new lang.mp4 start.mp4)"; sleep 3; closed
 while read -r NAME WANT <&3; do
   opened "$(clip $NAME)"; sleep 0.7; A=$(seen); sleep 0.6; B=$(seen); S=$(said); echo "$NAME: $S ${WW}x$HH $A / $B"
   case "$S" in $WANT*) good "$NAME: $WANT";; *) bad "$NAME: $S statt $WANT";; esac

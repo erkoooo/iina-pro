@@ -96,7 +96,7 @@ case "$TITLE" in *"[engine]"*) . ./engine.sh; trouble; crash_; exit 0;; esac
 
 echo "== Prompts"
 open "iinapro://prompt?path=$W/one.mp4"; sleep 9; shot 01-zuweisen
-key 49 "" 6; shot 02-vorschau 900; key 49 "" 1
+key 49 "" 10; shot 02-vorschau 900; key 49 "" 1
 key 36 "" 1.2; shot 03-zugewiesen 700; sleep 3
 [ -f "$D/1 Video.html" ] && bad "HTML noch da" || good "HTML im Papierkorb"
 open "iinapro://prompt?path=$W/one.mp4"; sleep 3; shot 04-prompt
