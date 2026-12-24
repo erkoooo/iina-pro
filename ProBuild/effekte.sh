@@ -42,7 +42,7 @@ L
   echo "-- dieselben Farben mit und ohne Effekt"
   for n in farben h264 hvc1 hdr-hlg hdr-pq prores; do
     s=mp4; [ $n = prores ] && s=mov; opened "$(new $n.$s "g-$n.$s")"; place 260 140 640 360; box "g-$n" >/dev/null; home; sleep 2; view "g-$n-1"; magic Bild Butterweich 3.5; view "g-$n-2"; C=$(t compare "$OUT/g-$n-1.png" "$OUT/g-$n-2.png"); echo "$n: $C"
-    awk -v m="$(case $n in hdr-pq) echo 19;; hdr-hlg) echo 12;; prores) echo 999;; *) echo 3;; esac)" '{exit !($2+0<m)}' <<< "$C" && good "$n: gleiche Farben" || { bad "$n: andere Farben: $C"; echo "   $(t colours "$OUT/g-$n-1.png")"; echo "   $(t colours "$OUT/g-$n-2.png")"; pic "g-$n-1" 500; pic "g-$n-2" 500; }; closed
+    awk -v m="$(case $n in (hdr-pq) echo 19;; (hdr-hlg) echo 12;; (prores) echo 999;; (*) echo 3;; esac)" '{exit !($2+0<m)}' <<< "$C" && good "$n: gleiche Farben" || { bad "$n: andere Farben: $C"; echo "   $(t colours "$OUT/g-$n-1.png")"; echo "   $(t colours "$OUT/g-$n-2.png")"; pic "g-$n-1" 500; pic "g-$n-2" 500; }; closed
   done
   echo "-- gedreht"
   opened "$(new gedreht.mp4 g-dreh.mp4)"; box g-dreh >/dev/null; home; sleep 2; view g-dreh-1; magic Bild Blur 3.5; view g-dreh-2; echo "gedreht mit Blur: $(t compare "$OUT/g-dreh-1.png" "$OUT/g-dreh-2.png")"; pic g-dreh-1 300; pic g-dreh-2 300; closed
@@ -50,6 +50,12 @@ L
   opened "$(new h264.mp4 m-apple.mp4)"; place 260 140 640 360; box m-apple >/dev/null; home; sleep 2; view m-1-ohne; for s in Blur "Digicam Look" "Fernseher Look"; do magic Bild "$s" 3; view "m-1-${s:0:4}"; done; closed
   opened "$(new h264.mkv m-mpv.mkv)"; place 260 140 640 360; box m-mpv >/dev/null; home; sleep 2; view m-2-ohne; echo "ohne Effekt: Apple gegen mpv $(t compare "$OUT/m-1-ohne.png" "$OUT/m-2-ohne.png")"; for s in Blur "Digicam Look" "Fernseher Look"; do magic Bild "$s" 3; view "m-2-${s:0:4}"; echo "$s: Apple gegen mpv $(t compare "$OUT/m-1-${s:0:4}.png" "$OUT/m-2-${s:0:4}.png")"; pic "m-2-${s:0:4}" 420; done
   since | grep -iE "shader|glsl|hook" | grep -iE "error|fail|warn" | head -5 | cut -c1-200; magic Bild Butterweich 0.7; shot m-butterweich 700; closed; still_ false; defaults delete $ID pauseWhenOpen
+}
+
+e_fein() {
+  echo "== 1.5: Das Netz malt, sobald das Video steht"; still_ true
+  opened "$(fx frau.mp4 fein)"; place 200 60 1536 864; box fein >/dev/null; home; for i in 1 2 3; do key 124 "" 0.3; done; sleep 1; view f-ohne; magic Bild "Schärfer in 4K" 3; view f-gleich; for i in $(seq 1 40); do sleep 3; view f-netz; [[ "$(t compare "$OUT/f-gleich.png" "$OUT/f-netz.png")" == "Mittel 0.0"* ]] || break; done
+  echo "nach $((i*3)) s: $(t compare "$OUT/f-gleich.png" "$OUT/f-netz.png")"; pic f-ohne 1100 80; pic f-gleich 1100 80; pic f-netz 1100 80; magic Bild "Vorher – Nachher" 1.5; home; view f-halb; pic f-halb 1100 75; key 49 "" 1.5; view f-lauf; pic f-lauf 700; key 49 "" 0.5; closed; still_ false; defaults delete $ID pauseWhenOpen
 }
 
 e_merken() {
@@ -134,4 +140,4 @@ e_sichern() {
   opened "$(new h264.mkv s-mkv.mkv)"; magic Bild "Fernseher Look"; type_ e "command down" 2; saved_ 's-mkv*.mp4' 60; ls -la "$K"; closed; fresh
 }
 
-case "$TITLE" in *"[nur"*) for i in bild merken glatt 3d holo magnet wisch clips takt sichern; do case "$TITLE" in *"[nur $i]"*) e_$i;; esac; done;; *) e_bild; e_merken; e_glatt; e_3d; e_holo; e_magnet; e_wisch; e_clips; e_takt; e_sichern;; esac
+case "$TITLE" in *"[nur"*) for i in bild fein merken glatt 3d holo magnet wisch clips takt sichern; do case "$TITLE" in *"[nur $i]"*) e_$i;; esac; done;; *) e_bild; e_fein; e_merken; e_glatt; e_3d; e_holo; e_magnet; e_wisch; e_clips; e_takt; e_sichern;; esac
