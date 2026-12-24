@@ -134,3 +134,23 @@ assert 'folder = FileManager.default.temporaryDirectory' in copy and copy.count(
 assert 'hasPrefix(mark) { try? fm.removeItem(at: file) }' in copy and movies.count('removeItem(at: ') == 5
 assert (src/'iina.xcodeproj/project.pbxproj').read_text().count('ProRemux.c in Sources */') == 2 and 'ProRemux.h' in (src/'iina/ProBridge.h').read_text() and 'ProCopy.install()' in app
 print('OK: crop, tube televisions, merged list')
+
+# Effects, windows and clips: films are only read, and everything that is asked of the graphics chip exists.
+own = {n: swift(n) for n in ['ProShader', 'ProLens', 'ProMagic', 'ProRender', 'ProHolo', 'ProDepth', 'ProWindows', 'ProClips', 'ProTakt', 'ProFinders']}
+for name, text in own.items():
+    for word in ['moveItem', 'trashItem', 'replaceItem', 'forWritingTo', 'forUpdating', 'setResourceValues']:
+        assert not re.search(r'\b' + word, text), (name, word)
+    for line in text.splitlines():
+        # Only the own temporary files
+        assert 'removeItem' not in line or 'temps' in line or 'hold.forEach' in line or 'shader.map' in line, line
+assert own['ProRender'].count('ProProgress.desktop()') == 1 and own['ProTakt'].count('ProProgress.desktop()') == 1
+steps = set(re.findall(r'//# pass (\w+)', own['ProShader'])) | {n + str(i) for n in re.findall(r'//# four (\w+)', own['ProShader']) for i in range(4)}
+used = set(re.findall(r'draw\("(\w+)"', ''.join(own.values()))) | set(re.findall(r'"([A-Z0-9]+)"', own['ProLens'].split('static let steps = [')[1].split(']')[0]))
+assert used <= steps, used - steps
+# Whatever only newer systems know has a check in front of it.
+assert own['ProRender'].count('#if arch(arm64)') == own['ProRender'].count('#endif') and 'VTSuperResolution' not in own['ProRender'].split('#if arch(arm64)')[0]
+assert 'ProLab' not in allSwift
+for net in ['ProMatte', 'ProDepth']:
+    assert f'forResource: "{net}"' in allSwift
+assert 'magic.reset()' in core and 'magic.load(magic)' in app
+print('OK: effects, windows and clips')

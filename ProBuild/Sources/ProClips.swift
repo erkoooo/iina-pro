@@ -154,26 +154,28 @@ enum ProTracker {
   struct Person { var boxes: [Int: Box]; var weight = 0.0 }
 
   static func people(_ film: [Moment]) -> [Person] {
-    var all = [Person](), last = [Int]()
+    var all = [Person](), last = [Int](), pace = [Double]()
     for (n, moment) in film.enumerated() {
       var free = moment.boxes
       if moment.cut { last = last.map { _ in -1000 } }
       // The ones that were seen a moment ago choose first.
       for p in all.indices.sorted(by: { last[$0] > last[$1] }) where n - last[p] <= 15 {
         guard let old = all[p].boxes[last[p]] else { continue }
-        let room = 0.55 + 0.08 * Double(n - last[p])
+        // Whoever walks goes on walking. So two people who cross keep their names.
+        let gone = Double(n - last[p]), room = 0.55 + 0.08 * gone, goal = old.x + pace[p] * min(gone, 6)
         var hit = -1, least = Double.infinity
         for (i, one) in free.enumerated() {
-          let dx = abs(one.x - old.x) / max(old.w, one.w), dy = abs(one.y - old.y) / max(old.h, one.h)
-          let grown = max(old.h, one.h) / max(0.001, min(old.h, one.h))
-          if dx < room, dy < room, grown < 1.9, dx + dy < least { (hit, least) = (i, dx + dy) }
+          let dx = abs(one.x - goal) / max(old.w, one.w), dy = abs(one.y - old.y) / max(old.h, one.h)
+          let grown = max(old.h, one.h) / max(0.001, min(old.h, one.h)), cost = dx + dy + 0.6 * (grown - 1)
+          if dx < room, dy < room, grown < 1.9, cost < least { (hit, least) = (i, cost) }
         }
         guard hit >= 0 else { continue }
+        pace[p] = 0.7 * pace[p] + 0.3 * (free[hit].x - old.x) / gone
         all[p].boxes[n] = free[hit]
         last[p] = n
         free.remove(at: hit)
       }
-      for box in free { all.append(Person(boxes: [n: box])); last.append(n) }
+      for box in free { all.append(Person(boxes: [n: box])); last.append(n); pace.append(0) }
     }
     for p in all.indices {
       // Large, in the middle and long is important.
@@ -225,18 +227,25 @@ enum ProTracker {
       if clean[i] > now + slack { now = clean[i] - slack } else if clean[i] < now - slack { now = clean[i] + slack }
       held[i] = now
     }
-    let s = 0.45 / step, w = Int(s * 3)
-    var soft = held
-    for i in held.indices {
-      var sum = 0.0, all = 0.0
-      for k in -w...w {
-        let j = max(0, min(held.count - 1, i + k)), g = exp(-0.5 * Double(k * k) / (s * s))
-        sum += g * held[j]
-        all += g
-      }
-      soft[i] = sum / all
+    var way = soft(held, 0.45 / step)
+    // Somebody fast would leave the picture. There the camera goes along more quickly, and in the end nobody is ever cut off.
+    for (s, room) in [(0.3, 0.26), (0.2, 0.26), (0.12, 0.28)] {
+      let rest = clean.indices.map { i -> Double in let gap = clean[i] - way[i]; return gap - max(-room * width, min(room * width, gap)) }
+      guard rest.contains(where: { $0 != 0 }) else { break }
+      let more = soft(rest, s / step)
+      for i in way.indices { way[i] += more[i] * 1.25 }
     }
-    return soft
+    let most = 0.4 * width
+    return way.indices.map { max(clean[$0] - most, min(clean[$0] + most, way[$0])) }
+  }
+
+  private static func soft(_ line: [Double], _ s: Double) -> [Double] {
+    let w = max(1, Int((s * 3).rounded(.up))), kernel = (-w...w).map { exp(-0.5 * Double($0 * $0) / (s * s)) }, all = kernel.reduce(0, +)
+    return line.indices.map { i in
+      var sum = 0.0
+      for k in -w...w { sum += kernel[k + w] * line[max(0, min(line.count - 1, i + k))] }
+      return sum / all
+    }
   }
 
   /// Looks through a film for people.

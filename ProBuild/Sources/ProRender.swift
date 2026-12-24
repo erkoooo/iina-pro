@@ -343,7 +343,8 @@ enum ProRender {
     open(p, url) { file, copy in
       plan.url = file
       if copy != nil { plan.sound = nil }
-      start(plan, copy, url, p)
+      let order = plan
+      ProMain.later { start(order, copy, url) }
     }
   }
 
@@ -364,7 +365,7 @@ enum ProRender {
     }
   }
 
-  private static func start(_ plan: ProFilmJob.Plan, _ copy: ProCopy?, _ url: URL, _ p: PlayerCore) {
+  private static func start(_ plan: ProFilmJob.Plan, _ copy: ProCopy?, _ url: URL) {
     guard plan.four, let size = AVURLAsset(url: plan.url).tracks(withMediaType: .video).first?.naturalSize, ProEnlarger.state(size) == .load else { run(plan, copy, url); return }
     let alert = NSAlert()
     alert.messageText = "Für die beste 4K-Qualität lädt macOS einmal ein Modell von Apple"

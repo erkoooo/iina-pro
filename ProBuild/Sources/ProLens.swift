@@ -349,8 +349,10 @@ final class ProPane {
   private var last: ProFrame?, count: Float = 0, drawn = false
   /// The first picture is there. On the main thread.
   var ready: (() -> Void)?
-  /// For the measurements: pictures drawn, pictures that were calculated, pictures that came too late.
-  private(set) var tally = (all: 0, made: 0, late: 0)
+  /// For the measurements: pictures drawn, pictures that were calculated, moments without a calculated one, and the time of the graphics chip.
+  struct Tally { var all = 0, made = 0, late = 0, chip = 0.0, longest = 0.0 }
+  private var counts = Tally()
+  var tally: Tally { lock.lock(); defer { lock.unlock() }; return counts }
 
   init(_ gpu: ProGPU) {
     self.gpu = gpu
@@ -410,7 +412,7 @@ final class ProPane {
     var between: (pair: ProSmooth.Pair, part: Float)?
     if s.playing, let smooth = s.smooth {
       between = smooth.at(second)
-      if between == nil { tally.late += 1 }
+      if between == nil { lock.lock(); counts.late += 1; lock.unlock() }
     }
     guard between != nil || new != nil || again, let frame = between?.pair.a ?? last, let work = gpu.queue.makeCommandBuffer() else { return }
     // The next picture has other grain, but one that is only drawn again stays the same.
@@ -421,7 +423,9 @@ final class ProPane {
       if !pair.cut, let to = brush.sheet("M", (film.width, film.height), .bgra8Unorm) {
         brush.draw("BETWEEN", to, [pair.a.sheet, pair.b.sheet, pair.forth, pair.back], work, SIMD4(part, 0.02, 0, 0))
         film = to
-        tally.made += 1
+        lock.lock()
+        counts.made += 1
+        lock.unlock()
       }
     }
     let side = s.turn % 180 != 0, out = side ? CGSize(width: size.height, height: size.width) : size, seen = side ? CGSize(width: s.seen.height, height: s.seen.width) : s.seen
@@ -443,9 +447,16 @@ final class ProPane {
     work.present(paper)
     let first = !drawn
     drawn = true
-    tally.all += 1
-    work.addCompletedHandler { [weak self] _ in
+    work.addCompletedHandler { [weak self] work in
       withExtendedLifetime(hold) {}
+      if let self = self {
+        let took = work.gpuEndTime - work.gpuStartTime
+        self.lock.lock()
+        self.counts.all += 1
+        self.counts.chip += took
+        self.counts.longest = max(self.counts.longest, took)
+        self.lock.unlock()
+      }
       if first { DispatchQueue.main.async { self?.ready?() } }
     }
     work.commit()
@@ -481,6 +492,8 @@ final class ProSmooth {
   private let most: Int
   /// How long the last pair took, in seconds.
   private(set) var effort = 0.0
+  /// The film is playing, so nobody waits. A Mac that is too slow leaves out what would come too late anyway.
+  var hurry = false
   static let steps = ["LUMA", "HALF", "GRAD", "SEEK", "PATCH", "FLOW", "MEND", "BETWEEN"]
 
   init(_ asset: AVAsset, _ track: AVAssetTrack, _ gpu: ProGPU) {
@@ -702,7 +715,7 @@ final class ProSmooth {
     lock.lock()
     while ring.count >= most, run == mine { lock.wait() }
     // The player has already passed this place.
-    let late = number < turns || number == turns && place > to, good = run == mine
+    let late = number < turns || number == turns && place + (hurry ? effort * 0.8 : 0) > to, good = run == mine
     lock.unlock()
     guard good, !late, let forth = blank(old.frame), let back = blank(old.frame) else { return }
     // Pictures that last much longer than usual are meant to stand still.

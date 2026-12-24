@@ -382,8 +382,12 @@ final class ProHolo: NSObject {
     if !seen { seen = true; DispatchQueue.main.async { [weak self] in self?.appear() } }
   }
 
+  /// For the measurements: how many pictures were cut out, and how long that took.
+  private(set) var tally = (0, 0.0)
+
   /// Cuts somebody out of the newest picture. While that takes, the last one stays.
   private func solve(_ jump: Bool) {
+    let began = ProcessInfo.processInfo.systemUptime
     lock.lock()
     let frame = last, end = over
     lock.unlock()
@@ -406,6 +410,7 @@ final class ProHolo: NSObject {
       if layer.colorspace != space { layer.colorspace = space }
       lock.lock()
       (key, self.cut, fresh) = (to, cut, true)
+      tally = (tally.0 + 1, tally.1 + ProcessInfo.processInfo.systemUptime - began)
       lock.unlock()
     }
   }

@@ -187,10 +187,10 @@ enum ProTaktFilm {
       if b > song + 0.05, number > 0 { break }
       let clip = number % lengths.count, need = b - a
       if let long = lengths[clip] {
-        // The second time a clip goes on where it stopped. A short one runs a little slower instead of standing still.
+        // The second time a clip goes on where it stopped. A short one runs a little slower instead of standing still, a very short one runs twice.
         if used[clip] + need > long + 0.02 { used[clip] = 0 }
-        let real = min(need, long)
-        shots.append(Shot(clip: clip, start: used[clip], length: real, at: at, pace: need / real))
+        let parts = max(1, Int((need / (long * 2)).rounded(.up))), each = need / Double(parts), real = min(each, long)
+        for i in 0..<parts { shots.append(Shot(clip: clip, start: used[clip], length: real, at: at + Double(i) * each, pace: each / real)) }
         used[clip] += real
       } else { shots.append(Shot(clip: clip, start: 0, length: need, at: at, pace: 1)) }
       at += need
@@ -384,7 +384,8 @@ final class ProTakt: NSObject, NSWindowDelegate {
       screen.player?.pause()
       screen.player = AVPlayer(playerItem: item)
       screen.player?.play()
-      info.stringValue = (rhythm.beats.count > 7 ? "\(Int(rhythm.speed.rounded())) Schläge in der Minute" : "Kein klarer Takt, Wechsel alle 2 Sekunden") + " · \(shots.count) Wechsel · \(ProGlass.time(made.0.duration.seconds))"
+      let there = Set(shots.map { $0.clip }).count
+      info.stringValue = there < clips.count ? "Das Lied reicht nur für \(there) von \(clips.count)" : (rhythm.beats.count > 7 ? "\(Int(rhythm.speed.rounded())) Schläge in der Minute" : "Kein klarer Takt, Wechsel alle 2 Sekunden") + " · \(shots.count) Wechsel · \(ProGlass.time(made.0.duration.seconds))"
       save.isEnabled = true
     } catch { info.stringValue = error.localizedDescription }
   }

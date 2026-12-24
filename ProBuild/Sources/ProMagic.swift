@@ -142,6 +142,7 @@ final class ProMagic {
     if wish.isSmooth, needsSmooth, let track = track {
       if smooth == nil {
         let new = ProSmooth(film.asset, track, gpu)
+        new.hurry = true
         new.lap = engine.round
         smooth = new
         new.start(at: engine.time)
@@ -316,10 +317,45 @@ final class ProMagic {
     pane.scene = s
   }
 
-  /// For the measurements while testing.
-  var report: String {
-    let t = pane?.tally ?? (all: 0, made: 0, late: 0)
-    return "Bilder \(t.all), dazwischen \(t.made), zu spät \(t.late), Vorrat \(smooth?.stock ?? 0), Rechenzeit \(String(format: "%.1f", (smooth?.effort ?? 0) * 1000)) ms"
+  /// For trying things out: how fast this Mac is, measured for five seconds.
+  func measure() {
+    let holo = ProHolo.of(player), a = pane?.tally ?? ProPane.Tally(), h = holo?.tally ?? (0, 0), began = ProcessInfo.processInfo.systemUptime
+    guard pane != nil || holo != nil else { tell("Schalte zuerst einen Effekt ein"); return }
+    tell("Messung läuft 5 Sekunden")
+    ProMain.later(5) { [weak self] in
+      guard let self = self else { return }
+      let b = self.pane?.tally ?? ProPane.Tally(), i = holo?.tally ?? (0, 0), long = ProcessInfo.processInfo.systemUptime - began
+      func text(_ name: String) -> String {
+        var size = 0
+        guard sysctlbyname(name, nil, &size, nil, 0) == 0, size > 1 else { return "?" }
+        var bytes = [CChar](repeating: 0, count: size)
+        sysctlbyname(name, &bytes, &size, nil, 0)
+        return String(cString: bytes)
+      }
+      func ms(_ v: Double) -> String { String(format: "%.1f ms", v * 1000) }
+      let film = self.engine.film, area = self.player.mainWindow.videoView.convertToBacking(self.player.mainWindow.videoView.bounds).size, all = max(1, b.all - a.all)
+      var rows = ["\(text("hw.model")) · \(text("machdep.cpu.brand_string")) · macOS \(ProcessInfo.processInfo.operatingSystemVersionString)",
+                  "Bildschirm \(String(format: "%.2f", self.beat)) Hz, Fenster \(Int(area.width)) × \(Int(area.height)) Pixel",
+                  "Video \(Int(film?.size.width ?? 0)) × \(Int(film?.size.height ?? 0)), \(String(format: "%.3f", film?.rate ?? 0)) Bilder, Tempo \(self.player.info.playSpeed)",
+                  "Effekte: " + ([self.wish.isSmooth ? "Butterweich" : nil, self.wish.style?.title, self.wish.isView ? "3D-Blick" : nil, self.wish.trail == nil ? nil : "Folgen"].compactMap { $0 }.joined(separator: ", "))]
+      if self.pane != nil {
+        rows.append("Gezeigt \(String(format: "%.1f", Double(b.all - a.all) / long)) Bilder je Sekunde, davon gerechnet \(String(format: "%.1f", Double(b.made - a.made) / long)), verpasst \(b.late - a.late)")
+        rows.append("Grafikchip \(ms((b.chip - a.chip) / Double(all))) je Bild, längstes \(ms(b.longest))")
+      }
+      if let smooth = self.smooth { rows.append("Bewegung \(ms(smooth.effort)) je Bildpaar, Vorrat \(smooth.stock)") }
+      if holo != nil { rows.append("Hologramm \(String(format: "%.1f", Double(i.0 - h.0) / long)) Bilder je Sekunde, \(ms((i.1 - h.1) / Double(max(1, i.0 - h.0)))) je Bild") }
+      let result = rows.joined(separator: "\n")
+      self.player.log("Messwerte: " + rows.joined(separator: " | "))
+      let alert = NSAlert()
+      alert.messageText = "Messwerte"
+      alert.informativeText = result
+      alert.addButton(withTitle: "Kopieren")
+      alert.addButton(withTitle: "Schließen").keyEquivalent = "\u{1b}"
+      if alert.runModal() == .alertFirstButtonReturn {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(result, forType: .string)
+      }
+    }
   }
 
   func listen(_ tap: ProTap) {
@@ -385,7 +421,7 @@ final class ProMagicMenu: NSObject, NSMenuDelegate {
       add(menu, "Alle Effekte aus", enabled: film && !wish.plain) { p.magic.clear() }
       if ProMagic.test {
         menu.addItem(.separator())
-        add(menu, "Messwerte zeigen", enabled: film) { p.magic.tell(p.magic.report); p.log("Messwerte: " + p.magic.report) }
+        add(menu, "Messwerte …", enabled: film) { p.magic.measure() }
       }
     case .window:
       let holo = NSMenuItem(title: "Hologramm", action: nil, keyEquivalent: ""), kinds = NSMenu(title: "Hologramm")

@@ -14,7 +14,7 @@ end tell" 2>&1; }
 main_() { read -r X Y WW HH _ <<< "$(t win | awk '$3>100 && $4!=82 && $4!=28{print;exit}')"; }
 # Only the picture of the window, 6 points from the edges
 view() { screencapture -x -R"$((X+4)),$((Y+4)),$((WW-8)),$((HH-8))" "$OUT/$1.png"; }
-report() { mark; magic Bild "Messwerte zeigen" 0.4; since | grep -o "Messwerte: .*" | tail -1; }
+report() { mark; magic Bild "Messwerte …" 6.5; since | grep -o "Messwerte: .*" | tail -1 | sed 's/.*Tempo [^|]*| //'; key 53 "" 0.5; }
 wait_() { local i; for i in $(seq 1 "$1"); do since | grep -q "$2" && return 0; sleep 1; done; echo "nicht gekommen: $2"; return 1; }
 clear_() { rm -f "$K"/*.mp4 "$K"/*.mov; }
 saved_() { local i f; for i in $(seq 1 "${2:-60}"); do sleep 2; ls "$K"/$1 >/dev/null 2>&1 && break; done; sleep 1; for f in "$K"/$1; do [ -f "$f" ] && echo "$(basename "$f"): $(t info "$f" | tr '\n' ' ')" || bad "keine Datei $1"; done; }

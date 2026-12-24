@@ -71,6 +71,7 @@ func watch(_ path: String, from: Double = 0, seconds: Double, lap: (Double, Doub
   guard let track = asset.tracks(withMediaType: .video).first else { print("kein Bild:", path); return }
   let smooth = ProSmooth(asset, track, gpu)
   smooth.lap = lap
+  smooth.hurry = true
   smooth.start(at: from)
   let map = track.segments.map { "\(String(format: "%.3f", $0.timeMapping.source.start.seconds))→\(String(format: "%.3f", $0.timeMapping.target.start.seconds))\($0.isEmpty ? " leer" : "")" }
   print("\(path.split(separator: "/").last ?? ""): \(track.nominalFrameRate) Bilder, kürzestes \(String(format: "%.4f", track.minFrameDuration.seconds)), Teile \(map), Anfang \(String(format: "%.4f", track.timeRange.start.seconds)), Länge \(String(format: "%.3f", asset.duration.seconds))")
