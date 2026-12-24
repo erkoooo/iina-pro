@@ -420,7 +420,10 @@ final class ProPane {
     if on, size.width > 2 { fresh = false }
     lock.unlock()
     guard on, size.width > 2 else { return }
-    let second = time.seconds, new = tap.take(time, gpu)
+    let second = time.seconds
+    var new = tap.take(time, gpu)
+    // On a busy Mac the picture for the next moment may not be there yet, but the one for now.
+    if new == nil, let now = tap.time(mach_absolute_time()), now.isNumeric { new = tap.take(now, gpu) }
     place = second
     if let new = new {
       lock.lock()
@@ -512,6 +515,13 @@ final class ProSmooth {
   private var ring = [Pair](), run = 0, place = 0.0, round: (Double, Double)?, spare = [MTLTexture](), closed = false, finished = false
   /// How often the player went back to the beginning of the loop, and when it was found at a wrong place the last time.
   private var turns = 0, lost = 0.0, broken = 0
+  /// For the measurements: where the reader is, and how many pairs were left out.
+  private var reading = (0, 0.0), skipped = 0
+  var trace: String {
+    lock.lock()
+    defer { lock.unlock() }
+    return String(format: "Spieler %d/%.2f, Leser %d/%.2f, Start %d, ausgelassen %d", turns, place, reading.0, reading.1, run, skipped)
+  }
   private let most: Int
   /// How long the last pair took, in seconds.
   private(set) var effort = 0.0
@@ -739,6 +749,8 @@ final class ProSmooth {
     while ring.count >= most, run == mine { lock.wait() }
     // The player has already passed this place.
     let late = number < turns || number == turns && place + (hurry ? effort * 0.8 : 0) > to, good = run == mine
+    if good { reading = (number, to) }
+    if late { skipped += 1 }
     lock.unlock()
     guard good, !late, let forth = blank(old.frame), let back = blank(old.frame) else { return }
     // Pictures that last much longer than usual are meant to stand still.

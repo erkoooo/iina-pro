@@ -343,7 +343,7 @@ final class ProMagic {
         rows.append((self.pane?.clock ?? "") + String(format: ", Player bei %.3f", self.engine.time))
         rows.append("Grafikchip \(ms((b.chip - a.chip) / Double(all))) je Bild, längstes \(ms(b.longest))")
       }
-      if let smooth = self.smooth { rows.append("Bewegung \(ms(smooth.effort)) je Bildpaar, Vorrat \(smooth.stock)") }
+      if let smooth = self.smooth { rows.append("Bewegung \(ms(smooth.effort)) je Bildpaar, Vorrat \(smooth.stock), \(smooth.trace)") }
       if holo != nil { rows.append("Hologramm \(String(format: "%.1f", Double(i.0 - h.0) / long)) Bilder je Sekunde, \(ms((i.1 - h.1) / Double(max(1, i.0 - h.0)))) je Bild") }
       let result = rows.joined(separator: "\n")
       self.player.log("Messwerte: " + rows.joined(separator: " | "))
