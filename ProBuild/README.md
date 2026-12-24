@@ -35,12 +35,16 @@ Die Nummer steht nur in `build.sh`. Große Neuerungen: 1.3 → 1.4. Kleine Ände
 - „Frei zuschneiden“: Ausschnitt und A/B als neues Video auf den Schreibtisch.
 - „4:3 für Röhre“: links die Schnittkanten, rechts das Video, wie es auf dem Fernseher ankommt. Was nicht weggeschnitten wird, wird auf genau 4:3 gestreckt, die Anzeige sagt um wie viel. „Kompromiss“ lässt höchstens etwa 6 % stehen (200 Pixel bei Full HD), „Echtes 4:3“ streckt gar nicht (240 Pixel).
 - Das neue Video hat 720 × 576 (PAL) oder 720 × 480 Zeilen (NTSC) mit den Pixeln des Fernsehers (16:15 oder 8:9), H.264 und AAC. Movian auf der PS3 liest nur die Größe und die Pixelform, keine Schnittkanten links und oben, darum wird wirklich zugeschnitten. Die Werte für HandBrake stehen darunter.
-- Liest alles, was AVFoundation exportieren kann, vor allem MP4 und MOV.
+- „Kopieren“ legt die Werte für HandBrake in die Zwischenablage. „Speichern“ schreibt eine neue Datei auf den Schreibtisch, die Quelle bleibt unverändert. Es bleibt der Ton, der im Player zu hören ist.
+- A und B kommen aus dem Player oder werden im Fenster gesetzt. „Auswahl behalten“ oder „Auswahl entfernen“, die übrigen Teile schließen direkt aneinander an.
+- Filme, die macOS nicht selbst öffnet (MKV, TS, AVI …), werden vorher mit FFmpeg umgepackt (`ProRemux.c`), ohne das Bild neu zu kodieren. Die Zwischendatei verschwindet danach. Dasselbe gilt für „Liste zusammenfügen“.
 
 ## Liste zusammenfügen
 
 - Knopf unter der Wiedergabeliste: alle Videos in dieser Reihenfolge als `merged-24.12.26-05.06h.mp4` auf den Schreibtisch.
 - Sind alle Videos gleich aufgebaut, werden sie nur aneinandergehängt, das dauert Sekunden und verliert nichts. Sonst bestimmt das breiteste die Form und das höchste die Höhe, die anderen bekommen schwarze Balken. Nichts wird abgeschnitten.
+- Eine Frage kommt nur bei mehr als 20 Videos oder wenn eine Datei nicht lesbar ist. „Clips verbinden“ in der Galerie arbeitet nach derselben Regel.
+- Solange ein Video gespeichert wird, schläft der Mac nicht ein, und die App fragt vor dem Beenden nach.
 
 ## Prompts und Referenzen
 
@@ -150,18 +154,6 @@ Prompt-Kasten aus 1.1 (alte Einträge werden beim ersten Start gelöscht), Stand
 | Dateileiste ausblenden | Aus |
 | Reihenfolge in benannten Sitzungen sichern | Ein |
 
-## Crop & Cut
-
-Der frühere Kapitelknopf in der Seitenleiste öffnet jetzt den Editor. Der bisherige Menüpunkt für die Kapitelansicht ist ausgeblendet. Kapitelmarken im Original bleiben erhalten.
-
-1. Öffne ein lokales Video und drücke ⌘⇧C oder wähle „IINA Pro → Crop & Cut …“. Das Video pausiert.
-2. Ziehe im Bild einen Rahmen auf und verschiebe ihn innen. Mit ⌥ kannst du ihn neu zeichnen. Ohne Rahmen bleibt das ganze Bild erhalten.
-3. Stelle A und B mit den beiden Reglern ein. Vorhandene A/B-Punkte werden übernommen. Sonst ist zunächst das ganze Video gewählt.
-4. Wähle „Auswahl behalten“ oder „Auswahl entfernen“. Bei zehn Minuten Video und einer Auswahl von Minute drei bis fünf bleiben im ersten Fall zwei Minuten. Im zweiten Fall schließen die letzten fünf Minuten direkt an die ersten drei an. Ein leeres Ergebnis lässt sich nicht exportieren.
-5. Prüfe Bild und Ton über „Vorschau“. „Exportieren“ schreibt eine neue Datei auf den Schreibtisch, bevorzugt MP4, sonst MOV. Bei Namenskonflikten wird die Datei nummeriert. Die Quelle bleibt unverändert.
-
-Pro Export ist ein zusammenhängender Zeitbereich auswählbar. Zuschneiden und Schnitt sind kombinierbar. Export kann das Video neu kodieren.
-
 ## Einfache Galerie · Modus B
 
 „IINA Pro → Ordnergalerie …“ oder ⌘G zeigt den aktuellen Ordner in der gewählten Reihenfolge mit bis zu drei Spalten. Das Kürzel ist vorläufig. Nach 0,4 Sekunden über einer Kachel startet eine stumme Vorschau in Schleife. Bei einer Minute Laufzeit zeigt sie die Sekunden 0–5, 20–25 und 55–60. Bei kurzen Videos verkürzen sich die Abschnitte. Verlässt die Maus die Kachel, stoppt die Vorschau.
@@ -177,14 +169,6 @@ Wähle „IINA Pro → Duplikate und Ausschnitte suchen …“ und einen oder me
 
 Der Vergleich braucht mindestens sechs passende Bildproben und erkennbare Bewegung. Kurze, nahezu statische oder zeitlich veränderte Szenen können fehlen. Ähnliche Bilder können falsche Treffer liefern. Große Ordner können lange dauern. Der Scan lässt sich abbrechen.
 
-## Teststand und Grenzen
+## Geprüft wird
 
-Der Patch wurde auf den hier verfügbaren Quelldateien von IINA 1.4.1 geprüft. Die Tests umfassen Steuerung, Sortierung, Sitzungslogik, Zeitbereiche und Bildvergleich. Ein neu kodierter zwölfsekündiger Testausschnitt in halber Auflösung wurde bei Sekunde neun erkannt. Der FFmpeg-Referenzschnitt ergab nach Entfernen von zwölf aus dreißig Sekunden achtzehn Sekunden Bild und Ton.
-
-Der Referenzschnitt prüft die Zeitberechnung. Für den tatsächlichen Export, Galerie und Bildanalyse nutzt die App AVFoundation. Manche von IINA abspielbaren Formate können dort fehlen. Kompilierung, Bedienung und Export auf beiden Macs sind noch ungeprüft.
-
-## Weitere geplante Funktionen
-
-- Videos zwischen zwei Fenstern tauschen und dabei die Fensterpositionen beibehalten.
-- Finder-Tags per anklickbarer Liste mit Haken setzen und entfernen. Aktuell gibt es das Textfeld. Die Verfügbarkeit aller ungenutzten Finder-Tags ist offen.
-- A/B-Bereich direkt per Schere oder ⌘E exportieren. Derzeit führt der Weg über Crop & Cut.
+`build.sh` rechnet vor dem Bau alles ohne Fenster durch (`test_core.swift`, `test_logic.c`). Danach bedient `smoke.sh` die fertige App auf einem Mac bei GitHub wie ein Mensch, mit Maus und Tastatur, und macht Bilder davon. `engine.sh` vergleicht Apples Engine mit dem QuickTime Player, `neu.sh` prüft das Neueste. `neu.sh` misst bei jedem Zuschnitt an einem Raster, ob das Bild auf den Pixel stimmt. Nicht prüfbar sind dort: Ton mit den Ohren, HDR auf einem echten Bildschirm, eine echte PS3 mit Röhre.
