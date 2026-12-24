@@ -1703,9 +1703,11 @@ final class ProProgress: NSObject, NSWindowDelegate {
   private let meter = ProMeter()
   private let label = ProLook.label("", 13)
   private let button = ProButton("Abbrechen", nil, nil)
-  private let job: ProTask
+  private let job: ProTask, began = Date()
   private var result: URL?
   private var finished = false, quiet = false
+  /// The Mac must not fall asleep in the middle of a long film.
+  private var awake: NSObjectProtocol?
 
   static func desktop() throws -> URL {
     guard let url = FileManager.default.urls(for: .desktopDirectory, in: .userDomainMask).first else { throw CocoaError(.fileNoSuchFile) }
@@ -1723,9 +1725,21 @@ final class ProProgress: NSObject, NSWindowDelegate {
     }
   }
 
+  /// Asks before a new movie would be lost. True: the app may quit.
+  static func mayQuit() -> Bool {
+    let running = open.filter { !$0.finished && !$0.quiet }.count
+    guard running > 0 else { return true }
+    let alert = NSAlert()
+    alert.messageText = running == 1 ? "Ein Video wird noch gespeichert" : "\(running) Videos werden noch gespeichert"
+    alert.addButton(withTitle: "Weiter speichern")
+    alert.addButton(withTitle: "Trotzdem beenden")
+    return alert.runModal() == .alertSecondButtonReturn
+  }
+
   private init(_ title: String, _ job: ProTask) {
     self.job = job
     super.init()
+    awake = ProcessInfo.processInfo.beginActivity(options: .userInitiated, reason: title)
     let size = NSSize(width: 420, height: 136)
     window = ProLook.window(size, title, delegate: self, min: size)
     window.styleMask.remove([.closable, .resizable, .miniaturizable])
@@ -1743,11 +1757,14 @@ final class ProProgress: NSObject, NSWindowDelegate {
 
   private func update(_ value: Double) {
     meter.value = value
-    label.stringValue = "\(Int(value * 100)) %"
+    let gone = Date().timeIntervalSince(began), rest = value > 0.02 ? gone / value * (1 - value) : 0
+    label.stringValue = "\(Int(value * 100)) %" + (gone > 4 && rest > 90 ? " · noch etwa \(Int((rest / 60).rounded(.up))) Minuten" : "")
   }
 
   private func finish(_ outcome: Result<URL, Error>) {
     finished = true
+    if let activity = awake { ProcessInfo.processInfo.endActivity(activity) }
+    awake = nil
     switch outcome {
     case .success where quiet: dismiss()
     case .success(let url):
