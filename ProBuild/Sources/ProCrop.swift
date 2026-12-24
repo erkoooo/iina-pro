@@ -495,6 +495,10 @@ final class ProCropper: NSObject {
     panel = p
     place()
     window.addChildWindow(p, ordered: .above)
+    guard inFull else { return }
+    // The Dock can come up at the same place. In the older kind of full screen other apps can lie in front, then the plate goes with its own app.
+    p.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.dockWindow)) + 1)
+    p.hidesOnDeactivate = !window.styleMask.contains(.fullScreen)
   }
 
   private func numbers() { fields.edges = ProEdges(frame.part, picture.seen) }

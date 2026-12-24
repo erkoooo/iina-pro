@@ -24,6 +24,10 @@ a=$w/$h;W,H=$WW,$HH
 w,h=(W,W/a) if W/a<=H+1 else (H*a,H)
 print(','.join(str(round(v)) for v in ($X+(W-w)/2,$Y+(H-h)/2,w,min(h,H))))")" $P; fi
   RES=$(t match "$F_" "$5" "$7" "$w" "$h" "$P" ${9:+holes}); echo "$N: ${w}x$h, Fenster ${WW}x$HH, $RES"
+  # The window has the shape of the part. Below 285 points it stays that wide.
+  python3 -c "
+a=$w/$h;W,H=$WW,$HH
+raise SystemExit(W>285 and min(abs(W-a*H),abs(H-W/a))>2.5)" || bad "$N: das Fenster hat nicht die Form des Bildes"
   case "$RES" in GENAU*) good "$N";; SCHWARZ*) echo "$N: das Bild von mpv ist auf dieser Testmaschine schwarz";; *) bad "$N"; sips -Z 700 -s format jpeg -s formatOptions 55 "$P" --out "$OUT/daneben.jpg" >/dev/null; echo "@@IMG daneben-$(tr ' /' '__' <<< "$N")"; base64 -b 4000 -i "$OUT/daneben.jpg"; echo "@@END";; esac
 }
 photo_() { type_ s "command down" 2; ls -t "$HOME/Pictures/Screenshots/"* | head -1; }
@@ -104,8 +108,11 @@ r1890x1070.mkv 1890 1070 r1890x1070.mp4 200 100 60 40
 r720x576.mkv 1024 576 r720x576.mp4 120 60 50 26
 ungerade.webm 853 479 ungerade.webm.png 100 53 30 79
 L
-  echo "-- im Vollbild"
-  fresh; defaults write $ID useLegacyFullScreen -bool true; opened "$(film r1890x1070 voll-schnitt)"; type_ f "control down, command down" 4; custom; shot neu-voll 900; numbers 200 200 0 0; press Fertig; shot neu-voll-danach 700; type_ f "control down, command down" 4; exact "nach dem Vollbild" "$R/voll-schnitt/voll-schnitt.mp4" 1890 1070 200 200 0 0; type_ w "command down" 1; fresh; defaults delete $ID useLegacyFullScreen
+  for M in macos alt; do
+    echo "-- im Vollbild ($M)"; fresh; [ $M = alt ] && defaults write $ID useLegacyFullScreen -bool true
+    opened "$(film r1890x1070 "voll-$M")"; type_ f "control down, command down" 5; custom; shot "neu-voll-$M" 900; numbers 200 200 0 0; want "Felder im Vollbild ($M)" "$(values)" "200,200,0,0"; press Fertig; shot "neu-voll-$M-danach" 700
+    type_ f "control down, command down" 5; exact "nach dem Vollbild ($M)" "$R/voll-$M/voll-$M.mp4" 1890 1070 200 200 0 0; type_ w "command down" 1
+  done; fresh; defaults delete $ID useLegacyFullScreen
 }
 
 # A place in the window of Crop & Cut: cut_ <from the left> <from the top>, negative numbers count from the other side.
