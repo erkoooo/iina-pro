@@ -58,11 +58,16 @@ struct ProRhythm {
     while let one = places.first, quiet(one) { places.removeFirst() }
     while let one = places.last, quiet(one) { places.removeLast() }
     guard places.count > 4 else { return }
-    // A hit is found where it gets louder, that is a little after the middle of its window.
-    beats = places.map { Double($0) * step }
+    func bass(_ i: Int) -> Float { low[max(0, i - 2)...min(low.count - 1, i + 3)].max() ?? 0 }
+    // Very fast songs are counted at half their speed. If the bass lies between the beats, it was the other half.
+    let between = zip(places, places.dropFirst()).map { ($0 + $1) / 2 }
+    let on = places.map(bass).reduce(0, +) / Float(places.count), off = between.map(bass).reduce(0, +) / Float(between.count)
+    if off > on * 1.15 { places = between }
+    // A hit is noticed as soon as it comes into its window, that is a little too early.
+    beats = places.map { Double($0) * step + 0.028 }
     // The bar begins where the bass is strongest.
     let sums = (0..<4).map { k -> Float in
-      let picks = stride(from: k, to: places.count, by: 4).map { i -> Float in low[max(0, places[i] - 2)...min(low.count - 1, places[i] + 3)].max() ?? 0 }
+      let picks = stride(from: k, to: places.count, by: 4).map { bass(places[$0]) }
       return picks.reduce(0, +) / Float(max(1, picks.count))
     }
     first = sums.indices.max { sums[$0] < sums[$1] } ?? 0

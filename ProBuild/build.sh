@@ -16,6 +16,7 @@ cp "$ROOT"/Sources/*.{swift,c,h} iina/
 cp -R "$ROOT/IconPro.icon" iina/
 cp -R "$ROOT/Assets/ProGlasDunkel.imageset" iina/Assets.xcassets/
 python3 "$ROOT/verify.py" .
+[[ -z "${LAB:-}" ]] || bash "$ROOT/lab/haken.sh" "$ROOT"
 xcrun clang -std=c11 -Wall -Werror -Iiina "$ROOT/test_logic.c" -o "$TMP/check-pro"
 "$TMP/check-pro"
 python3 "$ROOT/testpages.py" "$ROOT/testmedia" "$TMP/pages"
