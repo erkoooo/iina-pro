@@ -48,13 +48,18 @@ final class ProFine {
   /// Where the pieces begin, evenly spread, so that all of them lie inside of the picture.
   static func places(_ length: Int) -> [Int] {
     guard length > side else { return [0] }
-    let step = side - 2 * rim, n = 1 + Int((Double(length - side) / Double(step)).rounded(.up))
-    return (0..<n).map { Int((Double($0) * Double(length - side) / Double(n - 1)).rounded()) }
+    let free = length - side, step = side - 2 * rim, n = 1 + (free + step - 1) / step
+    var all = [Int]()
+    for i in 0..<n { all.append((i * free + (n - 1) / 2) / (n - 1)) }
+    return all
   }
 
   /// Where one piece ends and the next one takes over, in the middle of what both of them see.
   static func cuts(_ places: [Int], _ length: Int) -> [Double] {
-    [0] + zip(places, places.dropFirst()).map { (Double($0) + Double($1) + Double(side)) / 2 } + [Double(length)]
+    var all = [0.0]
+    for i in places.indices.dropFirst() { all.append(Double(places[i - 1] + places[i] + side) / 2) }
+    all.append(Double(length))
+    return all
   }
 
   /// Seconds for one piece on this Mac, measured the last time.
@@ -67,17 +72,20 @@ final class ProFine {
   func enlarge(_ film: MTLTexture, _ size: (Int, Int), need: CGRect = CGRect(x: 0, y: 0, width: 1, height: 1), _ go: () -> Bool = { true }) -> MTLTexture? {
     busy.lock()
     defer { busy.unlock() }
-    let (w, h) = (min(size.0, film.width * 4), min(size.1, film.height * 4)), across = Self.places(film.width), down = Self.places(film.height)
-    let cutX = Self.cuts(across, film.width), cutY = Self.cuts(down, film.height), kx = Double(w) / Double(film.width), ky = Double(h) / Double(film.height)
+    let w = min(size.0, film.width * 4), h = min(size.1, film.height * 4)
+    let across = Self.places(film.width), down = Self.places(film.height), cutX = Self.cuts(across, film.width), cutY = Self.cuts(down, film.height)
+    let kx = Double(w) / Double(film.width), ky = Double(h) / Double(film.height)
+    let seen = CGRect(x: need.minX * CGFloat(w), y: need.minY * CGFloat(h), width: need.width * CGFloat(w), height: need.height * CGFloat(h))
     guard let paper = ProGPU.buffer(Self.side, Self.side), let piece = gpu.sheet(paper), let big = gpu.sheet(w, h, .bgra8Unorm) else { return nil }
     let began = ProcessInfo.processInfo.systemUptime, wide = SIMD2(Float(film.width), Float(film.height))
     var count = 0, last: MTLCommandBuffer?
     for (j, y) in down.enumerated() {
       for (i, x) in across.enumerated() {
         guard go() else { return nil }
-        let left = Int((cutX[i] * kx).rounded()), right = Int((cutX[i + 1] * kx).rounded()), top = Int((cutY[j] * ky).rounded()), bottom = Int((cutY[j + 1] * ky).rounded())
+        let left = Int((cutX[i] * kx).rounded()), right = Int((cutX[i + 1] * kx).rounded())
+        let top = Int((cutY[j] * ky).rounded()), bottom = Int((cutY[j + 1] * ky).rounded())
         let area = CGRect(x: left, y: top, width: right - left, height: bottom - top)
-        guard area.intersects(CGRect(x: need.minX * Double(w), y: need.minY * Double(h), width: need.width * Double(w), height: need.height * Double(h))) else { continue }
+        guard right > left, bottom > top, area.intersects(seen) else { continue }
         let ok: Bool = autoreleasepool {
           guard let work = gpu.ahead.makeCommandBuffer() else { return false }
           brush.draw("TILE", piece, [film], work, .zero, SIMD4(Float(x), Float(y), 0, 0))
@@ -97,7 +105,8 @@ final class ProFine {
     }
     last?.waitUntilCompleted()
     guard last?.status == .completed else { return nil }
-    if count > 0 { Self.pace = 0.5 * Self.pace + 0.5 * (ProcessInfo.processInfo.systemUptime - began) / Double(count) }
+    let took = ProcessInfo.processInfo.systemUptime - began
+    if count > 0 { Self.pace = 0.5 * Self.pace + 0.5 * took / Double(count) }
     return big
   }
 }

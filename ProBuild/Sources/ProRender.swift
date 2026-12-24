@@ -300,7 +300,8 @@ enum ProRender {
     guard let track = asset.tracks(withMediaType: .video).first, ProFilmJob.enlarged(plan, track) != nil else { run(plan, copy, url); return }
     // The network needs its time. Whoever has a long film may want to have it quicker.
     let size = track.naturalSize, pieces = ProFine.places(Int(size.width)).count * ProFine.places(Int(size.height)).count
-    let long = plan.to > plan.from ? plan.to - plan.from : asset.duration.seconds, minutes = long * Double(track.nominalFrameRate) * Double(pieces) * ProFine.pace / 60
+    let long = plan.to > plan.from ? plan.to - plan.from : asset.duration.seconds, pictures = long * Double(track.nominalFrameRate)
+    let minutes: Double = pictures * Double(pieces) * ProFine.pace / 60
     guard minutes > 4 else { run(plan, copy, url); return }
     let alert = NSAlert()
     alert.messageText = "Beste Qualität dauert ungefähr \(Int(minutes.rounded())) Minuten"

@@ -263,11 +263,13 @@ enum ProLab {
         work.waitUntilCompleted()
         return picture(paper)
       }
-      guard let small = shown({ brush.show(big, $0, $1) }, w, h), let old = picture(buffer) else { continue }
+      guard let small = shown({ (to: MTLTexture, work: MTLCommandBuffer) in brush.show(big, to, work) }, w, h), let old = picture(buffer) else { continue }
       say("\(name): \(w)x\(h) wird \(big.width)x\(big.height), \(pieces) Stücke in \(String(format: "%.1f", took)) s; wieder klein: " + gap(bytes(small, w, h), bytes(old, w, h)))
       let out = CGSize(width: w * 4, height: h * 4), stored = CGSize(width: w, height: h)
-      let three = [shown({ brush.show(frame.sheet, $0, $1) }, w * 4, h * 4), shown({ brush.show(brush.look(.sharp, frame.sheet, seen: stored, out: out, seed: 1, $1), $0, $1) }, w * 4, h * 4), shown({ brush.show(big, $0, $1) }, w * 4, h * 4)]
-      let part = CGRect(x: w * 4 * 40 / 100, y: h * 4 * 15 / 100, width: h * 4 * 45 / 100, height: h * 4 * 45 / 100)
+      let one = shown({ (to: MTLTexture, work: MTLCommandBuffer) in brush.show(frame.sheet, to, work) }, w * 4, h * 4)
+      let two = shown({ (to: MTLTexture, work: MTLCommandBuffer) in brush.show(brush.look(.sharp, frame.sheet, seen: stored, out: out, seed: 1, work), to, work) }, w * 4, h * 4)
+      let last = shown({ (to: MTLTexture, work: MTLCommandBuffer) in brush.show(big, to, work) }, w * 4, h * 4), three: [CGImage?] = [one, two, last], edge = h * 4 * 45 / 100
+      let part = CGRect(x: w * 4 * 40 / 100, y: h * 4 * 15 / 100, width: edge, height: edge)
       save(row(three.map { $0?.cropping(to: part) }, 500), "fein-" + (name as NSString).lastPathComponent.prefix(while: { $0 != "." }))
     }
   }
