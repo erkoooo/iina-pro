@@ -1159,7 +1159,7 @@ final class ProEngine: NSObject {
         guard let out = CGImageDestinationCreateWithURL(target as CFURL, (format == "jpg" ? "public.jpeg" : "public.png") as CFString, 1, nil) else { throw CocoaError(.fileWriteUnknown) }
         CGImageDestinationAddImage(out, place.applied(to: image), [kCGImageDestinationLossyCompressionQuality: 0.95] as CFDictionary)
         guard CGImageDestinationFinalize(out) else { throw CocoaError(.fileWriteUnknown) }
-        DispatchQueue.main.async { player.screenshotCallback() }
+        DispatchQueue.main.async { player.screenshotCallback(target) }
       } catch {
         DispatchQueue.main.async { Utility.showAlert("screenshot.error_taking") }
       }

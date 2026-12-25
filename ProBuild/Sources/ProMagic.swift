@@ -500,6 +500,7 @@ final class ProMagicMenu: NSObject, NSMenuDelegate {
     case .clips:
       add(menu, "Nahtlose Schleife", enabled: film) { ProSeam.find(p) }
       add(menu, "Folgen", on: film && wish.trail != nil, enabled: film) { ProFollow.toggle(p) }
+      add(menu, "Last Frame speichern   ⇧S", enabled: film) { ProLast.save(p) }
       add(menu, "Im Takt …", enabled: film || picture != nil) { ProTakt.open(p) }
       add(menu, "Mehr davon", enabled: film || picture != nil) { ProKin.open(p) }
     }

@@ -99,7 +99,7 @@ opened "$(new lang.mp4 wechsel.mp4)"; place 300 200 640 360; box wechsel >/dev/n
 menu_() { ev "click menu item \"$2\" of menu 1 of menu item \"$1\" of menu 1 of menu bar item \"Video\" of menu bar 1"; sleep 1.2; }
 menu_ Rotation "90°"; box wechsel; part engine-90 "$X,$Y,$WW,$HH" 260; menu_ Rotation "0°"; menu_ Flip "Horizontal (Mirror)"; box wechsel; echo "gespiegelt: $(seen)"; part engine-spiegel "$X,$Y,$WW,$HH" 260; menu_ Flip "Horizontal (Mirror)"
 menu_ Crop "4:3"; box wechsel; part engine-43 "$X,$Y,$WW,$HH" 260; menu_ Crop None; menu_ "Aspect Ratio" "4:3"; box wechsel; part engine-form "$X,$Y,$WW,$HH" 260; menu_ "Aspect Ratio" Default; box wechsel; echo "wieder normal: $(seen), $(said)"
-type_ s "command down" 2.5; P=$(ls -t "$HOME/Pictures/Screenshots/"* | head -1); echo "Foto: $P $(sips -g pixelWidth -g pixelHeight "$P" | tail -2 | tr '\n' ' ') $(t look "$P")"
+type_ s "command down" 2.5; P=$(ls -t "$HOME/Desktop/"*.png | head -1); echo "Foto: $P $(sips -g pixelWidth -g pixelHeight "$P" | tail -2 | tr '\n' ' ') $(t look "$P")"
 ev 'click menu item "Inspector" of menu 1 of menu bar item "Window" of menu bar 1'; sleep 2; shot engine-info 900; type_ w "command down" 0.5; closed
 # Where it was closed it goes on
 opened "$(clip hvc1.mp4)"; place 300 200 640 360; box hvc1 >/dev/null; sleep 0.8; key 49 "" 0.5; A=$(nr); closed; sleep 1; opened "$(clip hvc1.mp4)"; sleep 0.2; B=$(nr); echo "gemerkt $A, wieder da $B"; [ "$B" -ge $((A-2)) ] && [ "$B" -le $((A+60)) ] && good "geht an der alten Stelle weiter" || bad "alte Stelle $A $B"; closed

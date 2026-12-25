@@ -1,4 +1,4 @@
-# IINA Pro 1.5
+# IINA Pro 1.5.1
 
 Basis: IINA 1.4.1 mit dem Patch `IINA-Pro.patch` und den Dateien in `Sources`. Gebaut wird von Hand über „Actions → IINA Pro“ oder beim Ändern von `bauen.txt` im Zweig `iina-pro-1.5`. Die Zweige älterer Fassungen bleiben unverändert.
 
@@ -33,6 +33,13 @@ Alles steht im Menü „IINA Pro“ und im Rechtsklick auf die Leiste. Jeder Ein
 Mit gedrückter ⌥-Taste steht im Menü „Bild“ zusätzlich **Messwerte …**: fünf Sekunden messen, wie viele Bilder gezeigt und gerechnet werden und wie lange der Grafikchip braucht.
 
 Drei trainierte Netze liegen in der App und arbeiten ohne Internet: Robust Video Matting (GPL 3.0) für das Hologramm, Depth Anything V2 Small in der Fassung von Apple (Apache 2.0) für den 3D-Blick und „realesr-general-wdn-x4v3“ von Real-ESRGAN (BSD 3-Clause, `netz/LICENSE-Real-ESRGAN.txt`) für 4K. Die ersten beiden lädt `build.sh` und vergleicht ihre Prüfsummen, das dritte liegt fertig umgewandelt in `netz` (`netz.py`). „Schärfer in 4K“ rechnet nach AMD FidelityFX Super Resolution 1.0 (MIT). Die Testvideos `gehen`, `frau` und `laden` in `effekte` und die Bilder in `lab/bilder` stammen aus den „sample-videos“ von Intel (CC BY 4.0), gekürzt.
+
+**Bild sichern**
+
+- **S** (oder ⌘S) sichert das Bild, das man gerade sieht. **⇧S** (oder ⌘⇧S) sichert den Last frame, also das allerletzte Bild des Videos, egal an welcher Stelle man gerade ist: als PNG in voller Größe und ohne Effekte.
+- Beides landet auf dem Schreibtisch. Der Last frame heißt `Last frame – <Name des Videos> – 25.12.26-07.50h.png`.
+- Den Zeitangaben einer Datei wird dabei nicht geglaubt: Das Ende wird gelesen, bis kein Bild mehr kommt. Was macOS nicht öffnen kann (MKV, WebM, AVI …), liest `pro_last_picture` in `ProRemux.c`.
+- Eigene Belegungen dieser Tasten bleiben, wie sie sind.
 
 ## Zwei Abspieler
 

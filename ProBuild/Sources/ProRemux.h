@@ -10,6 +10,10 @@ extern "C" {
 /// Returns 0 if all went well, 1 if macOS can't show this kind of picture, 2 if it was stopped, otherwise a negative number of FFmpeg.
 int pro_remux(const char *source, const char *target, int sound, int (*tick)(void *, double), void *context);
 
+/// The very last picture of a film that macOS can't read, as red, green, blue and one empty byte per point, already in its right shape.
+/// `pixels` belongs to the caller, who gives it back with free(). Returns 0, or a negative number of FFmpeg.
+int pro_last_picture(const char *source, unsigned char **pixels, int *width, int *height);
+
 #ifdef __cplusplus
 }
 #endif

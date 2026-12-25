@@ -10,7 +10,9 @@
 #include <libavformat/avformat.h>
 #include <libavutil/channel_layout.h>
 #include <libavutil/mathematics.h>
+#include <libswscale/swscale.h>
 #include <math.h>
+#include <stdlib.h>
 #include <string.h>
 
 typedef struct {
@@ -233,4 +235,79 @@ int pro_remux(const char *source, const char *target, int sound, int (*tick)(voi
   if (j.out) { if (j.out->pb) avio_closep(&j.out->pb); avformat_free_context(j.out); }
   avformat_close_input(&j.in);
   return result;
+}
+
+// MARK: - The last picture
+
+/// Decodes everything from `from` (microseconds, below 0: from the beginning) and leaves the last picture in `last`.
+static int read_to_end(AVFormatContext *in, AVCodecContext *decoder, int stream, int64_t from, AVFrame *last) {
+  AVPacket *packet = av_packet_alloc();
+  AVFrame *frame = av_frame_alloc();
+  int code = packet && frame ? 0 : AVERROR(ENOMEM), end = 0;
+  if (!code && from >= 0) { code = av_seek_frame(in, -1, from, AVSEEK_FLAG_BACKWARD); avcodec_flush_buffers(decoder); }
+  while (!code && !end) {
+    if (av_read_frame(in, packet) < 0) { end = 1; avcodec_send_packet(decoder, NULL); }
+    else if (packet->stream_index == stream) avcodec_send_packet(decoder, packet);
+    av_packet_unref(packet);
+    while (avcodec_receive_frame(decoder, frame) == 0) {
+      // Pictures in front of a jump into the middle can be broken.
+      if (!(frame->flags & AV_FRAME_FLAG_CORRUPT) || !last->data[0]) { av_frame_unref(last); av_frame_move_ref(last, frame); }
+      else av_frame_unref(frame);
+    }
+  }
+  av_packet_free(&packet);
+  av_frame_free(&frame);
+  return code ? code : last->data[0] ? 0 : AVERROR(ENODATA);
+}
+
+int pro_last_picture(const char *source, unsigned char **pixels, int *width, int *height) {
+  AVFormatContext *in = NULL;
+  AVCodecContext *decoder = NULL;
+  AVFrame *last = av_frame_alloc();
+  struct SwsContext *paint = NULL;
+  const AVCodec *codec = NULL;
+  *pixels = NULL;
+  int code = last ? avformat_open_input(&in, source, NULL, NULL) : AVERROR(ENOMEM);
+  if (!code) code = avformat_find_stream_info(in, NULL);
+  if (code >= 0) code = av_find_best_stream(in, AVMEDIA_TYPE_VIDEO, -1, -1, &codec, 0);
+  if (code < 0) goto done;
+  const int stream = code;
+  AVStream *film = in->streams[stream];
+  decoder = avcodec_alloc_context3(codec);
+  if (!decoder) { code = AVERROR(ENOMEM); goto done; }
+  if ((code = avcodec_parameters_to_context(decoder, film->codecpar)) < 0) goto done;
+  decoder->pkt_timebase = film->time_base;
+  decoder->thread_count = 0;
+  if ((code = avcodec_open2(decoder, codec, NULL)) < 0) goto done;
+  for (unsigned i = 0; i < in->nb_streams; i++) if ((int)i != stream) in->streams[i]->discard = AVDISCARD_ALL;
+  // Near the end first. If nothing comes there, the whole film once.
+  const int64_t begin = in->start_time == AV_NOPTS_VALUE ? 0 : in->start_time;
+  code = in->duration > 10 * (int64_t)AV_TIME_BASE ? read_to_end(in, decoder, stream, begin + in->duration - 4 * (int64_t)AV_TIME_BASE, last) : AVERROR(ENODATA);
+  if (code < 0) code = read_to_end(in, decoder, stream, begin, last);
+  if (code < 0) code = read_to_end(in, decoder, stream, -1, last);
+  if (code < 0) goto done;
+
+  // Points that are not square become square, the way the film is shown.
+  const AVRational shape = av_guess_sample_aspect_ratio(in, film, last);
+  const int w = last->width, h = last->height, wide = shape.num > 0 && shape.den > 0 ? (int)lrint((double)w * shape.num / shape.den) : w;
+  const int high = last->color_range == AVCOL_RANGE_JPEG;
+  int matrix = last->colorspace;
+  if (matrix == AVCOL_SPC_UNSPECIFIED || matrix == AVCOL_SPC_RGB) matrix = h > 576 || w > 1024 ? AVCOL_SPC_BT709 : AVCOL_SPC_SMPTE170M;
+  paint = sws_getContext(w, h, last->format, wide, h, AV_PIX_FMT_RGB0, SWS_BICUBIC | SWS_ACCURATE_RND | SWS_FULL_CHR_H_INT, NULL, NULL, NULL);
+  unsigned char *out = malloc((size_t)wide * 4 * (size_t)h);
+  if (!paint || !out) { free(out); code = AVERROR(EINVAL); goto done; }
+  sws_setColorspaceDetails(paint, sws_getCoefficients(matrix), high, sws_getCoefficients(SWS_CS_DEFAULT), 1, 0, 1 << 16, 1 << 16);
+  uint8_t *const to[4] = {out, NULL, NULL, NULL};
+  const int step[4] = {wide * 4, 0, 0, 0};
+  sws_scale(paint, (const uint8_t *const *)last->data, last->linesize, 0, h, to, step);
+  *pixels = out;
+  *width = wide;
+  *height = h;
+  code = 0;
+done:
+  sws_freeContext(paint);
+  avcodec_free_context(&decoder);
+  avformat_close_input(&in);
+  av_frame_free(&last);
+  return code;
 }

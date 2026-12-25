@@ -7,6 +7,7 @@
 
 import Accelerate
 import AVFoundation
+import Cocoa
 import Vision
 
 // MARK: - Small pictures of a film
@@ -320,5 +321,99 @@ final class ProPrint {
       return best.reduce(0, +) / Double(max(1, best.count))
     }
     return (way(prints, other.prints) + way(other.prints, prints)) / 2
+  }
+}
+
+// MARK: - Last frame
+
+/// The very last picture of a film as a PNG, so that the next clip can go on from there.
+enum ProLast {
+  private static var busy = Set<URL>()
+
+  /// S keeps the picture that is seen, together with Shift it is the last one of the film. The command key may be held down as well.
+  /// What somebody has put on these keys himself stays.
+  static func keys(_ all: inout [KeyMapping]) {
+    for (key, action, own) in [("s", "screenshot", false), ("Meta+s", "screenshot", false), ("S", IINACommand.saveLastFrame.rawValue, true), ("Meta+S", IINACommand.saveLastFrame.rawValue, true)] {
+      let new = KeyMapping(rawKey: key, rawAction: action, isIINACommand: own, comment: "IINA Pro")
+      if own { all.removeAll { $0.normalizedMpvKey == new.normalizedMpvKey && $0.action.first == "screenshot" } }
+      if !all.contains(where: { $0.normalizedMpvKey == new.normalizedMpvKey }) { all.append(new) }
+    }
+  }
+
+  /// "Last frame – titanic – 24.12.26-05.06h". A name may have 255 bytes.
+  static func name(_ stem: String, _ date: Date = Date()) -> String {
+    var short = stem
+    while short.utf8.count > 190 { short.removeLast() }
+    return "Last frame – " + short + " – " + ProMerge.stamp(date)
+  }
+
+  static func save(_ p: PlayerCore) {
+    guard p.info.state.loaded, p.info.vid != 0, let url = p.info.currentURL, url.isFileURL else {
+      p.sendOSD(.custom("Hier gibt es keinen Last Frame"))
+      return
+    }
+    guard busy.insert(url).inserted else { return }
+    let folder = URL(fileURLWithPath: NSString(string: Preference.string(for: .screenshotFolder) ?? "~/Desktop").expandingTildeInPath, isDirectory: true)
+    DispatchQueue.global(qos: .userInitiated).async {
+      let result = Result { () -> (URL, CGImage) in
+        let picture = try image(url)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        let title = name(url.deletingPathExtension().lastPathComponent)
+        var target = folder.appendingPathComponent(title + ".png"), number = 2
+        while FileManager.default.fileExists(atPath: target.path) { target = folder.appendingPathComponent("\(title) \(number).png"); number += 1 }
+        guard let out = CGImageDestinationCreateWithURL(target as CFURL, "public.png" as CFString, 1, nil) else { throw CocoaError(.fileWriteUnknown) }
+        CGImageDestinationAddImage(out, picture, nil)
+        guard CGImageDestinationFinalize(out) else { throw CocoaError(.fileWriteUnknown) }
+        return (target, picture)
+      }
+      DispatchQueue.main.async {
+        busy.remove(url)
+        guard case .success(let (file, picture)) = result else {
+          p.sendOSD(.custom("Der Last Frame ließ sich nicht speichern"))
+          return
+        }
+        guard Preference.bool(for: .screenshotShowPreview) else { p.sendOSD(.custom("Last Frame gespeichert")); return }
+        let small = NSImage(cgImage: picture, size: .zero), view = ScreenshootOSDView()
+        view.setImage(small, size: small.size.shrink(toSize: NSSize(width: 300, height: 200)), fileURL: file)
+        p.sendOSD(.custom("Last Frame gespeichert"), forcedTimeout: 5, accessoryView: view.view, context: view)
+      }
+    }
+  }
+
+  static func image(_ url: URL) throws -> CGImage {
+    if let picture = try? apple(url) { return picture }
+    // Everything else the way mpv reads it.
+    var bytes: UnsafeMutablePointer<UInt8>?, width: Int32 = 0, height: Int32 = 0
+    guard pro_last_picture(url.path, &bytes, &width, &height) == 0, let start = bytes else { throw CocoaError(.fileReadCorruptFile) }
+    defer { free(start) }
+    let w = Int(width), h = Int(height)
+    guard let data = CFDataCreate(nil, start, w * h * 4), let source = CGDataProvider(data: data), let space = CGColorSpace(name: CGColorSpace.itur_709),
+          let picture = CGImage(width: w, height: h, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: w * 4, space: space, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue),
+                                provider: source, decode: nil, shouldInterpolate: true, intent: .defaultIntent) else { throw CocoaError(.fileReadCorruptFile) }
+    return picture
+  }
+
+  /// The length of a film says little about its last picture, so the end is read to see when it really comes.
+  private static func apple(_ url: URL) throws -> CGImage {
+    let asset = AVURLAsset(url: url, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
+    guard let track = asset.tracks(withMediaType: .video).first else { throw CocoaError(.fileReadCorruptFile) }
+    let end = track.timeRange.end.seconds
+    var last = -1.0
+    for back in [1.0, 8.0, end + 1] where last < 0 {
+      try ProTiny.read(asset, track, from: max(0, end - back), to: end + 0.1) { _, time in
+        last = max(last, time)
+        return true
+      }
+    }
+    guard last >= 0 else { throw CocoaError(.fileReadCorruptFile) }
+    let maker = AVAssetImageGenerator(asset: asset)
+    maker.appliesPreferredTrackTransform = true
+    maker.requestedTimeToleranceBefore = .zero
+    maker.requestedTimeToleranceAfter = .zero
+    for time in [last + 0.0005, last, last + 0.003] {
+      var real = CMTime.zero
+      if let picture = try? maker.copyCGImage(at: CMTime(seconds: time, preferredTimescale: 60000), actualTime: &real), real.seconds > last - 0.002 { return picture }
+    }
+    throw CocoaError(.fileReadCorruptFile)
   }
 }

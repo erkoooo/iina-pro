@@ -269,10 +269,15 @@ final class ProMerge: ProMovieTask {
 
   /// merged-24.12.26-05.06h
   static func name(_ date: Date = Date()) -> String {
+    "merged-" + stamp(date)
+  }
+
+  /// 24.12.26-05.06h
+  static func stamp(_ date: Date = Date()) -> String {
     let f = DateFormatter()
     f.locale = Locale(identifier: "de_DE")
     f.dateFormat = "dd.MM.yy-HH.mm"
-    return "merged-" + f.string(from: date) + "h"
+    return f.string(from: date) + "h"
   }
 
   /// What a decoder has to know before the first picture. Only clips with the same description fit together.

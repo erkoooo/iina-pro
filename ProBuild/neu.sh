@@ -30,7 +30,7 @@ a=$w/$h;W,H=$WW,$HH
 raise SystemExit(W>285 and min(abs(W-a*H),abs(H-W/a))>2.5)" || bad "$N: das Fenster hat nicht die Form des Bildes"
   case "$RES" in GENAU*) good "$N";; SCHWARZ*) echo "$N: das Bild von mpv ist auf dieser Testmaschine schwarz";; *) bad "$N"; sips -Z 700 -s format jpeg -s formatOptions 55 "$P" --out "$OUT/daneben.jpg" >/dev/null; echo "@@IMG daneben-$(tr ' /' '__' <<< "$N")"; base64 -b 4000 -i "$OUT/daneben.jpg"; echo "@@END";; esac
 }
-photo_() { type_ s "command down" 2; ls -t "$HOME/Pictures/Screenshots/"* | head -1; }
+photo_() { type_ s "command down" 2; ls -t "$HOME/Desktop/"*.png | head -1; }
 
 neu_bedienung() {
   echo "== Neu: Rechtsklick, Leiste, Dateileiste"
@@ -174,6 +174,24 @@ neu_ende() {
   for i in $(seq 1 80); do main_; [ "$HH" -gt 600 ] && break; sleep 0.5; done; echo "von selbst weiter: ${WW}x$HH"; sleep 6; key 124 "command down" 0; echo "zurück am Anfang: $(shapes 25)"; sleep 2; main_
   want "Zuschnitt aus dem Lauf ist noch da" "${WW}x$HH" 535x535; type_ w "command down" 1; fresh
 }
+# S keeps the picture that is seen, Shift and S the last one of the film, with the command key or without. All of it goes to the desktop.
+neu_last() {
+  echo "== Neu: Bild und Last frame"
+  local D="$HOME/Desktop" i k P N W; W="$(date +%d.%m.%y)"
+  new_() { rm -f /tmp/vor; touch /tmp/vor; sleep 1.1; type_ "$1" "$2" 3; find "$D" -maxdepth 1 -name '*.png' -newer /tmp/vor; }
+  for i in lang.mp4 lang.mkv; do
+    opened "$(new $i "mein.film.720p.${i##*.}")"; place 300 200 640 360; box mein.film >/dev/null; key 49 "" 0.5; A=$(nr)
+    P=$(new_ s ""); echo "S: $P $(t look "$P") (zu sehen: $A)"; want "$i: S sichert ein Bild" "$(wc -l <<< "$P" | tr -d ' ')$([ -n "$P" ] && echo da)" 1da; case "$i" in *.mp4) want "$i: es ist das zu sehende" "$(t look "$P")" "BILD F$A";; esac
+    P=$(new_ s "command down"); [ -n "$P" ] && good "$i: ⌘S sichert auch" || bad "$i: ⌘S sichert auch"
+    for k in "shift down" "command down, shift down"; do
+      P=$(new_ S "$k"); N="$(basename "$P")"; echo "$k: $N $(sips -g pixelWidth -g pixelHeight "$P" | tail -2 | tr '\n' ' ')"; shot "last-${i##*.}" 700
+      want "$i: letztes Bild ($k)" "$(t look "$P")" "BILD F249"; case "$N" in "Last frame – mein.film.720p – $W-"*h*.png) good "$i: Name";; *) bad "$i: Name $N";; esac
+    done
+    want "$i: der Film steht noch, wo er war" "$(nr)" "$A"; closed
+  done
+  # Held down it stays one picture. A film that lies on its side comes out upright.
+  opened "$(new gedreht.mp4 hoch.mp4)"; P=$(new_ S "shift down"); echo "gedreht: $(sips -g pixelWidth -g pixelHeight "$P" | tail -2 | tr '\n' ' ')"; part last-gedreht "$X,$Y,$WW,$HH" 260; sips -Z 400 -s format jpeg "$P" --out "$OUT/g.jpg" >/dev/null; echo "@@IMG last-gedreht-datei"; base64 -b 4000 -i "$OUT/g.jpg"; echo "@@END"; closed
+}
 # Next film just when the first one ends, a little before and a little later. The first one is 535 x 535 with its crop, 659 x 373 without, the second one 371 x 660.
 neu_rennen() {
   echo "== Neu: weiter genau am Ende"
@@ -184,4 +202,4 @@ neu_rennen() {
     type_ w "command down" 0.8
   done; fresh
 }
-case "$TITLE" in *"[nur"*) for i in bedienung schnitt roehre liste tasten ende rennen; do case "$TITLE" in *"[nur $i]"*) neu_$i;; esac; done;; *) neu_bedienung; neu_schnitt; neu_roehre; neu_liste; neu_tasten; neu_ende; neu_rennen;; esac
+case "$TITLE" in *"[nur"*) for i in bedienung schnitt roehre liste tasten ende rennen last; do case "$TITLE" in *"[nur $i]"*) neu_$i;; esac; done;; *) neu_bedienung; neu_schnitt; neu_roehre; neu_liste; neu_tasten; neu_ende; neu_rennen; neu_last;; esac
