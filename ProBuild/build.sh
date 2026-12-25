@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 # The number of the app. The disk image gets its name from it too. Something big: 1.3 to 1.4, something small: 1.3 to 1.3.1.
-V=1.5.1
+V=1.5.2
 cd "$(dirname "$0")"
 ROOT="$PWD"
 # A version for trying things out says so in its name.

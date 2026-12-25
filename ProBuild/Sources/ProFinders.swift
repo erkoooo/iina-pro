@@ -232,6 +232,8 @@ enum ProSkip {
   private final class Ticket {
     private let lock = NSLock()
     private var left = false, finished = false
+    /// Where the intro ends, for the rounds of a loop. Only for the main thread.
+    var end = 0.0
     /// Another film is there.
     var gone: Bool {
       get { lock.lock(); defer { lock.unlock() }; return left }
@@ -315,14 +317,34 @@ enum ProSkip {
   }
 
   private static func jump(_ p: PlayerCore, _ url: URL, _ end: Double, _ ticket: Ticket, _ began: Date) {
-    guard end > 0, !ticket.gone, !ticket.done, ProOption.skipIntro.enabled, p.info.state.loaded, p.info.currentURL == url, p.info.abLoopStatus == .cleared else { return }
-    let place = p.mpv.getDouble(MPVProperty.timePos), length = p.info.videoDuration?.second ?? 0
+    let length = p.info.videoDuration?.second ?? 0
+    guard end > 0, !ticket.gone, !ticket.done, length > end * 2, length > end + 5 else { return }
+    // Even if the answer is too late for this round, the next one begins behind the intro.
+    ticket.end = end
+    defer { p.engine.lapMoved() }
+    guard ProOption.skipIntro.enabled, p.info.state.loaded, p.info.currentURL == url, p.info.abLoopStatus == .cleared else { return }
+    let place = p.mpv.getDouble(MPVProperty.timePos)
     // Whoever has gone somewhere else already stays there.
-    guard place < end - 0.2, place <= Date().timeIntervalSince(began) * max(1, p.info.playSpeed) + 1, length > end * 2, length > end + 5 else { return }
+    guard place < end - 0.2, place <= Date().timeIntervalSince(began) * max(1, p.info.playSpeed) + 1 else { return }
     ticket.done = true
     p.log("Intro ends at \(end)")
     p.seek(absoluteSecond: end + 0.0005)
     p.magic.tell("Intro übersprungen · " + ProGlass.time(end))
+  }
+
+  /// Where a new round of the whole film begins.
+  static func start(_ p: PlayerCore) -> Double {
+    guard ProOption.skipIntro.enabled, let ticket = tickets[ObjectIdentifier(p)], !ticket.gone else { return 0 }
+    return ticket.end
+  }
+
+  /// mpv always goes back to 0 by itself. `asked`: when the last jump was wanted by somebody.
+  static func turned(_ p: PlayerCore, asked: Double) {
+    let end = start(p)
+    guard end > 0, ProcessInfo.processInfo.systemUptime - asked > 0.6, p.info.abLoopStatus == .cleared,
+          let loop = p.mpv.real("loop-file"), loop != "no", loop != "0", p.mpv.getDouble(MPVProperty.timePos) < min(0.5, end - 0.2) else { return }
+    p.log("Next round behind the intro at \(end)")
+    p.seek(absoluteSecond: end + 0.0005)
   }
 
   private static func key(_ url: URL) -> String {

@@ -1809,7 +1809,7 @@ index bf89295..6227638 100644
        mapping.append(KeyMapping(rawKey: key, rawAction: action, isIINACommand: isIINACommand, comment: comment))
      }
 diff --git a/iina/MPVController.swift b/iina/MPVController.swift
-index cfe2936..e7488cf 100644
+index cfe2936..ff8d9e9 100644
 --- a/iina/MPVController.swift
 +++ b/iina/MPVController.swift
 @@ -432,6 +432,10 @@ class MPVController: NSObject {
@@ -1842,10 +1842,11 @@ index cfe2936..e7488cf 100644
      if let watchLaterOptions = getString(MPVOption.WatchLater.watchLaterOptions) {
        let sorted = watchLaterOptions.components(separatedBy: ",").sorted().joined(separator: ",")
        log("Options mpv is configured to save in watch later files: \(sorted)")
-@@ -776,6 +785,11 @@ class MPVController: NSObject {
+@@ -776,6 +785,12 @@ class MPVController: NSObject {
                 level: Logger.Level = .debug, returnValueCallback: ((Int32) -> Void)? = nil) {
      guard mpv != nil else { return }
      log("Run command: \(command.rawValue) \(args.compactMap{$0}.joined(separator: " "))", level: level)
++    if command == .seek { proAsked = ProcessInfo.processInfo.systemUptime }
 +    // While Apple's engine plays, mpv only looks after the list and the settings.
 +    if let good = player.engine.command([command.rawValue] + args.compactMap { $0 }) {
 +      if !checkError { returnValueCallback?(good ? 0 : MPV_ERROR_COMMAND.rawValue) }
@@ -1854,7 +1855,7 @@ index cfe2936..e7488cf 100644
      var cargs = makeCArgs(command, args).map { $0.flatMap { UnsafePointer<CChar>(strdup($0)) } }
      defer {
        for ptr in cargs {
-@@ -786,7 +800,8 @@ class MPVController: NSObject {
+@@ -786,14 +801,20 @@ class MPVController: NSObject {
      }
      let returnValue = mpv_command(self.mpv, &cargs)
      if checkError {
@@ -1864,15 +1865,19 @@ index cfe2936..e7488cf 100644
      } else if let cb = returnValueCallback {
        cb(returnValue)
      }
-@@ -794,6 +809,7 @@ class MPVController: NSObject {
+   }
  
++  /// The last jump that somebody wanted. A loop jumps without one.
++  private(set) var proAsked = 0.0
++
    func command(rawString: String, level: Logger.Level = .debug) -> Int32 {
++    proAsked = ProcessInfo.processInfo.systemUptime
      log("Run command: \(rawString)", level: level)
 +    if let good = player.engine.line(rawString) { return good ? 0 : MPV_ERROR_COMMAND.rawValue }
      return mpv_command_string(mpv, rawString)
    }
  
-@@ -816,6 +832,28 @@ class MPVController: NSObject {
+@@ -816,6 +837,28 @@ class MPVController: NSObject {
      }
    }
  
@@ -1901,7 +1906,7 @@ index cfe2936..e7488cf 100644
    func observe(property: String, format: mpv_format = MPV_FORMAT_DOUBLE) {
      mpv_observe_property(mpv, 0, property, format)
    }
-@@ -823,18 +861,21 @@ class MPVController: NSObject {
+@@ -823,18 +866,21 @@ class MPVController: NSObject {
    // Set property
    func setFlag(_ name: String, _ flag: Bool, level: Logger.Level = .debug) {
      log("Set property: \(name)=\(flag)", level: level)
@@ -1923,7 +1928,7 @@ index cfe2936..e7488cf 100644
      var data = value
      mpv_set_property(mpv, name, MPV_FORMAT_DOUBLE, &data)
    }
-@@ -842,6 +883,7 @@ class MPVController: NSObject {
+@@ -842,6 +888,7 @@ class MPVController: NSObject {
    @discardableResult
    func setString(_ name: String, _ value: String, level: Logger.Level = .debug) -> Int32 {
      log("Set property: \(name)=\(value)", level: level)
@@ -1931,7 +1936,7 @@ index cfe2936..e7488cf 100644
      return mpv_set_property_string(mpv, name, value)
    }
  
-@@ -853,24 +895,35 @@ class MPVController: NSObject {
+@@ -853,24 +900,35 @@ class MPVController: NSObject {
    }
  
    func getInt(_ name: String) -> Int {
@@ -1967,7 +1972,7 @@ index cfe2936..e7488cf 100644
      let cstr = mpv_get_property_string(mpv, name)
      let str: String? = cstr == nil ? nil : String(cString: cstr!)
      mpv_free(cstr)
-@@ -1099,7 +1152,7 @@ class MPVController: NSObject {
+@@ -1099,7 +1157,7 @@ class MPVController: NSObject {
      case MPV_EVENT_AUDIO_RECONFIG: break
  
      case MPV_EVENT_VIDEO_RECONFIG:
@@ -1976,7 +1981,7 @@ index cfe2936..e7488cf 100644
  
      case MPV_EVENT_START_FILE:
        guard let path = getString(MPVProperty.path) else { break }
-@@ -1115,42 +1168,20 @@ class MPVController: NSObject {
+@@ -1115,42 +1173,20 @@ class MPVController: NSObject {
        DispatchQueue.main.async { self.player.fileLoaded() }
  
      case MPV_EVENT_SEEK:
@@ -2026,7 +2031,7 @@ index cfe2936..e7488cf 100644
        // When the IINA "Pause" setting is enabled under "When media is opened" IINA must tell mpv to
        // pause playback ASAP. Events are delivered asynchronously. If the IINA
        // "Play next item automatically" setting is enabled mpv will currently be loading the next
-@@ -1163,7 +1194,11 @@ class MPVController: NSObject {
+@@ -1163,7 +1199,11 @@ class MPVController: NSObject {
        if !dueToStopCommand, Preference.bool(for: .pauseWhenOpen) {
          setFlag(MPVOption.PlaybackControl.pause, true, level: .verbose)
        }
@@ -2039,7 +2044,7 @@ index cfe2936..e7488cf 100644
  
      case MPV_EVENT_COMMAND_REPLY:
        let reply = event.pointee.reply_userdata
-@@ -1197,6 +1232,40 @@ class MPVController: NSObject {
+@@ -1197,6 +1237,41 @@ class MPVController: NSObject {
      }
    }
  
@@ -2062,6 +2067,7 @@ index cfe2936..e7488cf 100644
 +  }
 +
 +  func seekEnded() {
++    if player.info.isSeeking { ProSkip.turned(player, asked: proAsked) }
 +    player.info.isSeeking = false
 +    // When playback is paused the display link may be shutdown in order to not waste energy.
 +    // The display link will be restarted while seeking. If playback is paused shut it down
@@ -2080,7 +2086,7 @@ index cfe2936..e7488cf 100644
    // MARK: - Property listeners
  
    private func handlePropertyChange(_ name: String, _ property: mpv_event_property) {
-@@ -1232,11 +1301,12 @@ class MPVController: NSObject {
+@@ -1232,11 +1307,12 @@ class MPVController: NSObject {
        DispatchQueue.main.async { self.player.secondarySidChanged() }
  
      case MPVOption.PlaybackControl.pause:
@@ -2095,7 +2101,7 @@ index cfe2936..e7488cf 100644
  
      case MPVProperty.chapter:
        DispatchQueue.main.async { self.player.chapterChanged() }
-@@ -1484,6 +1554,8 @@ class MPVController: NSObject {
+@@ -1484,6 +1560,8 @@ class MPVController: NSObject {
        break
      }
  

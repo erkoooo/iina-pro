@@ -549,10 +549,18 @@ final class ProEngine: NSObject {
   private var lap: Lap? {
     guard let reel = reel else { return nil }
     if inside, let points = loop { return Lap(kind: .points, start: points.0, end: min(points.1, reel.length)) }
-    if let left = mpv.real("loop-file"), left != "no", left != "0" { return Lap(kind: .file, start: 0, end: reel.length) }
+    if let left = mpv.real("loop-file"), left != "no", left != "0" { return Lap(kind: .file, start: behindIntro, end: reel.length) }
     guard (mpv.real("loop-playlist") ?? "no") != "no", mpv.getInt(MPVProperty.playlistCount) == 1, mpv.real("keep-open") != "always" else { return nil }
-    return Lap(kind: .list, start: 0, end: reel.length)
+    return Lap(kind: .list, start: behindIntro, end: reel.length)
   }
+
+  private var behindIntro: Double {
+    let end = ProSkip.start(player)
+    return end > 0 ? end + 0.0005 : 0
+  }
+
+  /// The intro was found, so the copies that wait have to begin somewhere else.
+  func lapMoved() { if active, shown, !moving { run() } }
 
   /// The settings may also hold a number of rounds.
   private func count(_ lap: Lap) {

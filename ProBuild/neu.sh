@@ -287,6 +287,15 @@ raise SystemExit(0 if (e==s=='-') or (e!='-' and s!='-' and abs(float(e)-float(s
   mkdir -p "$D/liste"; cp intro/logo.mp4 "$D/liste/a.mp4"; cp intro/schwarz.mp4 "$D/liste/b.mp4"; mark; start_ "$D/liste/a.mp4" "$D/liste/b.mp4" >/dev/null; sleep 5; mark; key 124 "command down" 1.2; since | grep "File loaded\|Intro ends" | cut -c1-90; since | grep -q "Intro ends at 2" && good "das nächste gleich an der richtigen Stelle" || bad "das nächste"; closed
   defaults write $ID IINAPro.skipIntro -bool false; fresh; mark; E=$(WAIT=10 start_ "$D/logo.mp4/logo.mp4"); want "ausgeschaltet" "${E:-nichts}" nichts; closed; defaults delete $ID IINAPro.skipIntro; fresh
 }
+# Every round of a loop begins behind the intro too, but whoever goes back to 0 sees it.
+neu_runde() {
+  echo "== Neu: Intro in der Schleife"
+  local D="$W/runde" N L C; rm -rf "$D"
+  for N in runde.mp4 runde.mkv; do mkdir -p "$D/$N"; cp "intro/$N" "$D/$N/"; mark; open -a "$APP" "$D/$N/$N"; sleep 3; type_ L "command down, shift down" 0.3; sleep 38
+    since | grep "Next round\|Intro ends\|Intro search" | cut -c1-130; L=$(since | grep "Next round" | sed 's/.* at //' | tr '\n' ' '); awk '{x=NF<2; for(i=1;i<=NF;i++) if($i<5.2||$i>6.2) x=1} END{exit x+0}' <<< "$L" && good "$N: jede Runde hinter dem Intro ($L)" || bad "$N: Runden bei $L"
+    key 115 "" 0.6; C=$(since | grep -c "Next round"); main_; part "runde-$N" "$X,$Y,$WW,$HH" 260; sleep 1.5; want "$N: zurück auf 0 bleibt" "$(since | grep -c "Next round")" "$C"; type_ L "command down, shift down" 0.3; closed; done
+  defaults write $ID IINAPro.skipIntro -bool false; fresh; mark; open -a "$APP" "$D/runde.mp4/runde.mp4"; sleep 3; key 115 "" 0.3; type_ L "command down, shift down" 0.3; sleep 20; L=$(since | grep "Next round" | sed 's/.* at //' | head -1); echo "ausgeschaltet: Runde bei $L"; awk '{exit !(NF && $1<1)}' <<< "$L" && good "ausgeschaltet beginnt die Runde bei 0" || bad "ausgeschaltet: $L"; closed; defaults delete $ID IINAPro.skipIntro; fresh
+}
 # The calculation behind it on its own, with everything it sees.
 neu_rechnung() {
   echo "== Neu: Rechnung"; mkdir -p /tmp/rechnung; python3 - <<'P'
@@ -323,4 +332,4 @@ neu_rennen() {
     type_ w "command down" 0.8
   done; fresh
 }
-case "$TITLE" in *"[nur"*) for i in bedienung schnitt roehre liste tasten ende rennen last tags intro links kasten bild diashow rechnung; do case "$TITLE" in *"[nur $i]"*) neu_$i;; esac; done;; *) neu_bedienung; neu_schnitt; neu_roehre; neu_liste; neu_tasten; neu_ende; neu_rennen; neu_last; neu_tags; neu_intro; neu_links; neu_kasten; neu_bild; neu_diashow;; esac
+case "$TITLE" in *"[nur"*) for i in bedienung schnitt roehre liste tasten ende rennen last tags intro links kasten bild diashow rechnung runde; do case "$TITLE" in *"[nur $i]"*) neu_$i;; esac; done;; *) neu_bedienung; neu_schnitt; neu_roehre; neu_liste; neu_tasten; neu_ende; neu_rennen; neu_last; neu_tags; neu_intro; neu_links; neu_kasten; neu_bild; neu_diashow;; esac
