@@ -231,11 +231,22 @@ neu_links() {
   pick_ "https://vimeo.com/76979871" "https://archive.org/details/BigBuckBunny_124"; if [ -n "$U" ]; then pkill -x "IINA Pro"; sleep 1; rm -rf "$L"; defaults delete $ID ProLinksChecked; open -a "$APP"; sleep 4; menu_link "$U"; sleep 1; shot link-erster 700; for k in $(seq 1 100); do sleep 1; since | grep -q "File loaded" && break; done; since | grep -q "File loaded" && good "erster Link wartet auf yt-dlp ($k s)" || bad "erster Link"; closed; fi
   ev 'click menu item "yt-dlp jetzt aktualisieren" of menu 1 of menu item "Einstellungen" of menu 1 of (last menu bar item of menu bar 1 whose name is "IINA Pro")'; sleep 4; shot link-neu 700
 }
+# A picture moves its window, a zoomed one moves inside it, and at the upper edge the window can be held again.
+neu_bild() {
+  echo "== Neu: gezoomtes Bild"; mkdir -p "$W/zoom"; screencapture -x "$W/zoom/gross.png"; sips -Z 1000 "$W/zoom/gross.png" >/dev/null; open -a "$APP" "$W/zoom/gross.png"; sleep 4
+  local A B; at_() { box gross >/dev/null; echo "$X $Y"; }
+  moved_() { python3 -c "a=[int(float(x)) for x in '$1 $2'.split()]; dx,dy=a[2]-a[0],a[3]-a[1]; print('ja' if abs(dx-$3)<9 and abs(dy-$4)<9 else 'nein', dx, dy)"; }
+  box gross; A="$(at_)"; t drag $((X+WW/2)) $((Y+HH/2)) $((X+WW/2+70)) $((Y+HH/2+40)); sleep 0.6; B="$(at_)"; R=$(moved_ "$A" "$B" 70 40); echo "ohne Zoom: $R"; want "ohne Zoom bewegt sich das Fenster" "${R%% *}" ja
+  box gross; t scroll $((X+WW/2)) $((Y+HH/2)) 8; sleep 0.6; A="$(at_)"; part zoom-1 "$X,$Y,$WW,$HH" 500; t drag $((X+WW/2)) $((Y+HH/2)) $((X+WW/2+120)) $((Y+HH/2+60)); sleep 0.6; B="$(at_)"; part zoom-2 "$X,$Y,$WW,$HH" 500; want "gezoomt bewegt sich das Bild, nicht das Fenster" "$B" "$A"
+  t move $((X+WW*7/10)) $((Y+16)); sleep 0.7; part zoom-3-leiste "$X,$Y,$WW,$HH" 700
+  A="$(at_)"; t drag $((X+WW*7/10)) $((Y+16)) $((X+WW*7/10-90)) $((Y+16+60)); sleep 0.6; B="$(at_)"; R=$(moved_ "$A" "$B" -90 60); echo "an der Leiste: $R"; want "an der Leiste bewegt sich das Fenster" "${R%% *}" ja; part zoom-4 "$X,$Y,$WW,$HH" 500
+  t move $((X+WW/2)) $((Y+HH/2)); sleep 0.7; part zoom-5-ohne "$X,$Y,$WW,$HH" 500; t double $((X+WW/2)) $((Y+HH/2)); sleep 0.6; t move $((X+WW*7/10)) $((Y+16)); sleep 0.6; part zoom-6-normal "$X,$Y,$WW,$HH" 500; closed
+}
 # After saving the box can be closed.
 neu_kasten() {
   echo "== Neu: Kasten nach dem Speichern"; opened "$(new lang.mp4 kasten.mp4)"; place 300 200 640 360; box kasten >/dev/null; type_ l "" 0.8; type_ l "" 0.3; type_ e "command down" 2.2; shot kasten 700
-  want "roter Knopf" "$(lim 10 osascript -e 'tell application "System Events" to tell process "IINA Pro" to get enabled of (first button of window "A/B-Bereich exportieren" whose description is "Schließen")' 2>&1)" true
-  ev 'click (first button of window "A/B-Bereich exportieren" whose description is "Schließen")'; sleep 0.6; want "der Kasten ist zu" "$(t win "A/B-Bereich")" ""; closed; ls "$HOME/Desktop" | grep -c kasten
+  want "roter Knopf" "$(lim 10 osascript -e 'tell application "System Events" to tell process "IINA Pro" to get enabled of (first button of window "A/B-Bereich exportieren" whose subrole is "AXCloseButton")' 2>&1)" true
+  ev 'click (first button of window "A/B-Bereich exportieren" whose subrole is "AXCloseButton")'; sleep 0.6; want "der Kasten ist zu" "$(t win "A/B-Bereich")" ""; closed; ls "$HOME/Desktop" | grep -c kasten
 }
 # Films with an intro begin behind it, all others at 0.
 neu_intro() {
@@ -266,4 +277,4 @@ neu_rennen() {
     type_ w "command down" 0.8
   done; fresh
 }
-case "$TITLE" in *"[nur"*) for i in bedienung schnitt roehre liste tasten ende rennen last tags intro links kasten; do case "$TITLE" in *"[nur $i]"*) neu_$i;; esac; done;; *) neu_bedienung; neu_schnitt; neu_roehre; neu_liste; neu_tasten; neu_ende; neu_rennen; neu_last; neu_tags; neu_intro; neu_links; neu_kasten;; esac
+case "$TITLE" in *"[nur"*) for i in bedienung schnitt roehre liste tasten ende rennen last tags intro links kasten bild; do case "$TITLE" in *"[nur $i]"*) neu_$i;; esac; done;; *) neu_bedienung; neu_schnitt; neu_roehre; neu_liste; neu_tasten; neu_ende; neu_rennen; neu_last; neu_tags; neu_intro; neu_links; neu_kasten; neu_bild;; esac

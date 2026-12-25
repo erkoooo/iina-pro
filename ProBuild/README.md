@@ -47,6 +47,10 @@ Drei trainierte Netze liegen in der App und arbeiten ohne Internet: Robust Video
 - yt-dlp und Deno (ohne das liest yt-dlp YouTube nicht mehr) liegen in `~/Library/Application Support/local.iinapro.player/yt-dlp`. Die App schaut jeden Tag nach einer neuen Fassung, prüft sie mit der Prüfsumme des Herstellers, startet sie einmal zur Probe und nimmt sie erst dann (`ProLinks.swift`).
 - Öffnet sich ein Link nicht, sucht die App erst eine neuere Fassung und versucht es noch einmal. Hilft das nicht, sagt sie den Grund.
 
+**Gezoomte Bilder bewegen**
+
+- Ein gezoomtes Bild verschiebt man mit gedrückter Maus. Das Fenster hält man dann oben an der Leiste, die mit der Maus am oberen Rand erscheint.
+
 **Bild sichern**
 
 - **S** (oder ⌘S) sichert das Bild, das man gerade sieht. **⇧S** (oder ⌘⇧S) sichert den Last frame, also das allerletzte Bild des Videos, egal an welcher Stelle man gerade ist: als PNG in voller Größe und ohne Effekte.

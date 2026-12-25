@@ -560,6 +560,7 @@ final class ProCanvas: NSView {
       picture.contents = next?.image
       place()
     }
+    zoomed()
     if let next = next, next.delays.count > 1 { animate(next, 1) }
   }
 
@@ -653,7 +654,7 @@ final class ProCanvas: NSView {
     zoom = next
     if zoom < 1.001 { zoom = 1; pan = .zero }
     quiet { place() }
-    window?.invalidateCursorRects(for: self)
+    zoomed()
   }
 
   func resetZoom() {
@@ -663,10 +664,27 @@ final class ProCanvas: NSView {
     CATransaction.setAnimationDuration(0.18)
     place()
     CATransaction.commit()
-    window?.invalidateCursorRects(for: self)
+    zoomed()
   }
 
-  override func resetCursorRects() { if zoom > 1 { addCursorRect(bounds, cursor: .openHand) } }
+  private func zoomed() {
+    window?.invalidateCursorRects(for: self)
+    owner?.zoomed()
+  }
+
+  /// The upper edge. A zoomed picture moves with the mouse, the window moves when it is held here.
+  static let edge: CGFloat = 46
+  private var top: NSRect {
+    guard zoom > 1, window?.styleMask.contains(.fullScreen) == false else { return .zero }
+    let h = min(Self.edge, bounds.height * 0.3)
+    return NSRect(x: 0, y: bounds.height - h, width: bounds.width, height: h)
+  }
+
+  override func resetCursorRects() {
+    guard zoom > 1 else { return }
+    addCursorRect(NSRect(x: 0, y: 0, width: bounds.width, height: bounds.height - top.height), cursor: .openHand)
+    if top.height > 0 { addCursorRect(top, cursor: .arrow) }
+  }
 
   // MARK: Slide show
 
@@ -741,6 +759,11 @@ final class ProCanvas: NSView {
       if zoom > 1 { resetZoom() } else { owner?.toggleFull() }
       return
     }
+    if top.contains(convert(event.locationInWindow, from: nil)) {
+      grab = nil
+      window?.performDrag(with: event)
+      return
+    }
     grab = convert(event.locationInWindow, from: nil)
   }
   override func mouseDragged(with event: NSEvent) {
@@ -788,6 +811,16 @@ final class ProCanvas: NSView {
 
 // MARK: - Window
 
+/// The strip at the upper edge of a zoomed picture, to hold and move the window.
+private final class ProPictureEdge: NSView {
+  override func hitTest(_ point: NSPoint) -> NSView? { nil }
+  override func draw(_ dirtyRect: NSRect) {
+    NSGradient(colors: [NSColor(pro: 0x151937, 0.72), NSColor(pro: 0x2A3252, 0.86)])?.draw(in: bounds, angle: 90)
+    NSColor(white: 1, alpha: 0.22).setFill()
+    NSRect(x: 0, y: 0, width: bounds.width, height: 1).fill()
+  }
+}
+
 private final class ProPictureFrame: NSWindow {
   weak var owner: ProImageWindow?
   override var canBecomeKey: Bool { true }
@@ -820,7 +853,7 @@ final class ProImageWindow: NSObject, NSWindowDelegate {
 
   let window: NSWindow
   private let canvas = ProCanvas(frame: NSRect(x: 0, y: 0, width: 800, height: 600))
-  private let tag = ProNameTag()
+  private let tag = ProNameTag(), edge = ProPictureEdge()
   private let trouble = NSTextField(labelWithString: "")
   private var bar: ProBarHost!
   private var list: [URL]
@@ -874,6 +907,8 @@ final class ProImageWindow: NSObject, NSWindowDelegate {
     frame.minSize = NSSize(width: 285, height: 160)
     frame.contentView = canvas
     canvas.owner = self
+    edge.alphaValue = 0
+    canvas.addSubview(edge)
     canvas.addSubview(tag)
     tag.isHidden = true
     trouble.textColor = NSColor(white: 1, alpha: 0.7)
@@ -1045,6 +1080,7 @@ final class ProImageWindow: NSObject, NSWindowDelegate {
     let w = canvas.bounds.width, h = canvas.bounds.height
     let width = tag.width(max(80, w - 180))
     tag.frame = NSRect(x: (w - width) / 2, y: h - 38, width: width, height: 27)
+    edge.frame = NSRect(x: 0, y: h - ProCanvas.edge, width: w, height: ProCanvas.edge)
     trouble.frame = NSRect(x: 10, y: h / 2 - 12, width: w - 20, height: 22)
   }
 
@@ -1053,6 +1089,18 @@ final class ProImageWindow: NSObject, NSWindowDelegate {
     NSAnimationContext.runAnimationGroup { context in
       context.duration = animated ? 0.15 : 0
       views.forEach { $0.animator().alphaValue = on ? 1 : 0 }
+    }
+  }
+
+  private var edgeShown = false
+  fileprivate func zoomed() {
+    let on = tagShown && canvas.zoom > 1 && !window.styleMask.contains(.fullScreen)
+    guard on != edgeShown else { return }
+    edgeShown = on
+    layoutTexts()
+    NSAnimationContext.runAnimationGroup { context in
+      context.duration = 0.15
+      edge.animator().alphaValue = on ? 1 : 0
     }
   }
 
@@ -1068,6 +1116,7 @@ final class ProImageWindow: NSObject, NSWindowDelegate {
         context.duration = 0.15
         tag.animator().alphaValue = on ? 1 : 0
       }) { [weak self] in if self?.tagShown == false { self?.tag.isHidden = true } }
+      zoomed()
     }
     if point != nil { bar.mouseMoved(); idle() }
   }
