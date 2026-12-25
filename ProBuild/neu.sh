@@ -338,6 +338,14 @@ neu_sprache() {
   cut -c1-700 /tmp/menus.txt; want "kein Deutsch in den Menüs" "$(grep -icE "[äöüß]|widerrufen|wiederholen|öffnen|schließen|fenster|ablage|bearbeiten|wiedergabe|untertitel|einstellungen|beenden|vorspulen|ansicht" <<< "$(sed 's/⌘Ä//g' /tmp/menus.txt)")" 0
   type_ , "command down" 2.5; shot sprache-einstellungen 900; type_ w "command down" 0.8; type_ o "command down" 2.5; shot sprache-oeffnen 900; key 53 "" 1; closed; fresh
 }
+# How long the way to the next film takes, with and without the search for an intro.
+neu_wechsel() {
+  echo "== Neu: Wechsel"; local A B W_ i T0 T1 N=0
+  for W_ in an aus an aus; do N=$((N+1)); [ $W_ = aus ] && defaults write $ID IINAPro.skipIntro -bool false || defaults delete $ID IINAPro.skipIntro 2>/dev/null; fresh
+    A=$(film r1890x1070 "w$N-1"); B=$(film r1080x1920 "w$N-2"); open -a "$APP" "$A" "$B"; sleep 4; size 945 535; [ $N -le 2 ] && video_ Crop 1:1; mark; T0=$(python3 -c 'import time;print(time.time())'); key 124 "command down" 0
+    for i in $(seq 1 80); do main_; [ "$HH" -gt $((WW*3/2)) ] && break; sleep 0.1; done; T1=$(python3 -c "import time;print(round(time.time()-$T0,1))"); echo "Skip Intro $W_, Zuschnitt $([ $N -le 2 ] && echo ja || echo nein): nach $T1 s Fenster ${WW}x$HH, Last $(ps -o %cpu= -p "$(pgrep -x "IINA Pro" | head -1)")"
+    since | grep -iE "Run command|File started|File loaded|Apple plays|Intro|playlist|Setting window frame|File ended" | cut -c1-150 | head -24; closed; done; defaults delete $ID IINAPro.skipIntro 2>/dev/null; fresh
+}
 # Every round of a loop begins behind the intro too, but whoever goes back to 0 sees it.
 neu_runde() {
   echo "== Neu: Intro in der Schleife"
@@ -383,4 +391,4 @@ neu_rennen() {
     type_ w "command down" 0.8
   done; fresh
 }
-case "$TITLE" in *"[nur"*) for i in bedienung schnitt roehre liste tasten ende rennen last tags intro links kasten bild diashow rechnung runde sort name sprache; do case "$TITLE" in *"[nur $i]"*) neu_$i;; esac; done;; *) neu_bedienung; neu_schnitt; neu_roehre; neu_liste; neu_tasten; neu_ende; neu_rennen; neu_last; neu_tags; neu_intro; neu_links; neu_kasten; neu_bild; neu_diashow;; esac
+case "$TITLE" in *"[nur"*) for i in bedienung schnitt roehre liste tasten ende rennen last tags intro links kasten bild diashow rechnung runde sort name sprache wechsel; do case "$TITLE" in *"[nur $i]"*) neu_$i;; esac; done;; *) neu_bedienung; neu_schnitt; neu_roehre; neu_liste; neu_tasten; neu_ende; neu_rennen; neu_last; neu_tags; neu_intro; neu_links; neu_kasten; neu_bild; neu_diashow;; esac
