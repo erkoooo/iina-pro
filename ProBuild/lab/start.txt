@@ -1,6 +1,6 @@
 ["macos-26-intel"]
 bauen fenster
-#38
+#39
 
 
-[neu] [nur last]
+[neu] [nur last] [nur tags] [nur intro]

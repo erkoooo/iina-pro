@@ -14,6 +14,10 @@ int pro_remux(const char *source, const char *target, int sound, int (*tick)(voi
 /// `pixels` belongs to the caller, who gives it back with free(). Returns 0, or a negative number of FFmpeg.
 int pro_last_picture(const char *source, unsigned char **pixels, int *width, int *height);
 
+/// Hands over the first pictures of such a film one after the other, small: blue, green, red and one empty byte per point, `width` x `height`.
+/// The time begins at 0. `use` answers 0 when it has seen enough.
+int pro_first_pictures(const char *source, double seconds, int width, int height, int (*use)(void *who, const unsigned char *pixels, int row, double time), void *who);
+
 #ifdef __cplusplus
 }
 #endif

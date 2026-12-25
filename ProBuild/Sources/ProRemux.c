@@ -311,3 +311,55 @@ done:
   av_frame_free(&last);
   return code;
 }
+
+int pro_first_pictures(const char *source, double seconds, int width, int height, int (*use)(void *who, const unsigned char *pixels, int row, double time), void *who) {
+  AVFormatContext *in = NULL;
+  AVCodecContext *decoder = NULL;
+  AVPacket *packet = av_packet_alloc();
+  AVFrame *frame = av_frame_alloc();
+  struct SwsContext *paint = NULL;
+  const AVCodec *codec = NULL;
+  uint8_t *out = malloc((size_t)width * 4 * (size_t)height);
+  int code = packet && frame && out ? avformat_open_input(&in, source, NULL, NULL) : AVERROR(ENOMEM), end = 0;
+  if (!code) code = avformat_find_stream_info(in, NULL);
+  if (code >= 0) code = av_find_best_stream(in, AVMEDIA_TYPE_VIDEO, -1, -1, &codec, 0);
+  if (code < 0) goto done;
+  const int stream = code;
+  AVStream *film = in->streams[stream];
+  if (!(decoder = avcodec_alloc_context3(codec))) { code = AVERROR(ENOMEM); goto done; }
+  if ((code = avcodec_parameters_to_context(decoder, film->codecpar)) < 0) goto done;
+  decoder->pkt_timebase = film->time_base;
+  decoder->thread_count = 0;
+  if ((code = avcodec_open2(decoder, codec, NULL)) < 0) goto done;
+  for (unsigned i = 0; i < in->nb_streams; i++) if ((int)i != stream) in->streams[i]->discard = AVDISCARD_ALL;
+  const double begin = in->start_time == AV_NOPTS_VALUE ? 0 : in->start_time / (double)AV_TIME_BASE;
+  code = 0;
+  while (!end) {
+    int sent = 0;
+    if (av_read_frame(in, packet) < 0) { end = 1; sent = 1; avcodec_send_packet(decoder, NULL); }
+    else if (packet->stream_index == stream) { sent = 1; avcodec_send_packet(decoder, packet); }
+    av_packet_unref(packet);
+    while (sent && avcodec_receive_frame(decoder, frame) == 0) {
+      const double time = frame->best_effort_timestamp == AV_NOPTS_VALUE ? -1 : frame->best_effort_timestamp * av_q2d(film->time_base) - begin;
+      if (time > seconds) end = 1;
+      else if (time >= 0) {
+        paint = sws_getCachedContext(paint, frame->width, frame->height, frame->format, width, height, AV_PIX_FMT_BGR0, SWS_AREA, NULL, NULL, NULL);
+        if (!paint) { code = AVERROR(EINVAL); goto done; }
+        uint8_t *const to[4] = {out, NULL, NULL, NULL};
+        const int step[4] = {width * 4, 0, 0, 0};
+        sws_scale(paint, (const uint8_t *const *)frame->data, frame->linesize, 0, frame->height, to, step);
+        if (!use(who, out, step[0], time)) end = 1;
+      }
+      av_frame_unref(frame);
+      if (end) break;
+    }
+  }
+done:
+  sws_freeContext(paint);
+  free(out);
+  av_frame_free(&frame);
+  av_packet_free(&packet);
+  avcodec_free_context(&decoder);
+  avformat_close_input(&in);
+  return code;
+}

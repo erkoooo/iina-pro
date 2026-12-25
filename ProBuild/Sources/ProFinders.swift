@@ -7,6 +7,7 @@
 
 import AVFoundation
 import Cocoa
+import Vision
 
 /// A search through a film with a progress window. It makes no file.
 private final class ProSearch: ProTask {
@@ -221,4 +222,187 @@ enum ProKin {
   }
 
   static func open(_ url: URL, _ kind: ProKind) { ProGallery.open(url.deletingLastPathComponent(), player: PlayerCore.active, kind: kind, like: url) }
+}
+
+// MARK: - Intro überspringen
+
+/// Looks at the beginning of a film while it opens and goes on behind the intro. The file stays as it is, and going back to 0 shows everything.
+enum ProSkip {
+  /// Somebody may be on to the next film before the answer is there.
+  private final class Ticket {
+    private let lock = NSLock()
+    private var gone = false
+    var off: Bool {
+      get { lock.lock(); defer { lock.unlock() }; return gone }
+      set { lock.lock(); gone = newValue; lock.unlock() }
+    }
+  }
+
+  private static let now = DispatchQueue(label: "local.iinapro.intro", qos: .userInitiated)
+  private static let rest = DispatchQueue(label: "local.iinapro.intro.rest", qos: .utility)
+  /// Only as long as the app runs, nothing of it is written down. 0: no intro.
+  private static var known = [String: Double]()
+  private static var tickets = [ObjectIdentifier: Ticket]()
+  private static let heads: NSCache<NSString, ProOpening> = {
+    let cache = NSCache<NSString, ProOpening>()
+    cache.countLimit = 40
+    return cache
+  }()
+
+  static func loaded(_ p: PlayerCore) {
+    tickets[ObjectIdentifier(p)]?.off = true
+    tickets[ObjectIdentifier(p)] = nil
+    guard ProOption.skipIntro.enabled, let url = p.info.currentURL, url.isFileURL, p.info.vid != 0 else { return }
+    let ticket = Ticket(), began = Date(), length = p.info.videoDuration?.second ?? 0
+    tickets[ObjectIdentifier(p)] = ticket
+    let others = neighbours(p, url)
+    if length >= 30 {
+      let name = key(url)
+      if let end = known[name] {
+        // The old position comes back first, if there is one.
+        ProMain.later(0.12) { jump(p, url, end, ticket, began) }
+      } else {
+        now.async {
+          guard !ticket.off else { return }
+          let film = open(url, all: false), end = find(film)
+          DispatchQueue.main.async {
+            known[name] = end
+            jump(p, url, end, ticket, began)
+          }
+          guard end == 0, length >= 45, let head = film else { return }
+          rest.async {
+            guard let end = shared(url, head, others, ticket) else { return }
+            DispatchQueue.main.async {
+              known[name] = end
+              jump(p, url, end, ticket, began)
+            }
+          }
+        }
+      }
+    }
+    // The next film should begin at the right place at once.
+    guard let next = others.first else { return }
+    let nextKey = key(next)
+    guard known[nextKey] == nil else { return }
+    rest.async {
+      // 0 when only mpv can read it.
+      let long = AVURLAsset(url: next).duration.seconds
+      guard !ticket.off, !(long > 0 && long < 30) else { return }
+      let end = find(open(next, all: false))
+      // Without one it is looked at again together with its neighbours.
+      if end > 0 { DispatchQueue.main.async { known[nextKey] = end } }
+    }
+  }
+
+  private static func jump(_ p: PlayerCore, _ url: URL, _ end: Double, _ ticket: Ticket, _ began: Date) {
+    guard end > 0, !ticket.off, ProOption.skipIntro.enabled, p.info.state.loaded, p.info.currentURL == url, p.info.abLoopStatus == .cleared else { return }
+    let place = p.mpv.getDouble(MPVProperty.timePos), length = p.info.videoDuration?.second ?? 0
+    // Whoever has gone somewhere else already stays there.
+    guard place < end - 0.2, place <= Date().timeIntervalSince(began) * max(1, p.info.playSpeed) + 1, length > end + 5 else { return }
+    ticket.off = true
+    p.log("Intro ends at \(end)")
+    p.seek(absoluteSecond: end + 0.0005)
+    p.magic.tell("Intro übersprungen · " + ProGlass.time(end))
+  }
+
+  private static func key(_ url: URL) -> String {
+    let data = try? url.resourceValues(forKeys: [.fileSizeKey, .contentModificationDateKey])
+    return "\(url.path)|\(data?.fileSize ?? 0)|\(data?.contentModificationDate?.timeIntervalSince1970 ?? 0)"
+  }
+
+  /// The other films of the list, the next one first.
+  private static func neighbours(_ p: PlayerCore, _ url: URL) -> [URL] {
+    let all = p.info.playlist.map { URL(fileURLWithPath: $0.filename) }.filter { ProKind.of($0) == .video }
+    guard let here = all.firstIndex(where: { $0.path == url.path }), all.count > 1 else { return [] }
+    var list = [URL]()
+    for step in 1...min(8, all.count - 1) {
+      for i in [here + step, here - step] {
+        let other = all[(i % all.count + all.count) % all.count]
+        if other.path != url.path, !list.contains(other) { list.append(other) }
+      }
+    }
+    return list
+  }
+
+  // MARK: Reading
+
+  /// `all`: the whole minute, otherwise only until it is clear that nothing comes any more.
+  private static func open(_ url: URL, all: Bool, until: Double = ProOpening.window, enough: ((ProOpening, Double) -> Bool)? = nil) -> ProOpening? {
+    let asset = AVURLAsset(url: url)
+    if let track = asset.tracks(withMediaType: .video).first {
+      let turned = abs(track.preferredTransform.b) > 0.5, upright = track.naturalSize.height > track.naturalSize.width
+      // A film that lies on its side comes from a phone.
+      guard !turned else { return nil }
+      let film = ProOpening(upright: upright), size = ProOpening.wide
+      let done: Void? = try? ProTiny.read(asset, track, from: 0, to: until, width: upright ? size.height : size.width, height: upright ? size.width : size.height) { buffer, time in
+        CVPixelBufferLockBaseAddress(buffer, .readOnly)
+        defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
+        guard let base = CVPixelBufferGetBaseAddress(buffer) else { return true }
+        film.add(base.assumingMemoryBound(to: UInt8.self), row: CVPixelBufferGetBytesPerRow(buffer), time: time)
+        return !(enough?(film, time) ?? (!all && film.isEnough(time)))
+      }
+      if done != nil, film.count > 0 { return film }
+    }
+    final class Box {
+      let film = ProOpening(), enough: (ProOpening, Double) -> Bool
+      init(_ enough: @escaping (ProOpening, Double) -> Bool) { self.enough = enough }
+    }
+    let box = Box(enough ?? { !all && $0.isEnough($1) })
+    let code = pro_first_pictures(url.path, until, Int32(ProOpening.wide.width), Int32(ProOpening.wide.height), { who, pixels, row, time in
+      guard let who = who, let pixels = pixels else { return 0 }
+      let box = Unmanaged<Box>.fromOpaque(who).takeUnretainedValue()
+      box.film.add(pixels, row: Int(row), time: time)
+      return box.enough(box.film, time) ? 0 : 1
+    }, Unmanaged.passUnretained(box).toOpaque())
+    return code == 0 && box.film.count > 0 ? box.film : nil
+  }
+
+  private static func find(_ film: ProOpening?) -> Double {
+    guard let film = film else { return 0 }
+    let end = ProIntroFinder.end(film) { look(film, $0) }
+    return end > 0 ? film.times[end] : 0
+  }
+
+  /// The same opening in another film of the folder.
+  private static func shared(_ url: URL, _ head: ProOpening, _ others: [URL], _ ticket: Ticket) -> Double? {
+    var whole: ProOpening?
+    for other in others {
+      guard !ticket.off else { return nil }
+      let name = key(other) as NSString
+      var first = heads.object(forKey: name)
+      if first == nil {
+        // Two and a half seconds behind the black are enough for a first look.
+        first = open(other, all: true, until: 14) { film, time in
+          guard let start = film.blank.firstIndex(of: false) else { return false }
+          return time - film.times[start] > 2.6
+        }
+        if let first = first { heads.setObject(first, forKey: name) }
+      }
+      guard let their = first, ProIntroFinder.isAlike(head, their), !ticket.off else { continue }
+      if whole == nil { whole = open(url, all: true) }
+      guard let mine = whole, let theirs = open(other, all: true) else { continue }
+      let end = ProIntroFinder.common(mine, theirs) { look(mine, $0) }
+      guard end > 0 else { continue }
+      // Behind the common part there may be a title of its own.
+      return mine.times[ProIntroFinder.end(mine, start: end) { look(mine, $0) }]
+    }
+    return nil
+  }
+
+  /// Reads what is written there, and sees whether there is a person.
+  private static func look(_ film: ProOpening, _ i: Int) -> ProIntroFinder.Sight {
+    let w = film.width * ProOpening.block, h = film.height * ProOpening.block
+    guard let light = film.still(i), let source = CGDataProvider(data: Data(light) as CFData),
+          let picture = CGImage(width: w, height: h, bitsPerComponent: 8, bitsPerPixel: 8, bytesPerRow: w, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.none.rawValue),
+                                provider: source, decode: nil, shouldInterpolate: true, intent: .defaultIntent) else { return .nothing }
+    let letters = VNRecognizeTextRequest(), faces = VNDetectFaceRectanglesRequest(), people = VNDetectHumanRectanglesRequest()
+    letters.recognitionLevel = .accurate
+    letters.usesLanguageCorrection = false
+    letters.minimumTextHeight = 0.03
+    try? VNImageRequestHandler(cgImage: picture, options: [:]).perform([letters, faces, people])
+    if (faces.results ?? []).contains(where: { $0.confidence > 0.6 && $0.boundingBox.height > 0.08 }) { return .person }
+    if (people.results ?? []).contains(where: { $0.confidence > 0.6 && $0.boundingBox.height > 0.2 }) { return .person }
+    let words = (letters.results ?? []).compactMap { $0.topCandidates(1).first }.filter { $0.confidence >= 0.3 }
+    return words.contains { $0.string.filter { $0.isLetter }.count >= 3 } ? .writing : .nothing
+  }
 }

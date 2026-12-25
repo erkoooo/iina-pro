@@ -34,6 +34,13 @@ Mit gedrückter ⌥-Taste steht im Menü „Bild“ zusätzlich **Messwerte …*
 
 Drei trainierte Netze liegen in der App und arbeiten ohne Internet: Robust Video Matting (GPL 3.0) für das Hologramm, Depth Anything V2 Small in der Fassung von Apple (Apache 2.0) für den 3D-Blick und „realesr-general-wdn-x4v3“ von Real-ESRGAN (BSD 3-Clause, `netz/LICENSE-Real-ESRGAN.txt`) für 4K. Die ersten beiden lädt `build.sh` und vergleicht ihre Prüfsummen, das dritte liegt fertig umgewandelt in `netz` (`netz.py`). „Schärfer in 4K“ rechnet nach AMD FidelityFX Super Resolution 1.0 (MIT). Die Testvideos `gehen`, `frau` und `laden` in `effekte` und die Bilder in `lab/bilder` stammen aus den „sample-videos“ von Intel (CC BY 4.0), gekürzt.
 
+**Intro überspringen** (IINA Pro → Einstellungen)
+
+- Ein Video, das mit Schwarz, einem Logo oder einer Schrifttafel anfängt, beginnt gleich dahinter. Die Datei bleibt, wie sie ist, und wer an den Anfang zurückgeht, sieht alles.
+- Gesucht wird nur am Anfang, höchstens 45 Sekunden weit, und nur in Videos ab 30 Sekunden (`ProIntro.swift`). Ein Bild zählt als Tafel, wenn mindestens 60 % davon genau eine Farbe haben. Vision liest, ob dort Schrift steht, und schaut, ob ein Mensch zu sehen ist: dann ist es kein Intro.
+- Vorspänne aus Filmbildern erkennt die App daran, dass ein anderes Video der Liste genauso anfängt, dort nach demselben Schnitt etwas anderes kommt und irgendwo Schrift steht.
+- Im Zweifel beginnt das Video bei 0. Eine gemerkte Stelle und A/B haben Vorrang. Nichts davon wird gespeichert.
+
 **Bild sichern**
 
 - **S** (oder ⌘S) sichert das Bild, das man gerade sieht. **⇧S** (oder ⌘⇧S) sichert den Last frame, also das allerletzte Bild des Videos, egal an welcher Stelle man gerade ist: als PNG in voller Größe und ohne Effekte.
@@ -129,7 +136,7 @@ Prompt-Kasten aus 1.1 (alte Einträge werden beim ersten Start gelöscht), Stand
 | ⌘A im Videofenster | Wenn mindestens ein Video läuft, alle pausieren. Sind alle pausiert, alle starten. Die Auswahl in Textfeldern bleibt erhalten. |
 | ⌘Ä | Alle Videos ab null starten. Aktive A/B-Punkte werden ausgesetzt und lassen sich über das Menü wieder aktivieren. Der Start erfolgt nacheinander, ohne Garantie auf Bildsynchronität. |
 | ⌘⌫ | Aktive lokale Videodatei ohne Nachfrage in den Papierkorb legen. Funktioniert auch bei pausierter Wiedergabe. |
-| 1 bis 7 im optionalen Sortiermodus | Der Datei einen Tag mit dem Namen Rot, Orange, Gelb, Grün, Blau, Violett oder Grau hinzufügen. Die tatsächliche Finder-Farbe kann abweichen. |
+| 1 bis 7 im optionalen Sortiermodus | Der Datei Rot, Orange, Gelb, Grün, Blau, Violett oder Grau geben, mit dem Namen und der Farbe aus dem Finder. |
 | 0 im Sortiermodus | Alle Tags der aktuellen Datei entfernen. |
 
 **Wie im Original** bleiben die Pfeiltasten zum Spulen und Doppelklick für Vollbild. Der ursprüngliche A/B-Befehl ⌘L bleibt zusätzlich verfügbar. Die Lautstärke bleibt pro Fenster unabhängig.
@@ -161,7 +168,7 @@ Prompt-Kasten aus 1.1 (alte Einträge werden beim ersten Start gelöscht), Stand
 
 ## Dateien verwalten
 
-- Die Dateileiste bietet Finder, Tags, Verschieben, Kopieren und Papierkorb. Im Menü stehen zusätzlich Umbenennen, Pfad kopieren und Dateiinformationen. Stand 05 bearbeitet Tags als Textliste mit einem Namen je Zeile.
+- Die Dateileiste bietet Finder, Tags, Verschieben, Kopieren und Papierkorb. Im Menü stehen zusätzlich Umbenennen, Pfad kopieren und Dateiinformationen. „Tags“ öffnet eine Liste unter dem Knopf: oben die sieben Farben des Finders, darunter alle anderen Tags, die der Finder kennt oder die an Dateien hängen. Ein Klick setzt den Tag oder nimmt ihn weg. Ganz unten schreibt man einen neuen, der Punkt daneben wählt seine Farbe, Enter hängt ihn sofort an die Datei (`ProTags.swift`).
 - Kopieren und Verschieben teilen sich zehn zuletzt erfolgreich genutzte Zielordner. Die Liste beginnt leer. Erneute Nutzung setzt einen Ordner nach oben. Beim elften verschiedenen Ziel entfällt der älteste Eintrag. Der Verlauf lässt sich leeren.
 - Dauerhaft angeheftete **Zielordner** sind separat. Sie haben keine Tastenkürzel. Es gibt keine Herz-Favoriten für Videos. Nicht erreichbare Ziele sind deaktiviert. Namenskonflikte sollen ohne Überschreiben abbrechen.
 - Nach Verschieben oder Papierkorb wird standardmäßig weitergeschaltet. Kopieren und Tags lassen das Video weiterlaufen. Diese vier Verhaltensweisen sind einzeln einstellbar. Bei deaktiviertem Weiterschalten nach Papierkorb schließt das Fenster.
@@ -191,6 +198,7 @@ Prompt-Kasten aus 1.1 (alte Einträge werden beim ersten Start gelöscht), Stand
 | Fensterdiagonale beim Wechsel beibehalten | Ein |
 | Dateileiste ausblenden | Aus |
 | Reihenfolge in benannten Sitzungen sichern | Ein |
+| Intro überspringen | Ein |
 
 ## Einfache Galerie · Modus B
 

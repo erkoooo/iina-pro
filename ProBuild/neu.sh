@@ -192,6 +192,45 @@ neu_last() {
   # Held down it stays one picture. A film that lies on its side comes out upright.
   opened "$(new gedreht.mp4 hoch.mp4)"; P=$(new_ S "shift down"); echo "gedreht: $(sips -g pixelWidth -g pixelHeight "$P" | tail -2 | tr '\n' ' ')"; part last-gedreht "$X,$Y,$WW,$HH" 260; sips -Z 400 -s format jpeg "$P" --out "$OUT/g.jpg" >/dev/null; echo "@@IMG last-gedreht-datei"; base64 -b 4000 -i "$OUT/g.jpg"; echo "@@END"; closed
 }
+# The tags of the Finder: a list under the button, a new one is written at the bottom.
+tagged() { xattr -px com.apple.metadata:_kMDItemUserTags "$1" 2>/dev/null | xxd -r -p | plutil -convert json -o - - 2>/dev/null; }
+neu_tags() {
+  echo "== Neu: Tags"
+  local C PX PY PW PH; C="$(new lang.mp4 tags.mp4)"; opened "$C"; place 500 200 640 360; box tags >/dev/null; key 49 "" 0.4; t click $((X+300)) $((Y+200)); sleep 0.5; t move $((X+WW-120)) $((Y+30)); sleep 0.8
+  list_() { read -r PX PY PW PH _ <<< "$(t win | awk '$3==252{print;exit}')"; }
+  ev 'click (first button of window 1 whose name is "Tags")'; sleep 1.5; list_; echo "Liste: $PX $PY $PW x $PH"; shot tags-1 1100
+  [ -n "$PX" ] && good "die Liste ist da" || bad "keine Liste"
+  t click $((PX+90)) $((PY+22)); sleep 0.5; echo "Datei: $(tagged "$C")"; want "erste Zeile ist die rote Farbe" "$(tagged "$C" | grep -c '\\n6')" 1
+  t click $((PX+90)) $((PY+22+29*3)); sleep 0.5; want "zwei Tags" "$(tagged "$C" | grep -o 'n[0-9]"' | tr '\n' ' ')" 'n6" n2" '
+  type_ "merhaba 1 2 3" "" 0.3; shot tags-2 1100; key 36 "" 0.8; list_; echo "Datei: $(tagged "$C")"; want "neuer Tag mit Farbe" "$(tagged "$C" | grep -c 'merhaba 1 2 3.n4')" 1; shot tags-3 1100
+  # Another colour for the next one
+  t click $((PX+27)) $((PY+PH-26)); sleep 0.6; list_; shot tags-4 1100; t click $((PX+10+232/14)) $((PY+PH-26-36)); sleep 0.5; list_; type_ "Fertig" "" 0.2; key 36 "" 0.8; echo "Datei: $(tagged "$C")"; want "neuer Tag in Rot" "$(tagged "$C" | grep -c 'Fertig.n6')" 1
+  t click $((PX+90)) $((PY+22)); sleep 0.5; list_; echo "Datei: $(tagged "$C")"; want "Rot wieder weg, die anderen bleiben" "$(tagged "$C" | grep -o 'n[0-9]"' | tr '\n' ' ')" 'n2" n4" n6" '; shot tags-5 1100
+  mdls -raw -name kMDItemUserTags "$C" | tr '\n' ' '; echo; lim 15 osascript -e "tell application \"Finder\" to get label index of (POSIX file \"$C\" as alias)" 2>&1
+  key 53 "" 0.6; list_; want "Escape schließt sie" "$PX" ""; box tags >/dev/null; [ -n "$X" ] && good "das Video ist noch da" || bad "das Video ist zu"
+  # The next film knows the new one, and in a small window the list has room as well.
+  closed; C="$(new lang.mp4 zwei.mp4)"; opened "$C"; place 500 600 300 170; main_; ev 'click menu item "Finder-Tags bearbeiten …" of menu 1 of menu bar item "Dateiverwaltung" of menu bar 1'; sleep 1; list_; shot tags-6 1100; type_ "MERHABA 1 2 3" "" 0.2; key 36 "" 0.6; want "bekannter Tag behält Namen und Farbe" "$(tagged "$C" | grep -c 'merhaba 1 2 3.n4')" 1; key 53 "" 0.4; closed
+  defaults read com.apple.finder FavoriteTagNames 2>&1 | tr '\n' ' '; ls -la "$HOME/Library/SyncedPreferences/" 2>&1 | grep -i finder
+}
+# Films with an intro begin behind it, all others at 0.
+neu_intro() {
+  echo "== Neu: Intro überspringen"
+  local D="$W/intro" N SOLL A E T; rm -rf "$D"; mkdir -p "$D"
+  go_() { rm -rf "$D/$1"; mkdir -p "$D/$1"; shift; }
+  start_() { mark; open -a "$APP" "$@"; sleep 4.5; since | grep -o "Intro ends at [0-9.]*" | sed 's/.* //' | head -1; }
+  for N in "logo.mp4 5.4" "logo.mkv 5.4" "blende.mp4 9.0" "schwarz.mp4 2.0" "hochkant.mp4 5.4" "frau.mp4 -" "laden.mp4 -" "dunkel.mp4 -"; do read -r N SOLL <<< "$N"; mkdir -p "$D/$N"; cp "intro/$N" "$D/$N/"
+    E=$(start_ "$D/$N/$N"); main_; part "intro-$N" "$X,$Y,$WW,$HH" 260; python3 -c "
+e,s='${E:--}','$SOLL'
+raise SystemExit(0 if (e==s=='-') or (e!='-' and s!='-' and abs(float(e)-float(s))<0.25) else 1)" && good "$N: ${E:-kein Intro}" || bad "$N: ${E:-kein Intro} statt $SOLL"
+    if [ "$N" = logo.mp4 ]; then sleep 1; shot intro-meldung 700; key 115 "" 0.8; main_; part "intro-zurueck" "$X,$Y,$WW,$HH" 260; since | grep -c "Intro ends" ; fi; closed; done
+  # Two films with the same opening, and two that only begin with the same clip.
+  mkdir -p "$D/paar" "$D/gleich"; cp intro/paar-*.mp4 "$D/paar/"; cp intro/gleich-*.mp4 "$D/gleich/"
+  E=$(start_ "$D/paar/paar-a.mp4"); sleep 6; E=$(since | grep -o "Intro ends at [0-9.]*" | sed 's/.* //' | head -1); echo "gleicher Vorspann: $E"; case "$E" in 8.[56]*) good "gleicher Vorspann in zwei Filmen";; *) bad "gleicher Vorspann in zwei Filmen: $E";; esac
+  since | grep "Intro ends\|File loaded" | cut -c1-120; closed; E=$(start_ "$D/gleich/gleich-a.mp4"); sleep 6; E=$(since | grep -c "Intro ends"); want "nur derselbe erste Clip: kein Intro" "$E" 0; closed
+  # The next one in the list starts at the right place at once, and switched off nothing happens.
+  mkdir -p "$D/liste"; cp intro/logo.mp4 "$D/liste/a.mp4"; cp intro/schwarz.mp4 "$D/liste/b.mp4"; start_ "$D/liste/a.mp4" "$D/liste/b.mp4" >/dev/null; mark; key 124 "command down" 1.2; since | grep "File loaded\|Intro ends" | cut -c1-90; since | grep -q "Intro ends at 2" && good "das nächste gleich an der richtigen Stelle" || bad "das nächste"; closed
+  defaults write $ID IINAPro.skipIntro -bool false; fresh; E=$(start_ "$D/logo.mp4/logo.mp4"); want "ausgeschaltet" "${E:-nichts}" nichts; closed; defaults delete $ID IINAPro.skipIntro; fresh
+}
 # Next film just when the first one ends, a little before and a little later. The first one is 535 x 535 with its crop, 659 x 373 without, the second one 371 x 660.
 neu_rennen() {
   echo "== Neu: weiter genau am Ende"
@@ -202,4 +241,4 @@ neu_rennen() {
     type_ w "command down" 0.8
   done; fresh
 }
-case "$TITLE" in *"[nur"*) for i in bedienung schnitt roehre liste tasten ende rennen last; do case "$TITLE" in *"[nur $i]"*) neu_$i;; esac; done;; *) neu_bedienung; neu_schnitt; neu_roehre; neu_liste; neu_tasten; neu_ende; neu_rennen; neu_last;; esac
+case "$TITLE" in *"[nur"*) for i in bedienung schnitt roehre liste tasten ende rennen last tags intro; do case "$TITLE" in *"[nur $i]"*) neu_$i;; esac; done;; *) neu_bedienung; neu_schnitt; neu_roehre; neu_liste; neu_tasten; neu_ende; neu_rennen; neu_last; neu_tags; neu_intro;; esac
