@@ -18,6 +18,9 @@ on:
       use:
         description: Number of an earlier run whose disk image is only tried again
         default: ''
+      nibs:
+        description: "Take the finished windows from the disk image of this run, if none of them has changed since"
+        default: ''
 permissions:
   contents: read
   actions: read
@@ -47,6 +50,14 @@ jobs:
           merge-multiple: true
           path: ProBuild
           run-id: ${{ inputs.use }}
+          github-token: ${{ github.token }}
+      - uses: actions/download-artifact@v6
+        if: inputs.nibs
+        with:
+          pattern: IINA-Pro*
+          merge-multiple: true
+          path: ProBuild/fertig
+          run-id: ${{ inputs.nibs }}
           github-token: ${{ github.token }}
       - name: Build universal app and verify disk image
         if: ${{ !inputs.use }}

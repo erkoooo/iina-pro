@@ -70,6 +70,12 @@ YT=https://github.com/yt-dlp/yt-dlp/releases/latest/download
 curl -fsSL --retry 3 "$YT/yt-dlp_macos" -o deps/executable/youtube-dl
 [[ "$(curl -fsSL --retry 3 "$YT/SHA2-256SUMS" | awk '$2=="yt-dlp_macos"{print $1}')" == "$(shasum -a 256 deps/executable/youtube-dl | cut -d' ' -f1)" ]] || { echo "error: yt-dlp"; exit 1; }
 chmod +x deps/executable/youtube-dl
+# The windows of a finished build, when the machines can't make new ones.
+if ls "$ROOT"/fertig/*.dmg >/dev/null 2>&1; then
+  hdiutil attach -readonly -nobrowse -mountpoint "$TMP/mount" "$(ls "$ROOT"/fertig/*.dmg | head -1)" >/dev/null
+  ditto "$TMP/mount/IINA Pro.app" "$TMP/fertig.app"; hdiutil detach "$TMP/mount" >/dev/null
+  echo "$TMP/fertig.app" > /tmp/iina-pro-nibs.path; echo "OK: fertige Fenster aus einem früheren Bau"
+fi
 ARCHS="${ONLY:-arm64 x86_64}" MORE=""
 # A quick build for one kind of Mac while testing.
 if [[ -n "${QUICK:-}" ]]; then ARCHS="${ONLY:-$(uname -m)}"; MORE="SWIFT_OPTIMIZATION_LEVEL=-Onone SWIFT_COMPILATION_MODE=singlefile -IDEBuildingContinueBuildingAfterErrors=YES"; fi
@@ -101,6 +107,7 @@ make_app() {
 MADE=0; make_app || MADE=$?
 for again in 1 2 3 4 5 6 7 8; do [[ $MADE == 142 ]] || break; MADE=0; make_app "-jobs 1" || MADE=$?; done
 [[ $MADE == 0 ]] || { echo "error: Xcode $MADE"; exit "$MADE"; }
+[[ ! -f /tmp/iina-pro-nibs.txt ]] || echo "OK: $(sort -u /tmp/iina-pro-nibs.txt | wc -l) Fenster übernommen"
 APP="$TMP/out/Build/Products/Release/IINA Pro.app"
 test "$CORE" = ok || { echo "error: Kerntests nicht bestanden"; exit 1; }
 test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$APP/Contents/Info.plist")" = local.iinapro.player

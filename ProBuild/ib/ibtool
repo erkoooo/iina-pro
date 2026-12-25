@@ -1,6 +1,18 @@
 #!/bin/bash
 # The helper that turns windows into data falls asleep on the build machines when several of them work side by side. So they go one after another here.
 # No window needs a minute: after that it is woken up and tries again. Xcode looks at the name of this file, so it is called like the helper itself.
+# Windows that an earlier build has finished are taken from there (see build.sh).
+NIBS="$(cat /tmp/iina-pro-nibs.path 2>/dev/null)"
+if [[ -n "$NIBS" ]]; then
+  A=("$@"); GOAL=""; PART=""
+  for ((i = 0; i < ${#A[@]}; i++)); do case "${A[i]}" in --compile) GOAL="${A[i+1]}";; --output-partial-info-plist) PART="${A[i+1]}";; esac; done
+  HAVE="$NIBS/${GOAL##*/IINA Pro.app/}"; [[ -e "$HAVE" ]] || HAVE="$NIBS/Contents/PlugIns/${GOAL##*/Release/}"
+  if [[ -n "$GOAL" && -e "$HAVE" ]]; then
+    mkdir -p "$(dirname "$GOAL")"; rm -rf "$GOAL"; ditto "$HAVE" "$GOAL" || exit 1
+    [[ -z "$PART" ]] || printf '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">\n<plist version="1.0"><dict/></plist>\n' > "$PART"
+    echo "$GOAL" >> /tmp/iina-pro-nibs.txt; exit 0
+  fi
+fi
 REAL="${DEVELOPER_DIR:-$(xcode-select -p)}/usr/bin/ibtool"; [[ -x "$REAL" ]] || REAL="$(xcrun -f ibtool)"
 OUT="$(mktemp)"; ERR="$(mktemp)"; LOCK="/tmp/iina-pro-ib.lock"; code=1
 until mkdir "$LOCK" 2>/dev/null; do
