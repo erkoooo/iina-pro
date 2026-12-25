@@ -37,7 +37,7 @@ Drei trainierte Netze liegen in der App und arbeiten ohne Internet: Robust Video
 **Intro überspringen** (IINA Pro → Einstellungen)
 
 - Ein Video, das mit Schwarz, einem Logo oder einer Schrifttafel anfängt, beginnt gleich dahinter. Die Datei bleibt, wie sie ist, und wer an den Anfang zurückgeht, sieht alles.
-- Gesucht wird nur am Anfang, höchstens 45 Sekunden weit, und nur in Videos ab 30 Sekunden (`ProIntro.swift`). Ein Bild zählt als Tafel, wenn mindestens 60 % davon genau eine Farbe haben. Vision liest, ob dort Schrift steht, und schaut, ob ein Mensch zu sehen ist: dann ist es kein Intro.
+- Gesucht wird nur am Anfang, höchstens 45 Sekunden weit, und nur in Videos ab 12 Sekunden (`ProIntro.swift`). Ein Bild zählt als Tafel, wenn mindestens 60 % davon genau eine Farbe haben. Vision liest, ob dort Schrift steht, und schaut, ob ein Mensch zu sehen ist: dann ist es kein Intro.
 - Vorspänne aus Filmbildern erkennt die App daran, dass ein anderes Video der Liste genauso anfängt, dort nach demselben Schnitt etwas anderes kommt und irgendwo Schrift steht.
 - Im Zweifel beginnt das Video bei 0. Eine gemerkte Stelle und A/B haben Vorrang. Nichts davon wird gespeichert.
 

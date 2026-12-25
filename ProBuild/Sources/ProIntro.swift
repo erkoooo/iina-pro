@@ -9,7 +9,7 @@
 import Foundation
 
 /// The beginning of a film as small pictures.
-final class ProOpening {
+final class ProPrelude {
   /// The size in which the pictures are wanted, and how many of their points make one small one.
   static let wide = (width: 576, height: 324), block = 6
   /// So much of a film is looked at, and an intro is never longer than this.
@@ -74,7 +74,7 @@ final class ProOpening {
   var count: Int { times.count }
 
   /// The mean difference of two pictures, 0 to 255.
-  static func gap(_ a: ProOpening, _ i: Int, _ b: ProOpening, _ j: Int) -> Double {
+  static func gap(_ a: ProPrelude, _ i: Int, _ b: ProPrelude, _ j: Int) -> Double {
     var sum = 0, tint = 0
     let n = a.light[i].count
     guard b.light[j].count == n else { return 255 }
@@ -181,11 +181,11 @@ enum ProIntroFinder {
 
   /// The number of the first picture of the film itself, 0 without an intro.
   /// `start`: everything before it is known to be intro already.
-  static func end(_ film: ProOpening, start: Int = 0, _ look: (Int) -> Sight) -> Int {
+  static func end(_ film: ProPrelude, start: Int = 0, _ look: (Int) -> Sight) -> Int {
     let n = film.count
     guard n > 12 else { return start }
     // Twice, because the black bars are known only when the film has been found.
-    var area: ProOpening.Area = (0, 0, film.width, film.height), first = start, kinds = [ProOpening.Kind](), empty = [Bool]()
+    var area: ProPrelude.Area = (0, 0, film.width, film.height), first = start, kinds = [ProPrelude.Kind](), empty = [Bool]()
     for turn in 0..<3 {
       kinds = (0..<n).map { film.kind($0, area) }
       empty = (0..<n).map { film.blank[$0] || kinds[$0].card }
@@ -212,10 +212,11 @@ enum ProIntroFinder {
     }
     guard !cards.isEmpty else { return film.times[first] - film.times[start] >= 1 ? first : start }
     guard film.times[first] - film.times[start] >= 1.2 else { return start }
-    var writing = 0, clean = true, person = false
+    var writing = 0, clean = true, bare = true, person = false
     let parts = min(6, cards.count)
     for part in 0..<parts {
-      let some = cards[cards.count * part / parts..<cards.count * (part + 1) / parts]
+      let low: Int = cards.count * part / parts, high: Int = cards.count * (part + 1) / parts
+      let some = cards[low..<high]
       guard let best = some.max(by: { kinds[$0].edge < kinds[$1].edge }) else { continue }
       switch look(best) {
       case .brand: return first
@@ -224,14 +225,17 @@ enum ProIntroFinder {
       case .nothing: break
       }
       if kinds[best].flat < 0.9 { clean = false }
+      if kinds[best].flat < 0.94 { bare = false }
     }
+    // A small sign in front of nothing at all is never a person, even if it has a face.
+    if bare { return first }
     if person { return plain() }
     // A logo without letters counts only in front of a perfectly even background.
     return writing > 0 || clean ? first : plain()
   }
 
   /// A known name at the very beginning, whatever is behind it. The film begins at the next cut.
-  static func brand(_ film: ProOpening, _ look: (Int) -> Sight) -> Int {
+  static func brand(_ film: ProPrelude, _ look: (Int) -> Sight) -> Int {
     guard film.count > 12, let last = film.times.last else { return 0 }
     var seen: Int?, missed = 0
     for time in stride(from: 0.0, to: min(9, last), by: 0.5) {
@@ -242,20 +246,22 @@ enum ProIntroFinder {
     guard let from = seen else { return 0 }
     let to = min(film.count - 1, film.index(film.times[from] + 8))
     guard from + 1 < to else { return 0 }
-    let steps = (from + 1...to).map { ProOpening.gap(film, $0 - 1, film, $0) }, usual = steps.sorted()[steps.count / 2]
-    for (n, step) in steps.enumerated() {
+    var steps = [Double]()
+    for i in from + 1...to { steps.append(step(film, i)) }
+    let usual: Double = steps.sorted()[steps.count / 2]
+    for (n, size) in steps.enumerated() {
       let i = from + 1 + n
       if film.blank[i] {
         guard let next = (i..<film.count).first(where: { !film.blank[$0] }) else { return 0 }
         return end(film, start: next, look)
       }
-      if step > 12, step > 4 * usual { return end(film, start: i, look) }
+      if size > 12, size > 4 * usual { return end(film, start: i, look) }
     }
     return 0
   }
 
   /// The first picture after which the film goes on without cards.
-  private static func beginning(_ film: ProOpening, _ empty: [Bool], _ start: Int) -> Int? {
+  private static func beginning(_ film: ProPrelude, _ empty: [Bool], _ start: Int) -> Int? {
     let n = film.count, t = film.times
     guard empty[start] || empty[min(n - 1, film.index(t[start] + 0.4))] else { return start }
     var i = start, filled = 0.0
@@ -266,7 +272,7 @@ enum ProIntroFinder {
       while j < n, !empty[j] { j += 1 }
       let long = t[min(j, n - 1)] - t[i]
       if long >= 2.4 || (j == n && long >= 1.5) {
-        guard t[i] - t[start] <= ProOpening.longest, filled <= 0.35 * (t[i] - t[start]) else { return nil }
+        guard t[i] - t[start] <= ProPrelude.longest, filled <= 0.35 * (t[i] - t[start]) else { return nil }
         return settled(film, i)
       }
       // Single pictures in between that look like a card by chance, and then the film goes on.
@@ -275,7 +281,7 @@ enum ProIntroFinder {
       if long >= 0.8, stray < n, t[stray] - t[j] < 0.35 {
         var more = stray, seen = 0.0
         while more < n, t[more] - t[i] < 4 { if !empty[more] { seen += 1 }; more += 1 }
-        if t[more - 1] - t[i] > 3, seen > 0.85 * Double(more - stray) { return t[i] - t[start] <= ProOpening.longest && filled <= 0.35 * (t[i] - t[start]) ? settled(film, i) : nil }
+        if t[more - 1] - t[i] > 3, seen > 0.85 * Double(more - stray) { return t[i] - t[start] <= ProPrelude.longest && filled <= 0.35 * (t[i] - t[start]) ? settled(film, i) : nil }
       }
       if long > 1.6 { return nil }
       filled += long
@@ -284,23 +290,45 @@ enum ProIntroFinder {
     return nil
   }
 
+  /// How much a picture differs from the one before.
+  private static func step(_ film: ProPrelude, _ i: Int) -> Double { ProPrelude.gap(film, i - 1, film, i) }
+
+  private static func sharpest(_ film: ProPrelude, _ from: Int, _ to: Int) -> (at: Int, size: Double) {
+    var best = (at: from, size: -1.0)
+    for i in from...to {
+      let size = step(film, i)
+      if size > best.size { best = (i, size) }
+    }
+    return best
+  }
+
   /// The exact picture: behind a cut, or when the card has faded away.
-  private static func settled(_ film: ProOpening, _ i: Int) -> Int {
+  private static func settled(_ film: ProPrelude, _ i: Int) -> Int {
     let n = film.count, t = film.times
     guard i > 0 else { return i }
     if film.blank[i - 1] { return i }
-    let steps = (i + 1..<max(i + 2, min(n, film.index(t[i] + 3)))).filter { $0 < n }.map { ProOpening.gap(film, $0 - 1, film, $0) }.sorted()
+    let after: Int = min(n, film.index(t[i] + 3))
+    var steps = [Double]()
+    if i + 1 < after { for k in i + 1..<after { steps.append(step(film, k)) } }
+    steps.sort()
     let usual = max(1, steps.isEmpty ? 1 : steps[steps.count / 2])
     // A cut close by?
     let from = max(1, film.index(t[i] - 0.4)), to = min(n - 1, film.index(t[i] + 0.6))
-    let cuts = (from...max(from, to)).map { ($0, ProOpening.gap(film, $0 - 1, film, $0)) }
-    if let best = cuts.max(by: { $0.1 < $1.1 }), best.1 > 12, best.1 > 4 * usual { return best.0 }
+    let best = sharpest(film, from, max(from, to))
+    if best.size > 12, best.size > 4 * usual { return best.at }
     // One melts into the other: go on until the picture changes only as much as it does later.
     var k = i
     while k < n - 1, t[k] - t[i] < 1.5 {
       let next = min(n - 1, film.index(t[k] + 0.2))
-      let after = (0..<4).map { film.index(t[k] + 1.6 + 0.35 * Double($0)) }.filter { $0 < n - 1 }.map { ProOpening.gap(film, $0, film, min(n - 1, film.index(t[$0] + 0.2))) }.sorted()
-      if ProOpening.gap(film, k, film, next) <= 1.6 * (after.isEmpty ? usual : after[after.count / 2]) + 1 { break }
+      var later = [Double]()
+      for part in 0..<4 {
+        let at: Int = film.index(t[k] + 1.6 + 0.35 * Double(part))
+        guard at < n - 1 else { continue }
+        later.append(ProPrelude.gap(film, at, film, min(n - 1, film.index(t[at] + 0.2))))
+      }
+      later.sort()
+      let calm: Double = later.isEmpty ? usual : later[later.count / 2]
+      if ProPrelude.gap(film, k, film, next) <= 1.6 * calm + 1 { break }
       k += 1
     }
     return k
@@ -308,44 +336,64 @@ enum ProIntroFinder {
 
   // MARK: The same opening in two films
 
-  private static func head(_ film: ProOpening) -> Int { film.blank.firstIndex(of: false) ?? film.count }
+  private static func head(_ film: ProPrelude) -> Int { film.blank.firstIndex(of: false) ?? film.count }
+
+  private static func length(_ film: ProPrelude, _ from: Int) -> Double { film.times[film.count - 1] - film.times[from] }
 
   /// Is it worth reading on? Compares the first two and a half seconds behind the black.
-  static func isAlike(_ a: ProOpening, _ b: ProOpening) -> Bool {
+  static func isAlike(_ a: ProPrelude, _ b: ProPrelude) -> Bool {
     let i = head(a), j = head(b)
     guard i < a.count, j < b.count, a.width == b.width else { return false }
-    let ends = min(a.times[a.count - 1] - a.times[i], b.times[b.count - 1] - b.times[j], 2.4)
+    let ends: Double = min(length(a, i), length(b, j), 2.4)
     guard ends >= 1.5 else { return false }
     return stride(from: 0, to: ends, by: 0.2).allSatisfy { pair(a, i, b, j, $0) < 11 }
   }
 
-  private static func pair(_ a: ProOpening, _ i: Int, _ b: ProOpening, _ j: Int, _ after: Double) -> Double {
+  private static func pair(_ a: ProPrelude, _ i: Int, _ b: ProPrelude, _ j: Int, _ after: Double) -> Double {
     let x = a.index(a.times[i] + after)
-    return [-0.08, -0.04, 0, 0.04, 0.08].map { ProOpening.gap(a, x, b, b.index(b.times[j] + max(0, after + $0))) }.min()!
+    var least = 255.0
+    for shift in [-0.08, -0.04, 0.0, 0.04, 0.08] {
+      let time: Double = b.times[j] + max(0, after + shift)
+      least = min(least, ProPrelude.gap(a, x, b, b.index(time)))
+    }
+    return least
   }
 
   /// Both begin with the same pictures and then become different films. The number of the first own picture of `a`, 0 without such an opening.
-  static func common(_ a: ProOpening, _ b: ProOpening, _ look: (Int) -> Sight) -> Int {
+  static func common(_ a: ProPrelude, _ b: ProPrelude, _ look: (Int) -> Sight) -> Int {
     let i = head(a), j = head(b)
     guard isAlike(a, b) else { return 0 }
-    let length = min(a.times[a.count - 1] - a.times[i], b.times[b.count - 1] - b.times[j])
-    let step = 0.1, gaps = stride(from: 0, to: length, by: step).map { pair(a, i, b, j, $0) }
+    let both: Double = min(length(a, i), length(b, j)), tenth = 0.1
+    var gaps = [Double](), at = 0.0
+    while at < both { gaps.append(pair(a, i, b, j, at)); at += tenth }
     // The first moment from which on nothing fits any more.
-    guard let k = gaps.indices.first(where: { at in at + 20 < gaps.count && gaps[at] > 11 && gaps[at..<at + 20].filter { $0 > 14 }.count >= 17 }) else { return 0 }
-    let time = Double(k) * step
-    guard time >= 2, time <= ProOpening.longest else { return 0 }
+    var split = -1
+    for n in gaps.indices where n + 20 < gaps.count && gaps[n] > 11 {
+      let apart: Int = gaps[n..<n + 20].filter { $0 > 14 }.count
+      if apart >= 17 { split = n; break }
+    }
+    guard split >= 0 else { return 0 }
+    let time: Double = Double(split) * tenth
+    guard time >= 2, time <= ProPrelude.longest else { return 0 }
     // The same picture in the beginning and then another way is what two versions of one clip look like. An intro ends with a cut, in both films.
-    func splice(_ film: ProOpening, _ at: Double) -> Int? {
+    func splice(_ film: ProPrelude, _ at: Double) -> Int? {
       let from = max(1, film.index(at - 0.35)), to = min(film.count - 1, film.index(at + 0.35))
       guard from <= to else { return nil }
       if let dark = (from...to).last(where: { film.blank[$0 - 1] && !film.blank[$0] }) { return dark }
-      let near = (max(1, film.index(at - 2))..<from).map { ProOpening.gap(film, $0 - 1, film, $0) }.sorted(), usual = near.isEmpty ? 1 : near[near.count / 2]
-      guard let best = (from...to).map({ ($0, ProOpening.gap(film, $0 - 1, film, $0)) }).max(by: { $0.1 < $1.1 }), best.1 > 10, best.1 > 3.5 * usual else { return nil }
-      return best.0
+      var near = [Double]()
+      for i in max(1, film.index(at - 2))..<max(from, 2) { near.append(step(film, i)) }
+      near.sort()
+      let usual: Double = near.isEmpty ? 1 : near[near.count / 2], best = sharpest(film, from, to)
+      return best.size > 10 && best.size > 3.5 * usual ? best.at : nil
     }
     guard let end = splice(a, a.times[i] + time), splice(b, b.times[j] + time) != nil else { return 0 }
     // And somewhere it says whose intro it is.
-    let some = (0..<8).map { a.index(a.times[i] + time * (Double($0) + 0.6) / 8) }.filter { !a.blank[$0] }
-    return some.contains { look($0) == .writing } ? end : 0
+    for part in 0..<8 {
+      let at: Int = a.index(a.times[i] + time * (Double(part) + 0.6) / 8)
+      if a.blank[at] { continue }
+      let sight = look(at)
+      if sight == .writing || sight == .brand { return end }
+    }
+    return 0
   }
 }

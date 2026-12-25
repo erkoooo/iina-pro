@@ -243,8 +243,8 @@ enum ProSkip {
   /// Only as long as the app runs, nothing of it is written down. 0: no intro.
   private static var known = [String: Double]()
   private static var tickets = [ObjectIdentifier: Ticket]()
-  private static let heads: NSCache<NSString, ProOpening> = {
-    let cache = NSCache<NSString, ProOpening>()
+  private static let heads: NSCache<NSString, ProPrelude> = {
+    let cache = NSCache<NSString, ProPrelude>()
     cache.countLimit = 40
     return cache
   }()
@@ -256,7 +256,7 @@ enum ProSkip {
     let ticket = Ticket(), began = Date(), length = p.info.videoDuration?.second ?? 0
     tickets[ObjectIdentifier(p)] = ticket
     let others = neighbours(p, url)
-    if length >= 30 {
+    if length >= 12 {
       let name = key(url)
       if let end = known[name] {
         // The old position comes back first, if there is one.
@@ -287,7 +287,7 @@ enum ProSkip {
     rest.async {
       // 0 when only mpv can read it.
       let long = AVURLAsset(url: next).duration.seconds
-      guard !ticket.off, !(long > 0 && long < 30) else { return }
+      guard !ticket.off, !(long > 0 && long < 12) else { return }
       let end = find(open(next, all: false))
       // Without one it is looked at again together with its neighbours.
       if end > 0 { DispatchQueue.main.async { known[nextKey] = end } }
@@ -298,7 +298,7 @@ enum ProSkip {
     guard end > 0, !ticket.off, ProOption.skipIntro.enabled, p.info.state.loaded, p.info.currentURL == url, p.info.abLoopStatus == .cleared else { return }
     let place = p.mpv.getDouble(MPVProperty.timePos), length = p.info.videoDuration?.second ?? 0
     // Whoever has gone somewhere else already stays there.
-    guard place < end - 0.2, place <= Date().timeIntervalSince(began) * max(1, p.info.playSpeed) + 1, length > end + 5 else { return }
+    guard place < end - 0.2, place <= Date().timeIntervalSince(began) * max(1, p.info.playSpeed) + 1, length > end * 2, length > end + 5 else { return }
     ticket.off = true
     p.log("Intro ends at \(end)")
     p.seek(absoluteSecond: end + 0.0005)
@@ -327,13 +327,13 @@ enum ProSkip {
   // MARK: Reading
 
   /// `all`: the whole minute, otherwise only until it is clear that nothing comes any more.
-  private static func open(_ url: URL, all: Bool, until: Double = ProOpening.window, enough: ((ProOpening, Double) -> Bool)? = nil) -> ProOpening? {
+  private static func open(_ url: URL, all: Bool, until: Double = ProPrelude.window, enough: ((ProPrelude, Double) -> Bool)? = nil) -> ProPrelude? {
     let asset = AVURLAsset(url: url)
     if let track = asset.tracks(withMediaType: .video).first {
       let turned = abs(track.preferredTransform.b) > 0.5, upright = track.naturalSize.height > track.naturalSize.width
       // A film that lies on its side comes from a phone.
       guard !turned else { return nil }
-      let film = ProOpening(upright: upright), size = ProOpening.wide
+      let film = ProPrelude(upright: upright), size = ProPrelude.wide
       let done: Void? = try? ProTiny.read(asset, track, from: 0, to: until, width: upright ? size.height : size.width, height: upright ? size.width : size.height) { buffer, time in
         CVPixelBufferLockBaseAddress(buffer, .readOnly)
         defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
@@ -344,11 +344,11 @@ enum ProSkip {
       if done != nil, film.count > 0 { return film }
     }
     final class Box {
-      let film = ProOpening(), enough: (ProOpening, Double) -> Bool
-      init(_ enough: @escaping (ProOpening, Double) -> Bool) { self.enough = enough }
+      let film = ProPrelude(), enough: (ProPrelude, Double) -> Bool
+      init(_ enough: @escaping (ProPrelude, Double) -> Bool) { self.enough = enough }
     }
     let box = Box(enough ?? { !all && $0.isEnough($1) })
-    let code = pro_first_pictures(url.path, until, Int32(ProOpening.wide.width), Int32(ProOpening.wide.height), { who, pixels, row, time in
+    let code = pro_first_pictures(url.path, until, Int32(ProPrelude.wide.width), Int32(ProPrelude.wide.height), { who, pixels, row, time in
       guard let who = who, let pixels = pixels else { return 0 }
       let box = Unmanaged<Box>.fromOpaque(who).takeUnretainedValue()
       box.film.add(pixels, row: Int(row), time: time)
@@ -357,7 +357,7 @@ enum ProSkip {
     return code == 0 && box.film.count > 0 ? box.film : nil
   }
 
-  private static func find(_ film: ProOpening?) -> Double {
+  private static func find(_ film: ProPrelude?) -> Double {
     guard let film = film else { return 0 }
     var end = ProIntroFinder.end(film) { look(film, $0) }
     if end == 0 { end = ProIntroFinder.brand(film) { look(film, $0) } }
@@ -365,8 +365,8 @@ enum ProSkip {
   }
 
   /// The same opening in another film of the folder.
-  private static func shared(_ url: URL, _ head: ProOpening, _ others: [URL], _ ticket: Ticket) -> Double? {
-    var whole: ProOpening?
+  private static func shared(_ url: URL, _ head: ProPrelude, _ others: [URL], _ ticket: Ticket) -> Double? {
+    var whole: ProPrelude?
     for other in others {
       guard !ticket.off else { return nil }
       let name = key(other) as NSString
@@ -391,15 +391,15 @@ enum ProSkip {
   }
 
   /// Reads what is written there, and sees whether there is a person.
-  private static func look(_ film: ProOpening, _ i: Int) -> ProIntroFinder.Sight {
-    let w = film.width * ProOpening.block, h = film.height * ProOpening.block
+  private static func look(_ film: ProPrelude, _ i: Int) -> ProIntroFinder.Sight {
+    let w = film.width * ProPrelude.block, h = film.height * ProPrelude.block
     guard let light = film.still(i), let source = CGDataProvider(data: Data(light) as CFData),
           let picture = CGImage(width: w, height: h, bitsPerComponent: 8, bitsPerPixel: 8, bytesPerRow: w, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.none.rawValue),
                                 provider: source, decode: nil, shouldInterpolate: true, intent: .defaultIntent) else { return .nothing }
     let letters = VNRecognizeTextRequest(), faces = VNDetectFaceRectanglesRequest(), people = VNDetectHumanRectanglesRequest()
     letters.recognitionLevel = .accurate
     letters.usesLanguageCorrection = false
-    letters.minimumTextHeight = 0.03
+    letters.minimumTextHeight = 0.015
     try? VNImageRequestHandler(cgImage: picture, options: [:]).perform([letters, faces, people])
     let read = letters.results ?? []
     // Somewhere in the middle, a sign in the corner belongs to the film.
