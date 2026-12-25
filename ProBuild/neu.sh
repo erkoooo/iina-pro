@@ -298,15 +298,17 @@ neu_sort() {
   open -a "$APP" "$D/clips/clip-6.mp4"; sleep 4; A=$(cur_); type_ 1 "" 1; want "ausgeschaltet tun die Zahlen nichts" "$(cur_) $(in_ clips | wc -w | tr -d ' ')" "$A 6"
   ev "get name of every menu item of $T"; ev "click menu item \"Sort with the Keys 1 to 9\" of $T"; sleep 1.5; shot sort-fenster 900; want "ohne Ordner geht das Fenster auf" "$(t win "Quick Sort" | grep -c .)" 1
   # The first folder is chosen by hand, the others are written into the settings.
-  ev 'click (first button of window "Quick Sort" whose title contains "Empty")' ; for i in $(seq 1 25); do sleep 1; t wins | grep -qi "open\|panel" && break; done; echo "Auswahl nach $i s"; t wins; screencapture -x "$OUT/sort-wahl.png"; pic sort-wahl 900; type_ G "command down, shift down" 1.5; type_ "$D/good" "" 1; key 36 "" 1.5; key 36 "" 1.5; screencapture -x "$OUT/sort-gewaehlt.png"; pic sort-gewaehlt 900; defaults read $ID IINAPro.sortFolders | grep path
+  ev 'click (first button of window "Quick Sort" whose title contains "Empty")' ; sleep 12; screencapture -x "$OUT/sort-wahl.png"; pic sort-wahl 900; type_ G "command down, shift down" 1.5; type_ "$D/good" "" 1; key 36 "" 1.5; key 36 "" 1.5; screencapture -x "$OUT/sort-gewaehlt.png"; pic sort-gewaehlt 900; defaults read $ID IINAPro.sortFolders | grep path
   want "Ordner für die 1" "$(defaults read $ID IINAPro.sortFolders | grep -c 'Sort/good')" 1; type_ w "command down" 0.8; sleep 0.5
-  python3 - "$D" <<'P'
-import subprocess,plistlib,sys
+  # What the app stores when a folder is chosen: the path and a mark that still finds it under a new name.
+  printf 'import Foundation\nprint(try! URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true).bookmarkData().base64EncodedString())' > /tmp/mark.swift; I=$(xcrun swift /tmp/mark.swift "$D/good" 2>/dev/null)
+  python3 - "$D" "$I" <<'P'
+import base64,subprocess,plistlib,sys
 f=subprocess.run(['defaults','export','local.iinapro.player','-'],capture_output=True).stdout; d=plistlib.loads(f); s=d.setdefault('IINAPro.sortFolders',{})
-s.setdefault('1',{'path':sys.argv[1]+'/good'}); s['2']={'path':sys.argv[1]+'/maybe'}; s['3']={'path':sys.argv[1]+'/trash box'}; s['7']={'path':sys.argv[1]+'/gone'}
+s.setdefault('1',{'path':sys.argv[1]+'/good','mark':base64.b64decode(sys.argv[2])}); s['2']={'path':sys.argv[1]+'/maybe'}; s['3']={'path':sys.argv[1]+'/trash box'}; s['7']={'path':sys.argv[1]+'/gone'}
 subprocess.run(['defaults','import','local.iinapro.player','-'],input=plistlib.dumps(d))
 P
-  fresh; open -a "$APP" "$D/clips/clip-6.mp4"; sleep 3; ev "click menu item \"Choose Folders …\" of $T"; sleep 1.2; t win; shot sort-voll 900; type_ w "command down" 0.8; mark; type_ L "command down, shift down" 1; want "nach dem Neustart noch an" "$(defaults read $ID IINAPro.sort)" 1
+  fresh; open -a "$APP" "$D/clips/clip-6.mp4"; sleep 3; ev "click menu item \"Choose Folders …\" of $T"; sleep 1.2; t win; shot sort-voll 900; box "Quick Sort"; part sort-nah "$X,$Y,$WW,$HH" 860; type_ w "command down" 0.8; mark; type_ L "command down, shift down" 1; want "nach dem Neustart noch an" "$(defaults read $ID IINAPro.sort)" 1
   A=$(cur_); type_ 1 "" 1.4; B=$(cur_); shot sort-1 900; want "1: im richtigen Ordner" "$(in_ good)" "$A.mp4 "; [ -n "$B" ] && [ "$B" != "$A" ] && good "danach spielt $B" || bad "danach: $B"
   type_ 3 "" 1.2; C=$(cur_); want "3: Ordner mit Leerzeichen" "$(in_ "trash box")" "$B.mp4 "; [ -n "$C" ] && [ "$C" != "$B" ] && good "danach spielt $C" || bad "danach: $C"
   type_ z "command down" 2; shot sort-zurueck 900; want "⌘Z: wieder da und spielt" "$(cur_) $(in_ "trash box")" "$B "; want "⌘Z: Ordner" "$(in_ clips | wc -w | tr -d ' ')" 5
@@ -319,6 +321,7 @@ P
   defaults write $ID IINAPro.sortCopies -bool false; sleep 0.3; N=$(in_ clips | wc -w); for i in $(seq 1 $N); do type_ 1 "" 1.3; done; sleep 1; shot sort-ende 700; want "alles sortiert" "$(in_ clips)" ""; t win; pgrep -x "IINA Pro" >/dev/null && echo "App läuft noch"; since | grep -i "error\|fatal" | cut -c1-160 | head -8
   # Pictures too
   mkdir -p "$D/fotos"; cp effekte/bild-a.jpg "$D/fotos/a.jpg"; cp effekte/bild-b.jpg "$D/fotos/b.jpg"; fresh; open -a "$APP" "$D/fotos/a.jpg"; sleep 4; type_ 2 "" 1.2; shot sort-bild 700; want "Bild sortiert" "$(in_ fotos)" "b.jpg "; type_ z "command down" 1.5; want "Bild wieder da" "$(in_ fotos)" "a.jpg b.jpg "; closed
+  ev "click menu item \"Choose Folders …\" of $T"; sleep 1.2; ev 'click (first button of window "Quick Sort" whose description contains "Empty key 2")'; sleep 0.5; shot sort-kreuz 700; defaults read $ID IINAPro.sortFolders | grep path; type_ w "command down" 0.6
   defaults delete $ID IINAPro.sort; defaults delete $ID IINAPro.sortFolders; defaults delete $ID IINAPro.sortCopies; fresh; rm -rf "$D"
 }
 # ⌘R gives the video a new name while it plays.
