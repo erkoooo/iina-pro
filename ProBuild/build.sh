@@ -78,7 +78,7 @@ if [[ -n "${QUICK:-}" ]]; then ARCHS="${ONLY:-$(uname -m)}"; MORE="SWIFT_OPTIMIZ
 make_app() {
   local log="$TMP/xcode.log" few="${1:-}" pid show size=0 old=0 idle=0 code=0 end=0
   : > "$log"
-  xcodebuild -project iina.xcodeproj -scheme iina -configuration Release -derivedDataPath "$TMP/out" MARKETING_VERSION=$V MACOSX_DEPLOYMENT_TARGET=12.0 CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=NO "ARCHS=$ARCHS" $MORE $few build > "$log" 2>&1 &
+  xcodebuild -project iina.xcodeproj -scheme iina -configuration Release -derivedDataPath "$TMP/out" MARKETING_VERSION=$V MACOSX_DEPLOYMENT_TARGET=12.0 CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=NO "ARCHS=$ARCHS" "IBC_EXEC=$ROOT/ib.sh" $MORE $few build > "$log" 2>&1 &
   pid=$!
   tail -n +1 -f "$log" &
   show=$!
@@ -99,7 +99,7 @@ make_app() {
   return $code
 }
 MADE=0; make_app || MADE=$?
-for again in 1 2 3; do [[ $MADE == 142 ]] || break; MADE=0; make_app "-jobs 1" || MADE=$?; done
+for again in 1 2 3 4 5 6 7 8; do [[ $MADE == 142 ]] || break; MADE=0; make_app "-jobs 1" || MADE=$?; done
 [[ $MADE == 0 ]] || { echo "error: Xcode $MADE"; exit "$MADE"; }
 APP="$TMP/out/Build/Products/Release/IINA Pro.app"
 test "$CORE" = ok || { echo "error: Kerntests nicht bestanden"; exit 1; }
