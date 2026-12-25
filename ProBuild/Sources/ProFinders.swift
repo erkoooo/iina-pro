@@ -264,7 +264,7 @@ enum ProSkip {
       } else {
         now.async {
           guard !ticket.off else { return }
-          let film = open(url, all: false), read = Date().timeIntervalSince(began), end = find(film, ticket)
+          let film = open(url, all: false, until: 25), read = Date().timeIntervalSince(began), end = find(film, ticket)
           p.log(String(format: "Intro search: %.1f s of the film in %.2f s, answer %.2f after %.2f s", film?.times.last ?? -1, read, end, Date().timeIntervalSince(began)))
           DispatchQueue.main.async {
             known[name] = end
@@ -289,7 +289,7 @@ enum ProSkip {
       // 0 when only mpv can read it.
       let long = AVURLAsset(url: next).duration.seconds
       guard !ticket.off, !(long > 0 && long < 12) else { return }
-      let end = find(open(next, all: false), ticket)
+      let end = find(open(next, all: false, until: 25), ticket)
       // Without one it is looked at again together with its neighbours.
       if end > 0 { DispatchQueue.main.async { known[nextKey] = end } }
     }
@@ -367,7 +367,7 @@ enum ProSkip {
 
   /// The same opening in another film of the folder.
   private static func shared(_ url: URL, _ head: ProPrelude, _ others: [URL], _ ticket: Ticket) -> Double? {
-    var whole: ProPrelude?
+    var wholes = [ProPrelude?]()
     for other in others {
       guard !ticket.off else { return nil }
       let name = key(other) as NSString
@@ -381,12 +381,15 @@ enum ProSkip {
         if let first = first { heads.setObject(first, forKey: name) }
       }
       guard let their = first, ProIntroFinder.isAlike(head, their), !ticket.off else { continue }
-      if whole == nil { whole = open(url, all: true) }
-      guard let mine = whole, let theirs = open(other, all: true) else { continue }
-      let end = ProIntroFinder.common(mine, theirs) { look(mine, $0, $1, ticket) }
-      guard end > 0 else { continue }
-      // Behind the common part there may be a title of its own.
-      return mine.times[ProIntroFinder.end(mine, start: end) { look(mine, $0, $1, ticket) }]
+      // Most of them are short. Only when both are still the same after that, more is read.
+      for (n, seconds) in [16.0, ProPrelude.window].enumerated() {
+        if wholes.count <= n { wholes.append(open(url, all: true, until: seconds)) }
+        guard !ticket.off, let mine = wholes[n], let theirs = open(other, all: true, until: seconds) else { break }
+        let end = ProIntroFinder.common(mine, theirs) { look(mine, $0, $1, ticket) }
+        // Behind the common part there may be a title of its own.
+        if end > 0 { return mine.times[ProIntroFinder.end(mine, start: end) { look(mine, $0, $1, ticket) }] }
+        guard ProIntroFinder.isSame(mine, theirs) else { break }
+      }
     }
     return nil
   }

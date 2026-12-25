@@ -242,19 +242,19 @@ neu_intro() {
   echo "== Neu: Intro überspringen"
   local D="$W/intro" N SOLL A E T; rm -rf "$D"; mkdir -p "$D"
   go_() { rm -rf "$D/$1"; mkdir -p "$D/$1"; shift; }
-  start_() { mark; open -a "$APP" "$@"; sleep 5.5; since | grep "Intro search" | cut -c1-140 >&2; since | grep -o "Intro ends at [0-9.]*" | sed 's/.* //' | head -1; }
+  start_() { open -a "$APP" "$@"; for i in $(seq 1 "${WAIT:-20}"); do sleep 0.5; since | grep -q "Intro ends\\|answer 0.00" && break; done; sleep 0.7; since | grep "Intro search" | cut -c1-140 >&2; since | grep -o "Intro ends at [0-9.]*" | sed 's/.* //' | head -1; }
   for N in "logo.mp4 5.4" "logo.mkv 5.4" "blende.mp4 9.0" "schwarz.mp4 2.0" "hochkant.mp4 5.4" "frau.mp4 -" "laden.mp4 -" "dunkel.mp4 -"; do read -r N SOLL <<< "$N"; mkdir -p "$D/$N"; cp "intro/$N" "$D/$N/"
-    E=$(start_ "$D/$N/$N"); main_; part "intro-$N" "$X,$Y,$WW,$HH" 260; python3 -c "
+    mark; E=$(start_ "$D/$N/$N"); main_; part "intro-$N" "$X,$Y,$WW,$HH" 260; python3 -c "
 e,s='${E:--}','$SOLL'
 raise SystemExit(0 if (e==s=='-') or (e!='-' and s!='-' and abs(float(e)-float(s))<0.25) else 1)" && good "$N: ${E:-kein Intro}" || bad "$N: ${E:-kein Intro} statt $SOLL"
     if [ "$N" = logo.mp4 ]; then sleep 1; shot intro-meldung 700; key 115 "" 0.8; main_; part "intro-zurueck" "$X,$Y,$WW,$HH" 260; since | grep -c "Intro ends" ; fi; closed; done
   # Two films with the same opening, and two that only begin with the same clip.
   mkdir -p "$D/paar" "$D/gleich"; cp intro/paar-*.mp4 "$D/paar/"; cp intro/gleich-*.mp4 "$D/gleich/"
-  E=$(start_ "$D/paar/paar-a.mp4"); sleep 6; E=$(since | grep -o "Intro ends at [0-9.]*" | sed 's/.* //' | head -1); echo "gleicher Vorspann: $E"; case "$E" in 8.[56]*) good "gleicher Vorspann in zwei Filmen";; *) bad "gleicher Vorspann in zwei Filmen: $E";; esac
-  since | grep "Intro ends\|File loaded" | cut -c1-120; closed; E=$(start_ "$D/gleich/gleich-a.mp4"); sleep 6; E=$(since | grep -c "Intro ends"); want "nur derselbe erste Clip: kein Intro" "$E" 0; closed
+  mark; E=$(start_ "$D/paar/paar-a.mp4"); sleep 14; E=$(since | grep -o "Intro ends at [0-9.]*" | sed 's/.* //' | head -1); echo "gleicher Vorspann: $E"; case "$E" in 8.[56]*) good "gleicher Vorspann in zwei Filmen";; *) bad "gleicher Vorspann in zwei Filmen: $E";; esac
+  since | grep "Intro ends\|File loaded" | cut -c1-120; closed; mark; E=$(start_ "$D/gleich/gleich-a.mp4"); sleep 14; E=$(since | grep -c "Intro ends"); want "nur derselbe erste Clip: kein Intro" "$E" 0; closed
   # The next one in the list starts at the right place at once, and switched off nothing happens.
-  mkdir -p "$D/liste"; cp intro/logo.mp4 "$D/liste/a.mp4"; cp intro/schwarz.mp4 "$D/liste/b.mp4"; start_ "$D/liste/a.mp4" "$D/liste/b.mp4" >/dev/null; mark; key 124 "command down" 1.2; since | grep "File loaded\|Intro ends" | cut -c1-90; since | grep -q "Intro ends at 2" && good "das nächste gleich an der richtigen Stelle" || bad "das nächste"; closed
-  defaults write $ID IINAPro.skipIntro -bool false; fresh; E=$(start_ "$D/logo.mp4/logo.mp4"); want "ausgeschaltet" "${E:-nichts}" nichts; closed; defaults delete $ID IINAPro.skipIntro; fresh
+  mkdir -p "$D/liste"; cp intro/logo.mp4 "$D/liste/a.mp4"; cp intro/schwarz.mp4 "$D/liste/b.mp4"; mark; start_ "$D/liste/a.mp4" "$D/liste/b.mp4" >/dev/null; sleep 5; mark; key 124 "command down" 1.2; since | grep "File loaded\|Intro ends" | cut -c1-90; since | grep -q "Intro ends at 2" && good "das nächste gleich an der richtigen Stelle" || bad "das nächste"; closed
+  defaults write $ID IINAPro.skipIntro -bool false; fresh; mark; E=$(WAIT=10 start_ "$D/logo.mp4/logo.mp4"); want "ausgeschaltet" "${E:-nichts}" nichts; closed; defaults delete $ID IINAPro.skipIntro; fresh
 }
 # Next film just when the first one ends, a little before and a little later. The first one is 535 x 535 with its crop, 659 x 373 without, the second one 371 x 660.
 neu_rennen() {

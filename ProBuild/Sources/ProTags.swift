@@ -192,7 +192,7 @@ private final class ProTagRow: NSView {
   override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
   override func mouseEntered(with event: NSEvent) { over = true }
   override func mouseExited(with event: NSEvent) { over = false }
-  override func mouseDown(with event: NSEvent) {}
+  override func mouseDown(with event: NSEvent) { window?.makeKey() }
   override func mouseUp(with event: NSEvent) { if bounds.contains(convert(event.locationInWindow, from: nil)) { press() } }
   override func accessibilityPerformPress() -> Bool { press(); return true }
   override func accessibilityValue() -> Any? { on ? 1 : 0 }
@@ -243,7 +243,7 @@ private final class ProTagDots: NSView {
 
 private final class ProTagList: NSView { override var isFlipped: Bool { true } }
 
-final class ProTagBox: NSObject, NSTextFieldDelegate, NSWindowDelegate {
+final class ProTagBox: NSObject, NSTextFieldDelegate {
   private static var current: ProTagBox?, closed = Date.distantPast, closedFor: URL?
   private static let width: CGFloat = 252, row: CGFloat = 29
   /// The colour of the last new tag, the next one begins with it.
@@ -255,7 +255,7 @@ final class ProTagBox: NSObject, NSTextFieldDelegate, NSWindowDelegate {
   private let scroll = NSScrollView(), list = ProTagList(), title = NSTextField(labelWithString: "")
   private let holder = NSView(), field = NSTextField()
   private var dot: ProTagDots!, dots: ProTagDots!, enter: NSButton!
-  private var rows = [ProTagRow](), choosing = false, note: NSObjectProtocol?
+  private var rows = [ProTagRow](), choosing = false, notes = [NSObjectProtocol](), mice = [Any]()
   /// The middle of its upper edge.
   private let top: NSPoint
 
@@ -278,10 +278,10 @@ final class ProTagBox: NSObject, NSTextFieldDelegate, NSWindowDelegate {
     guard let box = current else { return }
     current = nil
     (closed, closedFor) = (Date(), box.url)
-    if let note = box.note { NotificationCenter.default.removeObserver(note) }
+    box.notes.forEach { NotificationCenter.default.removeObserver($0) }
+    box.mice.forEach { NSEvent.removeMonitor($0) }
     let parent = box.panel.parent
     parent?.removeChildWindow(box.panel)
-    box.panel.delegate = nil
     box.panel.orderOut(nil)
     if NSApp.isActive, NSApp.keyWindow == nil { parent?.makeKey() }
   }
@@ -298,7 +298,6 @@ final class ProTagBox: NSObject, NSTextFieldDelegate, NSWindowDelegate {
     panel.collectionBehavior = [.fullScreenAuxiliary, .ignoresCycle]
     panel.appearance = NSAppearance(named: .darkAqua)
     panel.title = "Tags"
-    panel.delegate = self
     plate.autoresizingMask = [.width, .height]
     title.font = .systemFont(ofSize: 11, weight: .medium)
     title.textColor = NSColor(white: 1, alpha: 0.75)
@@ -355,11 +354,17 @@ final class ProTagBox: NSObject, NSTextFieldDelegate, NSWindowDelegate {
     window?.addChildWindow(panel, ordered: .above)
     panel.makeKeyAndOrderFront(nil)
     panel.makeFirstResponder(field)
-    note = NotificationCenter.default.addObserver(forName: .iinaFileLoaded, object: nil, queue: .main) { [weak self] _ in self?.arrange() }
+    notes.append(NotificationCenter.default.addObserver(forName: .iinaFileLoaded, object: nil, queue: .main) { [weak self] _ in self?.arrange() })
+    if let window = window { notes.append(NotificationCenter.default.addObserver(forName: NSWindow.willCloseNotification, object: window, queue: .main) { _ in Self.close() }) }
+    // A click anywhere else closes it. Losing the keyboard alone does not, a message of the system can take that away.
+    let clicks: NSEvent.EventTypeMask = [.leftMouseDown, .rightMouseDown, .otherMouseDown]
+    if let mouse = NSEvent.addLocalMonitorForEvents(matching: clicks, handler: { [weak self] event in
+      if let self = self, event.window !== self.panel { Self.close() }
+      return event
+    }) { mice.append(mouse) }
+    if let mouse = NSEvent.addGlobalMonitorForEvents(matching: clicks, handler: { _ in Self.close() }) { mice.append(mouse) }
     ProTags.look { [weak self] in if self != nil, Self.current === self { self?.refresh() } }
   }
-
-  func windowDidResignKey(_ notification: Notification) { Self.close() }
 
   private func renewDot() {
     let old = dot!

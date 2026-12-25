@@ -351,6 +351,14 @@ enum ProIntroFinder {
     return stride(from: 0, to: ends, by: 0.2).allSatisfy { pair(a, i, b, j, $0) < 11 }
   }
 
+  /// Still the same at the end of what has been read?
+  static func isSame(_ a: ProPrelude, _ b: ProPrelude) -> Bool {
+    let i = head(a), j = head(b)
+    guard isAlike(a, b) else { return false }
+    let both: Double = min(length(a, i), length(b, j)), late = [2.0, 1.5, 1.0, 0.5].filter { pair(a, i, b, j, max(0, both - $0)) < 11 }
+    return late.count >= 2
+  }
+
   private static func pair(_ a: ProPrelude, _ i: Int, _ b: ProPrelude, _ j: Int, _ after: Double) -> Double {
     let x = a.index(a.times[i] + after)
     var least = 255.0
