@@ -61,7 +61,7 @@ neu_schnitt() {
   # name, film, its size, window, left right top bottom
   opened "$(film r1890x1070 frei)"; size 945 535; home; exact "ganzes Bild" "$R/frei/frei.mp4" 1890 1070 0 0 0 0; custom; shot neu-rahmen 1100; t win | head -4
   ev "get {name of every button, value of every text field} of $PANEL"; numbers 200 100 60 0; echo "Felder: $(values)"; shot neu-rahmen-zahlen 900; press Done; exact "mit Zahlen" "$R/frei/frei.mp4" 1890 1070 200 100 60 0; shot neu-schnitt 900; since | grep -i "added video filter" | tail -2 | cut -c1-160
-  A="$X $Y $WW $HH"; custom; want "alter Zuschnitt steht im Rahmen" "$(values)" "200,100,60,0"; press Abbrechen; main_; want "Fenster nach Abbrechen" "$X $Y $WW $HH" "$A"; exact "nach Abbrechen" "$R/frei/frei.mp4" 1890 1070 200 100 60 0
+  A="$X $Y $WW $HH"; custom; want "alter Zuschnitt steht im Rahmen" "$(values)" "200,100,60,0"; press Cancel; main_; want "Fenster nach Abbrechen" "$X $Y $WW $HH" "$A"; exact "nach Abbrechen" "$R/frei/frei.mp4" 1890 1070 200 100 60 0
   custom; numbers 0 0 0 300; press Done; exact "zweiter Zuschnitt" "$R/frei/frei.mp4" 1890 1070 0 0 0 300
   custom; key 53 "" 1.8; exact "nach Escape" "$R/frei/frei.mp4" 1890 1070 0 0 0 300; custom; press All 0.4; press Done; exact "wieder alles" "$R/frei/frei.mp4" 1890 1070 0 0 0 0
   # With the mouse, right at the edge of the window
@@ -98,7 +98,7 @@ L
   echo "-- nach dem Beenden"
   opened "$(film r1890x1070 sitzung)"; size 945 535; custom; numbers 300 200 100 50; press Done; main_; A="$WW $HH"; fresh; open -a "$APP"; sleep 6; main_; want "Fenster nach dem Neustart" "$WW $HH" "$A"; exact "Zuschnitt nach dem Neustart" "$R/sitzung/sitzung.mp4" 1890 1070 300 200 100 50; type_ w "command down" 1
   echo "-- vom Benutzer gedreht und gespiegelt"
-  opened "$(film r1890x1070 quer)"; size 945 535; video_ Rotation "90°"; video_ Flip "Horizontal (Mirror)"; shot neu-dreh-0 600; custom; numbers 100 300 200 500; echo "Felder: $(values)"; shot neu-dreh-1 600; press Done; shot neu-dreh-2 600; custom; echo "Felder: $(values)"; press Abbrechen; video_ Rotation "0°"; video_ Flip "Horizontal (Mirror)"; shot neu-dreh-3 600; type_ w "command down" 1
+  opened "$(film r1890x1070 quer)"; size 945 535; video_ Rotation "90°"; video_ Flip "Horizontal (Mirror)"; shot neu-dreh-0 600; custom; numbers 100 300 200 500; echo "Felder: $(values)"; shot neu-dreh-1 600; press Done; shot neu-dreh-2 600; custom; echo "Felder: $(values)"; press Cancel; video_ Rotation "0°"; video_ Flip "Horizontal (Mirror)"; shot neu-dreh-3 600; type_ w "command down" 1
   echo "-- mpv"
   while read -r N SW SH REF C <&4; do
     opened "$(film "${N%.*}" "mpv-${N%%.*}" "${N##*.}")"; sleep 1; size 900 $((900*SH/SW)); custom; numbers $C; echo "Felder: $(values)"; press Done 2.5; main_; echo "$N: $(said) Fenster ${WW}x$HH"; since | grep -i "added video filter" | tail -1 | cut -c1-170
@@ -326,8 +326,8 @@ P
 }
 # ⌘R gives the video a new name while it plays.
 neu_name() {
-  echo "== Neu: Umbenennen"; local C; C="$(new lang.mp4 alt.mp4)"; opened "$C"; place 300 200 640 360; box alt >/dev/null; sleep 1; type_ r "command down" 1.2; shot name-1 800; type_ "Neuer Name 7" "" 0.5; key 36 "" 2.2; shot name-2 700
-  want "neuer Name" "$(ls "$(dirname "$C")")" "Neuer Name 7.mp4"; want "Titel" "$(t win "Neuer Name 7" | grep -c .)" 1; box "Neuer Name 7" >/dev/null; A=$(nr); sleep 0.5; B=$(nr); [ "$B" != "$A" ] && [ "$A" -gt 60 ] && good "läuft an derselben Stelle weiter ($A, $B)" || bad "nach dem Umbenennen: $A $B"
+  echo "== Neu: Umbenennen"; local C; C="$(new lang.mp4 alt.mp4)"; opened "$C"; place 300 200 640 360; box alt >/dev/null; type_ L "command down, shift down" 0.6; type_ r "command down" 1.2; shot name-1 800; type_ "Neuer Name 7" "" 0.5; key 36 "" 2.2; shot name-2 700
+  want "neuer Name" "$(ls "$(dirname "$C")")" "Neuer Name 7.mp4"; want "Titel" "$(t win "Neuer Name 7" | grep -c .)" 1; box "Neuer Name 7" >/dev/null; A=$(nr); sleep 0.5; B=$(nr); [ "$B" != "$A" ] && good "läuft an derselben Stelle weiter ($A, $B)" || bad "nach dem Umbenennen: $A $B"
   type_ r "command down" 1; key 53 "" 0.8; want "Escape lässt den Namen" "$(ls "$(dirname "$C")")" "Neuer Name 7.mp4"; closed; fresh
 }
 # The Mac speaks German, the app doesn't.

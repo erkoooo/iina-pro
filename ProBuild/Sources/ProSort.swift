@@ -151,14 +151,16 @@ final class ProSortBox: NSObject, NSWindowDelegate {
       list.addArrangedSubview(line([number, folder, clear], 8))
     }
     let help = text("Press a number while a clip plays: it goes to that folder and the next clip starts. ⌘Z brings the last one back.", 12, .secondaryLabelColor)
-    help.widthAnchor.constraint(equalToConstant: 400).isActive = true
+    help.widthAnchor.constraint(equalToConstant: 408).isActive = true
     let all = NSStackView(views: [line([toggle, text("Sort with the keys 1 to 9", 13, .labelColor, bold: true)], 10), kind, list, help])
     all.orientation = .vertical
     all.alignment = .leading
     all.spacing = 14
     all.edgeInsets = NSEdgeInsets(top: 18, left: 22, bottom: 18, right: 22)
+    // 22 on both sides of the rows, the stack alone forgets the right one.
+    all.widthAnchor.constraint(equalToConstant: 452).isActive = true
     window.contentView = all
-    window.setContentSize(all.fittingSize)
+    window.setContentSize(NSSize(width: 452, height: all.fittingSize.height))
   }
 
   private func refresh() {
