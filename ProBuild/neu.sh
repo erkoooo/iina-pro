@@ -181,7 +181,7 @@ neu_last() {
   new_() { rm -f /tmp/vor; touch /tmp/vor; sleep 1.1; type_ "$1" "$2" 3; find "$D" -maxdepth 1 -name '*.png' -newer /tmp/vor; }
   for i in lang.mp4 lang.mkv; do
     opened "$(new $i "mein.film.720p.${i##*.}")"; place 300 200 640 360; box mein.film >/dev/null; key 49 "" 0.5; A=$(nr)
-    P=$(new_ s ""); echo "S: $P $(t look "$P") (zu sehen: $A)"; want "$i: S sichert ein Bild" "$(wc -l <<< "$P" | tr -d ' ')$([ -n "$P" ] && echo da)" 1da; case "$i" in *.mp4) want "$i: es ist das zu sehende" "$(t look "$P")" "BILD F$A";; esac
+    P=$(new_ s ""); echo "S: $P $(t look "$P") (zu sehen: $A)"; want "$i: S sichert ein Bild" "$(wc -l <<< "$P" | tr -d ' ')$([ -n "$P" ] && echo da)" 1da; case "$i" in *.mp4) A=$(nr); want "$i: es ist das zu sehende" "$(t look "$P")" "BILD F$A";; esac
     P=$(new_ s "command down"); [ -n "$P" ] && good "$i: ⌘S sichert auch" || bad "$i: ⌘S sichert auch"
     for k in "shift down" "command down, shift down"; do
       P=$(new_ S "$k"); N="$(basename "$P")"; echo "$k: $N $(sips -g pixelWidth -g pixelHeight "$P" | tail -2 | tr '\n' ' ')"; shot "last-${i##*.}" 700
@@ -219,17 +219,17 @@ neu_links() {
   for i in $(seq 1 60); do [ -x "$L/deno" ] && [ -x "$L/yt-dlp" ] && break; sleep 3; done; echo "geladen nach etwa $((i*3)) s"; ls -la "$L" | tail -n +2; cat "$L"/*.version; du -sh "$L"
   [ -x "$L/yt-dlp" ] && good "yt-dlp ist da" || bad "yt-dlp fehlt"; [ -x "$L/deno" ] && good "Deno ist da" || bad "Deno fehlt"
   for i in 1 2 3; do /usr/bin/time -p "$L/yt-dlp" --version 2>&1 | tr '\n' ' '; done; echo; "$APP/Contents/MacOS/youtube-dl" --version
-  export PATH="$L:$PATH"; pick_() { for U in "$@"; do lim 60 "$L/yt-dlp" --simulate --no-playlist --socket-timeout 15 -- "$U" > /tmp/yt.txt 2>&1 && { echo "geht hier: $U"; return 0; }; echo "geht hier nicht: $U: $(tail -1 /tmp/yt.txt | cut -c1-200)"; done; U=""; }
-  menu_link() { printf '%s' "$1" | pbcopy; mark; ev 'click menu item "yt-dlp: kopierten Link abspielen" of menu 1 of menu bar item "IINA Pro" of menu bar 1'; }
+  open -a "$APP"; sleep 5; export PATH="$L:$PATH"; pick_() { for U in "$@"; do lim 60 "$L/yt-dlp" --simulate --no-playlist --socket-timeout 15 -- "$U" > /tmp/yt.txt 2>&1 && { echo "geht hier: $U"; return 0; }; echo "geht hier nicht: $U: $(tail -1 /tmp/yt.txt | cut -c1-200)"; done; U=""; }
+  menu_link() { printf '%s' "$1" | pbcopy; mark; ev 'click menu item "yt-dlp: kopierten Link abspielen" of menu 1 of (last menu bar item of menu bar 1 whose name is "IINA Pro")'; }
   for i in "https://www.youtube.com/watch?v=jNQXAC9IVRw https://www.youtube.com/watch?v=aqz-KE-bpKQ" "https://www.dailymotion.com/video/x5kesuj https://www.dailymotion.com/video/x2jvvep" "https://vimeo.com/76979871 https://vimeo.com/22439234" "https://archive.org/details/BigBuckBunny_124"; do
     pick_ $i; [ -n "$U" ] || continue; menu_link "$U"; for k in $(seq 1 45); do sleep 1; since | grep -q "File loaded" && break; done; sleep 3; main_; echo "$U nach $k s: $X $Y $WW $HH"; shot "link-$(sed 's#https://\(www.\)\{0,1\}##; s/\..*//' <<< "$U")" 700
     since | grep -q "File loaded" && good "Link spielt: $U" || { bad "Link spielt nicht: $U"; since | grep -iE "ytdl|error" | cut -c1-200 | tail -12; }; closed; done
   # One without a film
   menu_link "https://example.com/gibt/es/nicht"; sleep 25; shot link-kaputt 700; key 36 "" 1
-  printf 'nur ein Text' | pbcopy; ev 'click menu item "yt-dlp: kopierten Link abspielen" of menu 1 of menu bar item "IINA Pro" of menu bar 1'; sleep 0.8; shot link-ohne 700
+  printf 'nur ein Text' | pbcopy; ev 'click menu item "yt-dlp: kopierten Link abspielen" of menu 1 of (last menu bar item of menu bar 1 whose name is "IINA Pro")'; sleep 0.8; shot link-ohne 700
   # The first link comes while nothing is there yet.
-  pick_ "https://vimeo.com/76979871" "https://archive.org/details/BigBuckBunny_124"; if [ -n "$U" ]; then pkill -x "IINA Pro"; sleep 1; rm -rf "$L"; defaults delete $ID ProLinksChecked; open -a "$APP"; sleep 2; menu_link "$U"; sleep 2; shot link-erster 700; for k in $(seq 1 100); do sleep 1; since | grep -q "File loaded" && break; done; since | grep -q "File loaded" && good "erster Link wartet auf yt-dlp ($k s)" || bad "erster Link"; closed; fi
-  ev 'click menu item "yt-dlp jetzt aktualisieren" of menu 1 of menu item "Einstellungen" of menu 1 of menu bar item "IINA Pro" of menu bar 1'; sleep 4; shot link-neu 700
+  pick_ "https://vimeo.com/76979871" "https://archive.org/details/BigBuckBunny_124"; if [ -n "$U" ]; then pkill -x "IINA Pro"; sleep 1; rm -rf "$L"; defaults delete $ID ProLinksChecked; open -a "$APP"; sleep 4; menu_link "$U"; sleep 1; shot link-erster 700; for k in $(seq 1 100); do sleep 1; since | grep -q "File loaded" && break; done; since | grep -q "File loaded" && good "erster Link wartet auf yt-dlp ($k s)" || bad "erster Link"; closed; fi
+  ev 'click menu item "yt-dlp jetzt aktualisieren" of menu 1 of menu item "Einstellungen" of menu 1 of (last menu bar item of menu bar 1 whose name is "IINA Pro")'; sleep 4; shot link-neu 700
 }
 # After saving the box can be closed.
 neu_kasten() {
@@ -242,7 +242,7 @@ neu_intro() {
   echo "== Neu: Intro überspringen"
   local D="$W/intro" N SOLL A E T; rm -rf "$D"; mkdir -p "$D"
   go_() { rm -rf "$D/$1"; mkdir -p "$D/$1"; shift; }
-  start_() { mark; open -a "$APP" "$@"; sleep 4.5; since | grep -o "Intro ends at [0-9.]*" | sed 's/.* //' | head -1; }
+  start_() { mark; open -a "$APP" "$@"; sleep 5.5; since | grep "Intro search" | cut -c1-140 >&2; since | grep -o "Intro ends at [0-9.]*" | sed 's/.* //' | head -1; }
   for N in "logo.mp4 5.4" "logo.mkv 5.4" "blende.mp4 9.0" "schwarz.mp4 2.0" "hochkant.mp4 5.4" "frau.mp4 -" "laden.mp4 -" "dunkel.mp4 -"; do read -r N SOLL <<< "$N"; mkdir -p "$D/$N"; cp "intro/$N" "$D/$N/"
     E=$(start_ "$D/$N/$N"); main_; part "intro-$N" "$X,$Y,$WW,$HH" 260; python3 -c "
 e,s='${E:--}','$SOLL'

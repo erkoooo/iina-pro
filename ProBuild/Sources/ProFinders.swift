@@ -264,7 +264,8 @@ enum ProSkip {
       } else {
         now.async {
           guard !ticket.off else { return }
-          let film = open(url, all: false), end = find(film)
+          let film = open(url, all: false), read = Date().timeIntervalSince(began), end = find(film)
+          p.log(String(format: "Intro search: %.1f s of the film in %.2f s, answer %.2f after %.2f s", film?.times.last ?? -1, read, end, Date().timeIntervalSince(began)))
           DispatchQueue.main.async {
             known[name] = end
             jump(p, url, end, ticket, began)

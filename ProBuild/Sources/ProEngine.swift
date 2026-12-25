@@ -1145,6 +1145,8 @@ final class ProEngine: NSObject {
   func screenshot() {
     guard let reel = reel, active, reel.hasPicture, let folder = mpv.real("screenshot-dir") else { return }
     let maker = AVAssetImageGenerator(asset: reel.asset), at = stamp(time), place = screen.place
+    // Right after a stop the screen can be one picture ahead. What is saved and what is seen should be the same.
+    if hold == true, goal == nil { av?.seek(to: at, toleranceBefore: .zero, toleranceAfter: .zero) }
     maker.appliesPreferredTrackTransform = true
     maker.requestedTimeToleranceBefore = .zero
     maker.requestedTimeToleranceAfter = .zero
