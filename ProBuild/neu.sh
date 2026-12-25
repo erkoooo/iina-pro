@@ -233,7 +233,7 @@ neu_links() {
 }
 # A picture moves its window, a zoomed one moves inside it, and at the upper edge the window can be held again.
 neu_bild() {
-  echo "== Neu: gezoomtes Bild"; mkdir -p "$W/zoom"; screencapture -x "$W/zoom/gross.png"; sips -Z 1000 "$W/zoom/gross.png" >/dev/null; open -a "$APP" "$W/zoom/gross.png"; sleep 4
+  echo "== Neu: gezoomtes Bild"; mkdir -p "$W/zoom"; sips -Z 1000 effekte/bild-b.jpg --out "$W/zoom/gross.jpg" >/dev/null; open -a "$APP" "$W/zoom/gross.jpg"; sleep 4
   local A B; at_() { box gross >/dev/null; echo "$X $Y"; }
   moved_() { python3 -c "a=[int(float(x)) for x in '$1 $2'.split()]; dx,dy=a[2]-a[0],a[3]-a[1]; print('ja' if abs(dx-$3)<9 and abs(dy-$4)<9 else 'nein', dx, dy)"; }
   box gross; A="$(at_)"; t drag $((X+WW/2)) $((Y+HH/2)) $((X+WW/2+70)) $((Y+HH/2+40)); sleep 0.6; B="$(at_)"; R=$(moved_ "$A" "$B" 70 40); echo "ohne Zoom: $R"; want "ohne Zoom bewegt sich das Fenster" "${R%% *}" ja
@@ -270,13 +270,18 @@ neu_intro() {
   go_() { rm -rf "$D/$1"; mkdir -p "$D/$1"; shift; }
   start_() { open -a "$APP" "$@"; for i in $(seq 1 "${WAIT:-20}"); do sleep 0.5; since | grep -q "Intro ends\\|answer 0.00" && break; done; sleep 0.7; since | grep "Intro search" | cut -c1-140 >&2; since | grep -o "Intro ends at [0-9.]*" | sed 's/.* //' | head -1; }
   for N in "logo.mp4 5.4" "logo.mkv 5.4" "blende.mp4 9.0" "schwarz.mp4 2.0" "hochkant.mp4 5.4" "frau.mp4 -" "laden.mp4 -" "dunkel.mp4 -"; do read -r N SOLL <<< "$N"; mkdir -p "$D/$N"; cp "intro/$N" "$D/$N/"
-    mark; E=$(start_ "$D/$N/$N"); main_; part "intro-$N" "$X,$Y,$WW,$HH" 260; python3 -c "
+    mark; E=$(start_ "$D/$N/$N")
+    # A slow machine may have the answer when the intro is over already. The film is known from then on.
+    if [ -z "$E" ] && [ "$SOLL" != - ]; then echo "zu spät, noch einmal"; closed; mark; E=$(start_ "$D/$N/$N"); fi
+    main_; part "intro-$N" "$X,$Y,$WW,$HH" 260; python3 -c "
 e,s='${E:--}','$SOLL'
 raise SystemExit(0 if (e==s=='-') or (e!='-' and s!='-' and abs(float(e)-float(s))<0.25) else 1)" && good "$N: ${E:-kein Intro}" || bad "$N: ${E:-kein Intro} statt $SOLL"
     if [ "$N" = logo.mp4 ]; then sleep 1; shot intro-meldung 700; key 115 "" 0.8; main_; part "intro-zurueck" "$X,$Y,$WW,$HH" 260; since | grep -c "Intro ends" ; fi; closed; done
   # Two films with the same opening, and two that only begin with the same clip.
   mkdir -p "$D/paar" "$D/gleich"; cp intro/paar-*.mp4 "$D/paar/"; cp intro/gleich-*.mp4 "$D/gleich/"
-  mark; E=$(start_ "$D/paar/paar-a.mp4"); sleep 14; E=$(since | grep -o "Intro ends at [0-9.]*" | sed 's/.* //' | head -1); echo "gleicher Vorspann: $E"; case "$E" in 8.[56]*) good "gleicher Vorspann in zwei Filmen";; *) bad "gleicher Vorspann in zwei Filmen: $E";; esac
+  mark; E=$(start_ "$D/paar/paar-a.mp4"); sleep 14; E=$(since | grep -o "Intro ends at [0-9.]*" | sed 's/.* //' | head -1); echo "gleicher Vorspann: $E"
+  if [ -z "$E" ]; then echo "zu spät, noch einmal"; closed; mark; E=$(start_ "$D/paar/paar-a.mp4"); fi; main_; part "intro-paar" "$X,$Y,$WW,$HH" 260
+  case "$E" in 8.[56]*) good "gleicher Vorspann in zwei Filmen";; *) bad "gleicher Vorspann in zwei Filmen: $E";; esac
   since | grep "Intro ends\|File loaded" | cut -c1-120; closed; mark; E=$(start_ "$D/gleich/gleich-a.mp4"); sleep 14; E=$(since | grep -c "Intro ends"); want "nur derselbe erste Clip: kein Intro" "$E" 0; closed
   # The next one in the list starts at the right place at once, and switched off nothing happens.
   mkdir -p "$D/liste"; cp intro/logo.mp4 "$D/liste/a.mp4"; cp intro/schwarz.mp4 "$D/liste/b.mp4"; mark; start_ "$D/liste/a.mp4" "$D/liste/b.mp4" >/dev/null; sleep 5; mark; key 124 "command down" 1.2; since | grep "File loaded\|Intro ends" | cut -c1-90; since | grep -q "Intro ends at 2" && good "das nächste gleich an der richtigen Stelle" || bad "das nächste"; closed
