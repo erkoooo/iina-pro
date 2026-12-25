@@ -287,6 +287,32 @@ raise SystemExit(0 if (e==s=='-') or (e!='-' and s!='-' and abs(float(e)-float(s
   mkdir -p "$D/liste"; cp intro/logo.mp4 "$D/liste/a.mp4"; cp intro/schwarz.mp4 "$D/liste/b.mp4"; mark; start_ "$D/liste/a.mp4" "$D/liste/b.mp4" >/dev/null; sleep 5; mark; key 124 "command down" 1.2; since | grep "File loaded\|Intro ends" | cut -c1-90; since | grep -q "Intro ends at 2" && good "das nächste gleich an der richtigen Stelle" || bad "das nächste"; closed
   defaults write $ID IINAPro.skipIntro -bool false; fresh; mark; E=$(WAIT=10 start_ "$D/logo.mp4/logo.mp4"); want "ausgeschaltet" "${E:-nichts}" nichts; closed; defaults delete $ID IINAPro.skipIntro; fresh
 }
+# The calculation behind it on its own, with everything it sees.
+neu_rechnung() {
+  echo "== Neu: Rechnung"; mkdir -p /tmp/rechnung; python3 - <<'P'
+import re
+f=open('Sources/ProFinders.swift').read(); c=open('Sources/ProClips.swift').read()
+tiny=c[c.index('struct ProTiny {'):c.index('// MARK: - Nahtlose Schleife')]
+rest=f[f.index('  // MARK: Reading'):].replace('private static func','static func')
+ticket=f[f.index('  private final class Ticket {'):f.index('  private static let now = ')].replace('private final','final')
+heads=f[f.index('  private static let heads'):f.index('  static func loaded(')].replace('private ','')
+key=f[f.index('  private static func key('):f.index('  /// The other films of the list')].replace('private ','')
+rest=rest.replace('static func look(','static func look(_ film: ProPrelude, _ i: Int, _ care: ProIntroFinder.Care, _ ticket: Ticket) -> ProIntroFinder.Sight { let t0 = Date(), s = look_(film, i, care, ticket); print(String(format: "    %.2f %@ -> %@ in %.2f s", film.times[i], "\\(care)", "\\(s)", Date().timeIntervalSince(t0))); return s }\n  static func look_(',1)
+rest=re.sub(r'(let end = ProIntroFinder.common\(mine, theirs\) \{[^\n]*\})',r'\1; print("  common", seconds, mine.count, theirs.count, mine.times.last ?? 0, theirs.times.last ?? 0, "->", end)',rest)
+rest=rest.replace('guard let their = first, ','print("  first look", first?.count ?? -1, first?.times.last ?? -1, first.map { ProIntroFinder.isAlike(head, $0) } ?? false)\n      guard let their = first, ',1)
+open('/tmp/rechnung/main.swift','w').write('import AVFoundation\nimport Vision\n'+tiny+'''
+func pro_first_pictures(_ path: String, _ until: Double, _ w: Int32, _ h: Int32, _ use: (UnsafeMutableRawPointer?, UnsafePointer<UInt8>?, Int32, Double) -> Int32, _ who: UnsafeMutableRawPointer) -> Int32 { -1 }
+enum ProSkip {
+'''+ticket+heads+key+rest+'''
+let args = CommandLine.arguments.dropFirst().map { URL(fileURLWithPath: $0) }, ticket = ProSkip.Ticket()
+let t0 = Date(), head = ProSkip.open(args[0], all: false, until: 25)!
+print("read", head.count, head.times.last ?? 0, Date().timeIntervalSince(t0))
+print("find", ProSkip.find(head, ticket), Date().timeIntervalSince(t0))
+print("shared", ProSkip.shared(args[0], head, Array(args.dropFirst()), ticket), Date().timeIntervalSince(t0))
+''')
+P
+  xcrun swiftc -O -swift-version 5 /tmp/rechnung/main.swift Sources/ProIntro.swift -o /tmp/rechnung/tool 2>&1 | grep error: ; lim 120 /tmp/rechnung/tool intro/paar-a.mp4 intro/paar-b.mp4; lim 60 /tmp/rechnung/tool intro/gleich-a.mp4 intro/gleich-b.mp4
+}
 # Next film just when the first one ends, a little before and a little later. The first one is 535 x 535 with its crop, 659 x 373 without, the second one 371 x 660.
 neu_rennen() {
   echo "== Neu: weiter genau am Ende"
@@ -297,4 +323,4 @@ neu_rennen() {
     type_ w "command down" 0.8
   done; fresh
 }
-case "$TITLE" in *"[nur"*) for i in bedienung schnitt roehre liste tasten ende rennen last tags intro links kasten bild diashow; do case "$TITLE" in *"[nur $i]"*) neu_$i;; esac; done;; *) neu_bedienung; neu_schnitt; neu_roehre; neu_liste; neu_tasten; neu_ende; neu_rennen; neu_last; neu_tags; neu_intro; neu_links; neu_kasten; neu_bild; neu_diashow;; esac
+case "$TITLE" in *"[nur"*) for i in bedienung schnitt roehre liste tasten ende rennen last tags intro links kasten bild diashow rechnung; do case "$TITLE" in *"[nur $i]"*) neu_$i;; esac; done;; *) neu_bedienung; neu_schnitt; neu_roehre; neu_liste; neu_tasten; neu_ende; neu_rennen; neu_last; neu_tags; neu_intro; neu_links; neu_kasten; neu_bild; neu_diashow;; esac
