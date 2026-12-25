@@ -280,7 +280,7 @@ raise SystemExit(0 if (e==s=='-') or (e!='-' and s!='-' and abs(float(e)-float(s
   # Two films with the same opening, and two that only begin with the same clip.
   mkdir -p "$D/paar" "$D/gleich"; cp intro/paar-*.mp4 "$D/paar/"; cp intro/gleich-*.mp4 "$D/gleich/"
   mark; E=$(start_ "$D/paar/paar-a.mp4"); sleep 14; E=$(since | grep -o "Intro ends at [0-9.]*" | sed 's/.* //' | head -1); echo "gleicher Vorspann: $E"
-  if [ -z "$E" ]; then echo "zu spät, noch einmal"; closed; mark; E=$(start_ "$D/paar/paar-a.mp4"); fi; main_; part "intro-paar" "$X,$Y,$WW,$HH" 260
+  if [ -z "$E" ]; then echo "zu spät, noch einmal"; closed; mark; open -a "$APP" "$D/paar/paar-a.mp4"; sleep 1.6; type_ " " "" 0.3; for i in $(seq 1 90); do since | grep -q "Intro ends" && break; sleep 0.5; done; echo "angehalten, Antwort nach etwa $((i/2+2)) s"; E=$(since | grep -o "Intro ends at [0-9.]*" | sed 's/.* //' | head -1); echo "gleicher Vorspann: $E"; fi; main_; part "intro-paar" "$X,$Y,$WW,$HH" 260
   case "$E" in 8.[56]*) good "gleicher Vorspann in zwei Filmen";; *) bad "gleicher Vorspann in zwei Filmen: $E";; esac
   since | grep "Intro ends\|File loaded" | cut -c1-120; closed; mark; E=$(start_ "$D/gleich/gleich-a.mp4"); sleep 14; E=$(since | grep -c "Intro ends"); want "nur derselbe erste Clip: kein Intro" "$E" 0; closed
   # The next one in the list starts at the right place at once, and switched off nothing happens.
