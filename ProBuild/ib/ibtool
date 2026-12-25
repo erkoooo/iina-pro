@@ -1,16 +1,23 @@
 #!/bin/bash
-# The helper that turns windows into data sometimes falls asleep on the build machines. No window needs a minute, so after that it is woken up and tries again.
-# Xcode looks at the name of this file, so it has to be called like the helper itself.
+# The helper that turns windows into data falls asleep on the build machines when several of them work side by side. So they go one after another here.
+# No window needs a minute: after that it is woken up and tries again. Xcode looks at the name of this file, so it is called like the helper itself.
 REAL="${DEVELOPER_DIR:-$(xcode-select -p)}/usr/bin/ibtool"; [[ -x "$REAL" ]] || REAL="$(xcrun -f ibtool)"
-OUT="$(mktemp)"; ERR="$(mktemp)"; trap 'rm -f "$OUT" "$ERR"' EXIT; code=1
-for round in 1 2 3 4 5 6; do
+OUT="$(mktemp)"; ERR="$(mktemp)"; LOCK="/tmp/iina-pro-ib.lock"; code=1
+until mkdir "$LOCK" 2>/dev/null; do
+  # Whoever held it is gone.
+  [[ -f "$LOCK/pid" ]] && ! kill -0 "$(cat "$LOCK/pid" 2>/dev/null)" 2>/dev/null && rm -rf "$LOCK"
+  sleep 0.1
+done
+echo $$ > "$LOCK/pid"
+trap 'rm -rf "$LOCK"; rm -f "$OUT" "$ERR"' EXIT
+for round in 1 2 3 4 5 6 7 8 9 10; do
   "$REAL" "$@" > "$OUT" 2> "$ERR" & P=$!
   for i in $(seq 1 450); do kill -0 $P 2>/dev/null || break; sleep 0.1; done
-  if kill -0 $P 2>/dev/null; then kill -9 $P 2>/dev/null; killall -9 ibtoold 2>/dev/null; wait $P 2>/dev/null; sleep $((RANDOM % 3 + 1)); continue; fi
+  if kill -0 $P 2>/dev/null; then kill -9 $P; killall -9 ibtoold; wait $P; sleep 2; continue; fi 2>/dev/null
   wait $P; code=$?
   # Only a whole answer goes on, never half of one.
-  [[ $code == 0 && -s "$OUT" ]] && break
-  sleep $((RANDOM % 3 + 1))
+  [[ $code == 0 ]] && break
+  sleep 1
 done
 cat "$OUT"; cat "$ERR" >&2
 exit $code

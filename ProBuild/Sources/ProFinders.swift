@@ -238,7 +238,7 @@ enum ProSkip {
     }
   }
 
-  private static let now = DispatchQueue(label: "local.iinapro.intro", qos: .userInitiated)
+  private static let now = DispatchQueue(label: "local.iinapro.intro", qos: .userInitiated, attributes: .concurrent)
   private static let rest = DispatchQueue(label: "local.iinapro.intro.rest", qos: .utility)
   /// Only as long as the app runs, nothing of it is written down. 0: no intro.
   private static var known = [String: Double]()
@@ -264,7 +264,7 @@ enum ProSkip {
       } else {
         now.async {
           guard !ticket.off else { return }
-          let film = open(url, all: false), read = Date().timeIntervalSince(began), end = find(film)
+          let film = open(url, all: false), read = Date().timeIntervalSince(began), end = find(film, ticket)
           p.log(String(format: "Intro search: %.1f s of the film in %.2f s, answer %.2f after %.2f s", film?.times.last ?? -1, read, end, Date().timeIntervalSince(began)))
           DispatchQueue.main.async {
             known[name] = end
@@ -289,7 +289,7 @@ enum ProSkip {
       // 0 when only mpv can read it.
       let long = AVURLAsset(url: next).duration.seconds
       guard !ticket.off, !(long > 0 && long < 12) else { return }
-      let end = find(open(next, all: false))
+      let end = find(open(next, all: false), ticket)
       // Without one it is looked at again together with its neighbours.
       if end > 0 { DispatchQueue.main.async { known[nextKey] = end } }
     }
@@ -358,10 +358,10 @@ enum ProSkip {
     return code == 0 && box.film.count > 0 ? box.film : nil
   }
 
-  private static func find(_ film: ProPrelude?) -> Double {
+  private static func find(_ film: ProPrelude?, _ ticket: Ticket) -> Double {
     guard let film = film else { return 0 }
-    var end = ProIntroFinder.end(film) { look(film, $0) }
-    if end == 0 { end = ProIntroFinder.brand(film) { look(film, $0) } }
+    var end = ProIntroFinder.end(film) { look(film, $0, $1, ticket) }
+    if end == 0 { end = ProIntroFinder.brand(film) { look(film, $0, $1, ticket) } }
     return end > 0 ? film.times[end] : 0
   }
 
@@ -383,28 +383,41 @@ enum ProSkip {
       guard let their = first, ProIntroFinder.isAlike(head, their), !ticket.off else { continue }
       if whole == nil { whole = open(url, all: true) }
       guard let mine = whole, let theirs = open(other, all: true) else { continue }
-      let end = ProIntroFinder.common(mine, theirs) { look(mine, $0) }
+      let end = ProIntroFinder.common(mine, theirs) { look(mine, $0, $1, ticket) }
       guard end > 0 else { continue }
       // Behind the common part there may be a title of its own.
-      return mine.times[ProIntroFinder.end(mine, start: end) { look(mine, $0) }]
+      return mine.times[ProIntroFinder.end(mine, start: end) { look(mine, $0, $1, ticket) }]
     }
     return nil
   }
 
   /// Reads what is written there, and sees whether there is a person.
-  private static func look(_ film: ProPrelude, _ i: Int) -> ProIntroFinder.Sight {
+  private static func look(_ film: ProPrelude, _ i: Int, _ care: ProIntroFinder.Care, _ ticket: Ticket) -> ProIntroFinder.Sight {
     let w = film.width * ProPrelude.block, h = film.height * ProPrelude.block
-    guard let light = film.still(i), let source = CGDataProvider(data: Data(light) as CFData),
+    guard !ticket.off, let light = film.still(i), let source = CGDataProvider(data: Data(light) as CFData),
           let picture = CGImage(width: w, height: h, bitsPerComponent: 8, bitsPerPixel: 8, bytesPerRow: w, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.none.rawValue),
                                 provider: source, decode: nil, shouldInterpolate: true, intent: .defaultIntent) else { return .nothing }
-    let letters = VNRecognizeTextRequest(), faces = VNDetectFaceRectanglesRequest(), people = VNDetectHumanRectanglesRequest()
-    letters.recognitionLevel = .accurate
-    letters.usesLanguageCorrection = false
-    letters.minimumTextHeight = 0.015
-    try? VNImageRequestHandler(cgImage: picture, options: [:]).perform([letters, faces, people])
-    let read = letters.results ?? []
+    let handler = VNImageRequestHandler(cgImage: picture, options: [:])
+    func letters(_ exact: Bool) -> [VNRecognizedTextObservation] {
+      let request = VNRecognizeTextRequest()
+      request.recognitionLevel = exact ? .accurate : .fast
+      request.usesLanguageCorrection = false
+      request.minimumTextHeight = 0.015
+      try? handler.perform([request])
+      return request.results ?? []
+    }
     // Somewhere in the middle, a sign in the corner belongs to the film.
-    if read.contains(where: { $0.boundingBox.width > 0.2 && abs($0.boundingBox.midX - 0.5) < 0.25 && abs($0.boundingBox.midY - 0.5) < 0.3 && ProIntroFinder.isBrand($0.topCandidates(1).first?.string ?? "") }) { return .brand }
+    func isCentral(_ r: CGRect) -> Bool { r.width > 0.2 && abs(r.midX - 0.5) < 0.25 && abs(r.midY - 0.5) < 0.3 }
+    func brand(_ read: [VNRecognizedTextObservation]) -> Bool { read.contains { isCentral($0.boundingBox) && ProIntroFinder.isBrand($0.topCandidates(1).first?.string ?? "") } }
+    if care == .glance {
+      let quick = letters(false)
+      if brand(quick) { return .brand }
+      return quick.contains(where: { isCentral($0.boundingBox) }) && brand(letters(true)) ? .brand : .nothing
+    }
+    let read = care == .all ? letters(true) : []
+    if brand(read) { return .brand }
+    let faces = VNDetectFaceRectanglesRequest(), people = VNDetectHumanRectanglesRequest()
+    try? handler.perform([faces, people])
     if (faces.results ?? []).contains(where: { $0.confidence > 0.6 && $0.boundingBox.height > 0.08 }) { return .person }
     if (people.results ?? []).contains(where: { $0.confidence > 0.6 && $0.boundingBox.height > 0.2 }) { return .person }
     let words = read.compactMap { $0.topCandidates(1).first }.filter { $0.confidence >= 0.3 }

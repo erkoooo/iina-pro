@@ -179,9 +179,13 @@ enum ProIntroFinder {
     return false
   }
 
+  /// Looks at the picture with this number. The second value says how carefully: people only, a quick look at the letters, or everything.
+  enum Care { case people, glance, all }
+  typealias Look = (Int, Care) -> Sight
+
   /// The number of the first picture of the film itself, 0 without an intro.
   /// `start`: everything before it is known to be intro already.
-  static func end(_ film: ProPrelude, start: Int = 0, _ look: (Int) -> Sight) -> Int {
+  static func end(_ film: ProPrelude, start: Int = 0, _ look: Look) -> Int {
     let n = film.count
     guard n > 12 else { return start }
     // Twice, because the black bars are known only when the film has been found.
@@ -212,35 +216,33 @@ enum ProIntroFinder {
     }
     guard !cards.isEmpty else { return film.times[first] - film.times[start] >= 1 ? first : start }
     guard film.times[first] - film.times[start] >= 1.2 else { return start }
-    var writing = 0, clean = true, bare = true, person = false
+    var some = [Int]()
     let parts = min(6, cards.count)
     for part in 0..<parts {
       let low: Int = cards.count * part / parts, high: Int = cards.count * (part + 1) / parts
-      let some = cards[low..<high]
-      guard let best = some.max(by: { kinds[$0].edge < kinds[$1].edge }) else { continue }
-      switch look(best) {
-      case .brand: return first
-      case .person: person = true
-      case .writing: writing += 1
-      case .nothing: break
-      }
-      if kinds[best].flat < 0.9 { clean = false }
-      if kinds[best].flat < 0.94 { bare = false }
+      if let best = cards[low..<high].max(by: { kinds[$0].edge < kinds[$1].edge }) { some.append(best) }
     }
     // A small sign in front of nothing at all is never a person, even if it has a face.
-    if bare { return first }
-    if person { return plain() }
+    if some.allSatisfy({ kinds[$0].flat >= 0.94 }) { return first }
     // A logo without letters counts only in front of a perfectly even background.
-    return writing > 0 || clean ? first : plain()
+    let clean = some.allSatisfy { kinds[$0].flat >= 0.9 }
+    var writing = false, person = false
+    for one in some {
+      let sight = look(one, clean || writing ? .people : .all)
+      if sight == .brand { return first }
+      if sight == .writing { writing = true }
+      if sight == .person { person = true }
+    }
+    return !person && (writing || clean) ? first : plain()
   }
 
   /// A known name at the very beginning, whatever is behind it. The film begins at the next cut.
-  static func brand(_ film: ProPrelude, _ look: (Int) -> Sight) -> Int {
+  static func brand(_ film: ProPrelude, _ look: Look) -> Int {
     guard film.count > 12, let last = film.times.last else { return 0 }
     var seen: Int?, missed = 0
     for time in stride(from: 0.0, to: min(9, last), by: 0.5) {
       let i = film.index(time)
-      if !film.blank[i], look(i) == .brand { (seen, missed) = (i, 0) } else if seen != nil { missed += 1 }
+      if !film.blank[i], look(i, .glance) == .brand { (seen, missed) = (i, 0) } else if seen != nil { missed += 1 }
       if missed > 1 { break }
     }
     guard let from = seen else { return 0 }
@@ -360,7 +362,7 @@ enum ProIntroFinder {
   }
 
   /// Both begin with the same pictures and then become different films. The number of the first own picture of `a`, 0 without such an opening.
-  static func common(_ a: ProPrelude, _ b: ProPrelude, _ look: (Int) -> Sight) -> Int {
+  static func common(_ a: ProPrelude, _ b: ProPrelude, _ look: Look) -> Int {
     let i = head(a), j = head(b)
     guard isAlike(a, b) else { return 0 }
     let both: Double = min(length(a, i), length(b, j)), tenth = 0.1
@@ -391,7 +393,7 @@ enum ProIntroFinder {
     for part in 0..<8 {
       let at: Int = a.index(a.times[i] + time * (Double(part) + 0.6) / 8)
       if a.blank[at] { continue }
-      let sight = look(at)
+      let sight = look(at, .all)
       if sight == .writing || sight == .brand { return end }
     }
     return 0
