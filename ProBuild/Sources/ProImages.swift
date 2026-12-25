@@ -102,31 +102,37 @@ final class ProPicture {
 
 // MARK: - Transitions
 
+/// What the Movie Maker of the 2000s could do and everybody used: straight, even, with hard edges.
 enum ProEffect: String, CaseIterable {
-  case cube, star, spiral, page, blinds, board, pixel, fly, heart, waves, flash, blend
+  case blend, page, shatter, pixel, dissolve, spin, flip, heart, star, circle, board, blinds
 
   var title: String {
     switch self {
-    case .cube: return "Drehwürfel"
-    case .star: return "Sternblende"
-    case .spiral: return "Spirale"
-    case .page: return "Umblättern"
-    case .blinds: return "Jalousie"
-    case .board: return "Schachbrett"
-    case .pixel: return "Pixel"
-    case .fly: return "Wegfliegen"
-    case .heart: return "Herzblende"
-    case .waves: return "Wellen"
-    case .flash: return "Weißblitz"
     case .blend: return "Überblenden"
+    case .page: return "Umblättern"
+    case .shatter: return "Zersplittern"
+    case .pixel: return "Verpixeln"
+    case .dissolve: return "Auflösen"
+    case .spin: return "Drehen"
+    case .flip: return "Umdrehen"
+    case .heart: return "Herz"
+    case .star: return "Stern"
+    case .circle: return "Kreis"
+    case .board: return "Schachbrett"
+    case .blinds: return "Jalousie"
     }
   }
 
   /// Everything that needs calculation before the animation can start.
   func prepare(_ a: CGImage, _ b: CGImage) -> [CGImage] {
-    guard self == .pixel else { return [] }
-    let steps = [120, 72, 44, 28, 18]
-    return [a] + steps.compactMap { Self.coarse(a, $0) } + steps.reversed().compactMap { Self.coarse(b, $0) } + [b]
+    switch self {
+    case .pixel:
+      let steps = [128, 80, 52, 34, 22, 14]
+      return [a] + steps.compactMap { Self.coarse(a, $0) } + steps.reversed().compactMap { Self.coarse(b, $0) } + [b]
+    case .dissolve: return Self.grains(Double(a.height) / Double(a.width))
+    case .shatter: return Self.shards(Double(a.height) / Double(a.width)).compactMap { Self.piece(a, $0) }
+    default: return []
+    }
   }
 
   private static func coarse(_ image: CGImage, _ columns: Int) -> CGImage? {
@@ -135,6 +141,71 @@ enum ProEffect: String, CaseIterable {
                             bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
     c.interpolationQuality = .medium
     c.draw(image, in: CGRect(x: 0, y: 0, width: columns, height: rows))
+    return c.makeImage()
+  }
+
+  /// Masks in which more and more small blocks are filled, in an order that looks like chance.
+  private static func grains(_ ratio: Double) -> [CGImage] {
+    let columns = 80, rows = max(8, Int((80 * ratio).rounded())), count = columns * rows, steps = 24
+    var order = Array(0..<count), seed: UInt64 = 2006
+    for i in stride(from: count - 1, to: 0, by: -1) {
+      seed = seed &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+      order.swapAt(i, Int((seed >> 33) % UInt64(i + 1)))
+    }
+    var dots = [UInt8](repeating: 0, count: count * 4), filled = 0
+    var list = [CGImage]()
+    for step in 1...steps {
+      while filled < count * step / steps { dots[order[filled] * 4 + 3] = 255; filled += 1 }
+      guard let data = CGDataProvider(data: Data(dots) as CFData),
+            let image = CGImage(width: columns, height: rows, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: columns * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!,
+                                bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue), provider: data, decode: nil, shouldInterpolate: false, intent: .defaultIntent) else { return [] }
+      list.append(image)
+    }
+    return list
+  }
+
+  /// Crooked triangles that fill the picture. Everything between 0 and 1, always the same ones.
+  private static func shards(_ ratio: Double) -> [[CGPoint]] {
+    let columns = 8, rows = max(3, min(12, Int((8 * ratio).rounded())))
+    var seed: UInt64 = 7
+    func chance() -> Double {
+      seed = seed &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
+      return Double(seed >> 33) / Double(UInt64(1) << 31) - 0.5
+    }
+    var points = [[CGPoint]]()
+    for y in 0...rows {
+      var line = [CGPoint]()
+      for x in 0...columns {
+        let dx = x == 0 || x == columns ? 0 : chance() * 0.7, dy = y == 0 || y == rows ? 0 : chance() * 0.7
+        line.append(CGPoint(x: (Double(x) + dx) / Double(columns), y: (Double(y) + dy) / Double(rows)))
+      }
+      points.append(line)
+    }
+    var list = [[CGPoint]]()
+    for y in 0..<rows {
+      for x in 0..<columns {
+        let p = points[y][x], q = points[y][x + 1], r = points[y + 1][x + 1], s = points[y + 1][x]
+        if (x + y) % 2 == 0 { list.append([p, q, r]); list.append([p, r, s]) } else { list.append([p, q, s]); list.append([q, r, s]) }
+      }
+    }
+    return list
+  }
+
+  private static func frame(_ shard: [CGPoint]) -> CGRect {
+    let xs = shard.map { $0.x }, ys = shard.map { $0.y }
+    return CGRect(x: xs.min()!, y: ys.min()!, width: xs.max()! - xs.min()!, height: ys.max()! - ys.min()!)
+  }
+
+  private static func piece(_ image: CGImage, _ shard: [CGPoint]) -> CGImage? {
+    let w = CGFloat(image.width), h = CGFloat(image.height), f = frame(shard)
+    guard let c = CGContext(data: nil, width: max(1, Int((f.width * w).rounded(.up))), height: max(1, Int((f.height * h).rounded(.up))), bitsPerComponent: 8, bytesPerRow: 0,
+                            space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return nil }
+    c.translateBy(x: -f.minX * w, y: -f.minY * h)
+    c.beginPath()
+    c.addLines(between: shard.map { CGPoint(x: $0.x * w, y: $0.y * h) })
+    c.closePath()
+    c.clip()
+    c.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
     return c.makeImage()
   }
 
@@ -149,68 +220,127 @@ enum ProEffect: String, CaseIterable {
       layer.contentsGravity = .resize
       return layer
     }
-    func move(_ layer: CALayer, _ path: String, _ values: [Any], delay: Double = 0, length: Double? = nil, times: [NSNumber]? = nil,
-              curve: CAMediaTimingFunctionName = .easeInEaseOut, steps: Bool = false) {
+    func move(_ layer: CALayer, _ path: String, _ values: [Any], delay: Double = 0, length: Double? = nil, times: [NSNumber]? = nil, steps: Bool = false) {
       let m = CAKeyframeAnimation(keyPath: path)
       m.values = values.map { value in (value as? CATransform3D).map { NSValue(caTransform3D: $0) } ?? value }
       m.keyTimes = times
       m.duration = length ?? time
       m.beginTime = CACurrentMediaTime() + delay
-      m.timingFunction = CAMediaTimingFunction(name: curve)
+      m.timingFunction = CAMediaTimingFunction(name: .linear)
       if steps { m.calculationMode = .discrete }
       m.fillMode = .both
       m.isRemovedOnCompletion = false
       layer.add(m, forKey: path)
     }
+    func even(_ count: Int) -> [NSNumber] { (0...count).map { NSNumber(value: Double($0) / Double(count)) } }
     let a = sheet(from), b = sheet(to)
     CATransaction.begin()
     CATransaction.setDisableActions(true)
     CATransaction.setCompletionBlock(done)
 
-    func opening(_ path: CGPath, _ size: CGFloat, turn: CGFloat) {
+    func opening(_ path: CGPath, _ size: CGFloat) {
       let mask = CAShapeLayer()
       mask.path = path
       mask.position = middle
-      let steps = (0...24).map { i -> CATransform3D in
-        let t = CGFloat(i) / 24
-        return CATransform3DRotate(CATransform3DMakeScale(max(0.001, size * t * t), max(0.001, size * t * t), 1), turn * (1 - t), 0, 0, 1)
-      }
       b.mask = mask
       stage.addSublayer(a)
       stage.addSublayer(b)
-      move(mask, "transform", steps, curve: .linear)
+      move(mask, "transform.scale", [0.001, size])
     }
 
     switch self {
-    case .cube:
-      let cube = CATransformLayer()
-      cube.frame = box
-      a.isDoubleSided = false
-      b.isDoubleSided = false
-      a.transform = CATransform3DMakeTranslation(0, 0, w / 2)
-      b.transform = CATransform3DTranslate(CATransform3DMakeRotation(.pi / 2, 0, 1, 0), 0, 0, w / 2)
-      cube.addSublayer(a)
-      cube.addSublayer(b)
-      var view = CATransform3DIdentity
-      view.m34 = -1 / (w * 2.2)
-      stage.sublayerTransform = view
-      stage.addSublayer(cube)
-      let steps = (0...30).map { i -> CATransform3D in
-        let t = CGFloat(i) / 30
-        let back = -w / 2 - sin(t * .pi) * w * 0.12
-        return CATransform3DRotate(CATransform3DMakeTranslation(0, 0, back), -.pi / 2 * t, 0, 1, 0)
-      }
-      move(cube, "transform", steps)
+    case .blend:
+      stage.addSublayer(a)
+      stage.addSublayer(b)
+      move(b, "opacity", [0, 1])
 
-    case .star:
-      let path = CGMutablePath()
-      for i in 0..<10 {
-        let r: CGFloat = i % 2 == 0 ? 1 : 0.42, t = CGFloat(i) * .pi / 5 + .pi / 2
-        let p = CGPoint(x: cos(t) * r, y: sin(t) * r)
-        i == 0 ? path.move(to: p) : path.addLine(to: p)
+    case .page:
+      // The lower right corner is taken and pulled to the upper left.
+      let lean = atan2(h, w) * 0.9, roll = max(40, diagonal * 0.09), long = diagonal * 3
+      let mask = CALayer(), shade = CAGradientLayer(), tube = CAGradientLayer()
+      mask.backgroundColor = CGColor(gray: 0, alpha: 1)
+      mask.bounds = CGRect(x: 0, y: 0, width: diagonal * 2, height: long)
+      mask.anchorPoint = CGPoint(x: 1, y: 0.5)
+      mask.transform = CATransform3DMakeRotation(-lean, 0, 0, 1)
+      a.mask = mask
+      for layer in [shade, tube] {
+        layer.startPoint = CGPoint(x: 0, y: 0.5)
+        layer.endPoint = CGPoint(x: 1, y: 0.5)
+        layer.anchorPoint = CGPoint(x: 0, y: 0.5)
+        layer.transform = mask.transform
       }
-      path.closeSubpath()
-      opening(path, diagonal / 2 / 0.32, turn: 1.2)
+      shade.bounds = CGRect(x: 0, y: 0, width: roll * 2, height: long)
+      shade.colors = [CGColor(gray: 0, alpha: 0.5), CGColor(gray: 0, alpha: 0)]
+      tube.bounds = CGRect(x: 0, y: 0, width: roll, height: long)
+      tube.colors = [0.5, 0.75, 1, 0.95, 0.7, 0.45].map { CGColor(gray: $0, alpha: 1) }
+      let way = w * cos(lean) + h * sin(lean) + roll * 3
+      let start = CGPoint(x: w + 1, y: 0), stop = CGPoint(x: w - cos(lean) * way, y: sin(lean) * way)
+      [b, a, shade, tube].forEach { stage.addSublayer($0) }
+      for layer in [mask, shade, tube] { move(layer, "position", [NSValue(point: start), NSValue(point: stop)]) }
+
+    case .shatter:
+      let shards = Self.shards(Double(from.height) / Double(from.width))
+      stage.addSublayer(b)
+      guard extra.count == shards.count else { stage.addSublayer(a); move(a, "opacity", [1, 0]); break }
+      var view = CATransform3DIdentity
+      view.m34 = -1 / (diagonal * 1.4)
+      stage.sublayerTransform = view
+      for (i, shard) in shards.enumerated() {
+        let f = Self.frame(shard), part = CALayer()
+        part.contents = extra[i]
+        part.frame = CGRect(x: f.minX * w, y: f.minY * h, width: f.width * w, height: f.height * h)
+        // In front of the new picture, also while it turns.
+        part.zPosition = 1
+        stage.addSublayer(part)
+        let out = CGPoint(x: f.midX - 0.5, y: f.midY - 0.5), wild: CGFloat = CGFloat((i * 37) % 17) / 17 - 0.5, turn: CGFloat = 2.4 + CGFloat((i * 53) % 13) / 5
+        let side: CGFloat = (out.x * 1.5 + wild * 0.5) * w, up: CGFloat = (out.y * 0.9 + 0.25) * h, fall: CGFloat = 1.7 * h, near: CGFloat = diagonal * 0.35
+        let steps = (0...16).map { k -> CATransform3D in
+          let t = CGFloat(k) / 16
+          let y: CGFloat = up * t - fall * t * t
+          let shift = CATransform3DMakeTranslation(side * t, y, near * t)
+          return CATransform3DRotate(shift, turn * t, wild, out.x + 0.3, wild * 0.6 + 0.2)
+        }
+        move(part, "transform", steps)
+      }
+
+    case .pixel:
+      a.magnificationFilter = .nearest
+      stage.addSublayer(a)
+      let frames = extra.count > 2 ? extra : [from, to]
+      move(a, "contents", frames, times: even(frames.count), steps: true)
+
+    case .dissolve:
+      stage.addSublayer(a)
+      stage.addSublayer(b)
+      guard !extra.isEmpty else { move(b, "opacity", [0, 1]); break }
+      let mask = CALayer()
+      mask.frame = box
+      mask.contentsGravity = .resize
+      mask.magnificationFilter = .nearest
+      b.mask = mask
+      move(mask, "contents", extra, times: even(extra.count), steps: true)
+
+    case .spin:
+      stage.addSublayer(a)
+      stage.addSublayer(b)
+      move(b, "transform", (0...32).map { i -> CATransform3D in
+        let t = CGFloat(i) / 32, s = max(0.001, t)
+        return CATransform3DRotate(CATransform3DMakeScale(s, s, 1), -2 * .pi * (1 - t), 0, 0, 1)
+      })
+
+    case .flip:
+      var view = CATransform3DIdentity
+      view.m34 = -1 / (w * 2.5)
+      stage.sublayerTransform = view
+      for (layer, begin) in [(a, CGFloat(0)), (b, -CGFloat.pi)] {
+        layer.isDoubleSided = false
+        stage.addSublayer(layer)
+        // Half a picture must not come out of the screen, so it goes back a little in the middle.
+        move(layer, "transform", (0...32).map { i -> CATransform3D in
+          let t = CGFloat(i) / 32
+          return CATransform3DRotate(CATransform3DMakeTranslation(0, 0, -sin(t * .pi) * w * 0.5), begin + .pi * t, 0, 1, 0)
+        })
+      }
 
     case .heart:
       let path = CGMutablePath()
@@ -218,55 +348,42 @@ enum ProEffect: String, CaseIterable {
       path.addCurve(to: CGPoint(x: 0, y: 0.55), control1: CGPoint(x: -1.9, y: 0.35), control2: CGPoint(x: -0.75, y: 1.5))
       path.addCurve(to: CGPoint(x: 0, y: -1), control1: CGPoint(x: 0.75, y: 1.5), control2: CGPoint(x: 1.9, y: 0.35))
       path.closeSubpath()
-      opening(path, diagonal / 2 / 0.4, turn: 0)
+      opening(path, diagonal / 2 / 0.4)
 
-    case .spiral:
-      let turns: CGFloat = 5, reach = diagonal / 2 * 1.08, path = CGMutablePath()
-      for i in 0...600 {
-        let t = CGFloat(i) / 600, angle = t * turns * 2 * .pi, r = reach * t
-        let p = CGPoint(x: middle.x + cos(angle) * r, y: middle.y + sin(angle) * r)
+    case .star:
+      let path = CGMutablePath()
+      for i in 0..<10 {
+        let r: CGFloat = i % 2 == 0 ? 1 : 0.4, t = CGFloat(i) * .pi / 5 + .pi / 2
+        let p = CGPoint(x: cos(t) * r, y: sin(t) * r)
         i == 0 ? path.move(to: p) : path.addLine(to: p)
       }
-      let mask = CAShapeLayer()
+      path.closeSubpath()
+      opening(path, diagonal / 2 / 0.31)
+
+    case .circle: opening(CGPath(ellipseIn: CGRect(x: -1, y: -1, width: 2, height: 2), transform: nil), diagonal / 2)
+
+    case .board:
+      // First one half of the squares, then the other, each of them from left to right.
+      let columns = 8, rows = max(3, Int((8 * h / w).rounded())), mask = CALayer()
       mask.frame = box
-      mask.path = path
-      mask.fillColor = nil
-      mask.strokeColor = CGColor(gray: 0, alpha: 1)
-      mask.lineWidth = reach / turns * 1.35
-      mask.lineJoin = .round
+      let cw = w / CGFloat(columns), ch = h / CGFloat(rows)
+      for y in 0..<rows {
+        for x in 0..<columns {
+          let cell = CALayer()
+          cell.backgroundColor = CGColor(gray: 0, alpha: 1)
+          cell.anchorPoint = CGPoint(x: 0, y: 0.5)
+          cell.bounds = CGRect(x: 0, y: 0, width: cw + 1, height: ch + 1)
+          cell.position = CGPoint(x: CGFloat(x) * cw - 0.5, y: (CGFloat(y) + 0.5) * ch)
+          mask.addSublayer(cell)
+          move(cell, "transform.scale.x", [0.001, 1], delay: (x + y) % 2 == 0 ? 0 : time / 2, length: time / 2)
+        }
+      }
       b.mask = mask
       stage.addSublayer(a)
       stage.addSublayer(b)
-      move(mask, "strokeEnd", [0, 1])
-
-    case .page:
-      let lean: CGFloat = 0.32, roll = max(40, w * 0.11), wide = diagonal * 1.6
-      let mask = CALayer()
-      mask.backgroundColor = CGColor(gray: 0, alpha: 1)
-      mask.bounds = CGRect(x: 0, y: 0, width: wide, height: diagonal * 2)
-      mask.anchorPoint = CGPoint(x: 1, y: 0.5)
-      mask.transform = CATransform3DMakeRotation(-lean, 0, 0, 1)
-      a.mask = mask
-      let shade = CAGradientLayer(), tube = CAGradientLayer()
-      for layer in [shade, tube] {
-        layer.startPoint = CGPoint(x: 0, y: 0.5)
-        layer.endPoint = CGPoint(x: 1, y: 0.5)
-        layer.anchorPoint = CGPoint(x: 0, y: 0.5)
-        layer.transform = mask.transform
-      }
-      shade.bounds = CGRect(x: 0, y: 0, width: roll * 2, height: diagonal * 2)
-      shade.colors = [CGColor(gray: 0, alpha: 0.55), CGColor(gray: 0, alpha: 0)]
-      tube.bounds = CGRect(x: 0, y: 0, width: roll, height: diagonal * 2)
-      tube.colors = [0.55, 0.78, 1, 0.93, 0.62, 0.4].map { CGColor(gray: $0, alpha: 1) }
-      let start = CGPoint(x: w + h * tan(lean) / 2 + 2, y: middle.y), stop = CGPoint(x: -h * tan(lean) / 2 - roll * 3, y: middle.y)
-      stage.addSublayer(b)
-      stage.addSublayer(a)
-      stage.addSublayer(shade)
-      stage.addSublayer(tube)
-      for layer in [mask, shade, tube] { move(layer, "position", [NSValue(point: start), NSValue(point: stop)]) }
 
     case .blinds:
-      let count = 12, step = h / CGFloat(count), mask = CALayer()
+      let count = 8, step = h / CGFloat(count), mask = CALayer()
       mask.frame = box
       for i in 0..<count {
         let bar = CALayer()
@@ -275,86 +392,11 @@ enum ProEffect: String, CaseIterable {
         bar.bounds = CGRect(x: 0, y: 0, width: w, height: step + 1)
         bar.position = CGPoint(x: middle.x, y: h - CGFloat(i) * step + 0.5)
         mask.addSublayer(bar)
-        move(bar, "transform.scale.y", [0.001, 1], delay: time * 0.3 * Double(i) / Double(count), length: time * 0.7)
+        move(bar, "transform.scale.y", [0.001, 1])
       }
       b.mask = mask
       stage.addSublayer(a)
       stage.addSublayer(b)
-
-    case .board:
-      let columns = 12, rows = max(4, Int((12 * h / w).rounded())), mask = CALayer()
-      mask.frame = box
-      let cw = w / CGFloat(columns), ch = h / CGFloat(rows)
-      for y in 0..<rows {
-        for x in 0..<columns {
-          let cell = CALayer()
-          cell.backgroundColor = CGColor(gray: 0, alpha: 1)
-          cell.frame = CGRect(x: CGFloat(x) * cw - 0.5, y: CGFloat(y) * ch - 0.5, width: cw + 1, height: ch + 1)
-          mask.addSublayer(cell)
-          let wave = Double(x + y) / Double(columns + rows) * 0.35 + ((x + y) % 2 == 0 ? 0 : 0.35)
-          move(cell, "transform.scale", [0.001, 1], delay: time * wave, length: time * 0.3)
-        }
-      }
-      b.mask = mask
-      stage.addSublayer(a)
-      stage.addSublayer(b)
-
-    case .pixel:
-      a.magnificationFilter = .nearest
-      stage.addSublayer(a)
-      let frames = extra.count > 2 ? extra : [from, to]
-      move(a, "contents", frames, times: (0...frames.count).map { NSNumber(value: Double($0) / Double(frames.count)) }, curve: .linear, steps: true)
-
-    case .fly:
-      a.shadowOpacity = 0.6
-      a.shadowRadius = 18
-      stage.addSublayer(b)
-      stage.addSublayer(a)
-      let steps = (0...24).map { i -> CATransform3D in
-        let t = CGFloat(i) / 24, s = 1 - 0.93 * t
-        let shift = CATransform3DMakeTranslation(t * t * w * 0.75, sin(t * 2.2) * h * 0.55, 0)
-        return CATransform3DScale(CATransform3DRotate(shift, -t * 5.2, 0, 0, 1), s, s, 1)
-      }
-      move(a, "transform", steps, curve: .easeIn)
-
-    case .waves:
-      let count = 48, step = h / CGFloat(count)
-      stage.addSublayer(a)
-      stage.addSublayer(b)
-      move(b, "opacity", [0, 1])
-      for (image, fades) in [(from, [1, 0.9, 0, 0]), (to, [0, 0.2, 1, 1])] {
-        let group = CALayer()
-        group.frame = box
-        stage.addSublayer(group)
-        move(group, "opacity", fades)
-        for i in 0..<count {
-          let strip = CALayer(), y = CGFloat(i) * step
-          strip.contents = image
-          strip.contentsRect = CGRect(x: 0, y: 1 - CGFloat(i + 1) / CGFloat(count), width: 1, height: 1 / CGFloat(count))
-          strip.frame = CGRect(x: 0, y: y, width: w, height: step + 0.5)
-          group.addSublayer(strip)
-          let sway = (0...24).map { k -> CGFloat in
-            let t = CGFloat(k) / 24
-            return sin(t * .pi) * w * 0.05 * sin(CGFloat(i) * 0.42 + t * 14)
-          }
-          move(strip, "transform.translation.x", sway, curve: .linear)
-        }
-      }
-
-    case .flash:
-      let light = CALayer()
-      light.frame = box
-      light.backgroundColor = CGColor(gray: 1, alpha: 1)
-      stage.addSublayer(a)
-      stage.addSublayer(b)
-      stage.addSublayer(light)
-      move(b, "opacity", [0, 0, 1, 1], times: [0, 0.4, 0.45, 1], curve: .linear)
-      move(light, "opacity", [0, 1, 1, 0], times: [0, 0.3, 0.5, 1], curve: .linear)
-
-    case .blend:
-      stage.addSublayer(a)
-      stage.addSublayer(b)
-      move(b, "opacity", [0, 1])
     }
     CATransaction.commit()
   }
@@ -1290,7 +1332,7 @@ final class ProImageWindow: NSObject, NSWindowDelegate {
     guard window.isVisible, !window.isMiniaturized, settled else { schedule(); return }
     let one = ProShow.next(after: effect)
     effect = one
-    let length = min(1.2, stay * 0.6)
+    let length = min(1.5, stay * 0.6)
     // The next change is counted from here, so the music and the pictures stay together.
     schedule()
     load((index + 1) % list.count, effect: one, time: length)

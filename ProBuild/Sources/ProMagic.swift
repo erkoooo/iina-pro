@@ -489,7 +489,6 @@ final class ProMagicMenu: NSObject, NSMenuDelegate {
       holo.isEnabled = film
       holo.state = now != nil ? .on : .off
       menu.addItem(holo)
-      add(menu, "Magnet-Fenster", on: ProMagnet.on) { ProMagnet.on.toggle() }
       let wipe = NSMenuItem(title: "Wisch-Vergleich", action: nil, keyEquivalent: ""), others = NSMenu(title: "Wisch-Vergleich")
       others.autoenablesItems = false
       ProWipe.fill(others, p)

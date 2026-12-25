@@ -84,23 +84,11 @@ holo_() { ev "click menu item \"$1\" of menu 1 of menu item \"Hologramm\" of men
 e_holo() {
   echo "== 1.5: Hologramm"
   t backdrop 170 & sleep 1.5; opened "$(fx frau.mp4 holo)"; type_ L "command down, shift down" 0.3; place 500 200 768 432; box holo >/dev/null; home; t wins "IINA Pro"; holo_ Schatten 25; t wins "IINA Pro"; shot h-schatten 1100
-  for s in Pur Lichtkante Hologramm; do holo_ "$s" 1.5; shot "h-$s" 1100; done; want "Haken" "$(ticks Fenster)" "Hologramm, Magnet-Fenster"
+  for s in Pur Lichtkante Hologramm; do holo_ "$s" 1.5; shot "h-$s" 1100; done; want "Haken" "$(ticks Fenster)" "Hologramm"
   read -r HX HY HW HHH _ <<< "$(t wins "IINA Pro" | sort -k3 -n | tail -1)"; echo "Hologramm $HX $HY $HW $HHH"; CX=$((HX+HW/2)); CY=$((HY+HHH*6/10))
   t scroll $CX $CY 4; sleep 1; t wins "IINA Pro"; shot h-groesser 900; t drag $CX $CY $((CX-200)) $((CY-40)); sleep 1; t wins "IINA Pro"; shot h-geschoben 900
   t right $((CX-200)) $((CY-40)); sleep 1; screencapture -x "$OUT/h1.png"; sleep 0.8; screencapture -x "$OUT/h2.png"; echo "nach Rechtsklick, zwei Fotos: $(t compare "$OUT/h1.png" "$OUT/h2.png")"
   t double $((CX-200)) $((CY-40)); sleep 1.5; t wins "IINA Pro"; shot h-normal 900; wait $!; closed; fresh
-}
-
-e_magnet() {
-  echo "== 1.5: Magnet-Fenster"
-  opened "$(fx frau.mp4 links)"; type_ L "command down, shift down" 0.3; ev 'set size of window 1 to {500, 281}'; ev 'set position of window 1 to {120, 200}'; opened "$(fx gehen.mp4 rechts)"; type_ L "command down, shift down" 0.3; ev 'set size of window 1 to {640, 360}'; ev 'set position of window 1 to {760, 260}'; sleep 1; t wins "IINA Pro"
-  read -r X Y WW HH <<< "$(t win rechts)"; t drag $((X+320)) $((Y+150)) $((X+320-128)) $((Y+150-40)); sleep 1.5; t wins "IINA Pro"; shot n-zusammen 900
-  read -r AX AY AW AH _ <<< "$(t win links)"; read -r BX BY BW BH _ <<< "$(t win rechts)"; [ "$BX" = $((AX+AW)) ] && [ "$BH" = "$AH" ] && [ "$BY" = "$AY" ] && good "kleben zusammen, gleich hoch" || bad "kleben nicht: $AX $AY $AW $AH / $BX $BY $BW $BH"
-  # Only the lower half, at the top the app writes what it does.
-  moves_() { local r="$1,$(($2+$4/2)),$3,$(($4/2-4))"; screencapture -x -R"$r" /tmp/m1.png; sleep 0.7; screencapture -x -R"$r" /tmp/m2.png; [[ "$(t compare /tmp/m1.png /tmp/m2.png)" == "Mittel 0.0"* ]] && echo steht || echo läuft; }
-  echo "links $(moves_ $AX $AY $AW $AH) / rechts $(moves_ $BX $BY $BW $BH)"; key 49 "" 0.8; echo "nach der Leertaste: links $(moves_ $AX $AY $AW $AH) / rechts $(moves_ $BX $BY $BW $BH)"; key 49 "" 0.8; echo "nach der Leertaste: links $(moves_ $AX $AY $AW $AH) / rechts $(moves_ $BX $BY $BW $BH)"
-  t drag $((BX+200)) $((BY+100)) $((BX+500)) $((BY+260)); sleep 1; t wins "IINA Pro"; key 49 "" 0.8; echo "getrennt, nach der Leertaste: links $(moves_ $AX $AY $AW $AH)"
-  magic Fenster Magnet-Fenster 1; want "ausgeschaltet" "$(ticks Fenster)" ""; magic Fenster Magnet-Fenster 1; want "wieder an" "$(ticks Fenster)" "Magnet-Fenster"; closed; closed; fresh
 }
 
 # The panel for files of the system hangs on some of these machines, so everything here goes without it.
@@ -108,9 +96,9 @@ wipe_() { ev "click menu item \"$1\" of menu 1 of menu item \"Wisch-Vergleich\" 
 e_wisch() {
   echo "== 1.5: Wisch-Vergleich"
   opened "$(fx frau.mp4 neben)"; key 49 "" 0.4; ev 'set position of window 1 to {1100, 640}'; opened "$(fx gehen.mp4 wisch)"; place 260 140 768 432; box wisch >/dev/null; type_ L "command down, shift down" 0.3
-  ev "get name of every menu item of menu 1 of menu item \"Wisch-Vergleich\" of menu 1 of menu item \"Fenster\" of $ROOT_"; wipe_ neben.mp4; home; shot v-halb 1000; want "Haken" "$(ticks Fenster)" "Magnet-Fenster, Wisch-Vergleich"
+  ev "get name of every menu item of menu 1 of menu item \"Wisch-Vergleich\" of menu 1 of menu item \"Fenster\" of $ROOT_"; wipe_ neben.mp4; home; shot v-halb 1000; want "Haken" "$(ticks Fenster)" "Wisch-Vergleich"
   t drag $((X+WW/2)) $((Y+200)) $((X+WW/4)) $((Y+200)); sleep 0.6; home; box wisch; view v-viertel; pic v-viertel 760 65; t drag $((X+WW/4)) $((Y+200)) $((X+WW*3/4)) $((Y+200)); sleep 0.6; home; view v-dreiviertel; pic v-dreiviertel 760 65
-  key 49 "" 0.8; view v-pause; key 124 "" 1.5; view v-sprung; echo "Pause gegen Sprung: $(t compare "$OUT/v-pause.png" "$OUT/v-sprung.png")"; pic v-pause 500; pic v-sprung 760 65; type_ f "" 2; shot v-gross 700; type_ f "" 2; wipe_ Aus 1; view v-aus; pic v-aus 500; want "Haken weg" "$(ticks Fenster)" "Magnet-Fenster"; closed; closed; fresh
+  key 49 "" 0.8; view v-pause; key 124 "" 1.5; view v-sprung; echo "Pause gegen Sprung: $(t compare "$OUT/v-pause.png" "$OUT/v-sprung.png")"; pic v-pause 500; pic v-sprung 760 65; type_ f "" 2; shot v-gross 700; type_ f "" 2; wipe_ Aus 1; view v-aus; pic v-aus 500; want "Haken weg" "$(ticks Fenster)" ""; closed; closed; fresh
 }
 
 e_clips() {
@@ -140,4 +128,4 @@ e_sichern() {
   opened "$(new h264.mkv s-mkv.mkv)"; magic Bild "Fernseher Look"; type_ e "command down" 2; saved_ 's-mkv*.mp4' 60; ls -la "$K"; closed; fresh
 }
 
-case "$TITLE" in *"[nur"*) for i in bild fein merken glatt 3d holo magnet wisch clips takt sichern; do case "$TITLE" in *"[nur $i]"*) e_$i;; esac; done;; *) e_bild; e_fein; e_merken; e_glatt; e_3d; e_holo; e_magnet; e_wisch; e_clips; e_takt; e_sichern;; esac
+case "$TITLE" in *"[nur"*) for i in bild fein merken glatt 3d holo wisch clips takt sichern; do case "$TITLE" in *"[nur $i]"*) e_$i;; esac; done;; *) e_bild; e_fein; e_merken; e_glatt; e_3d; e_holo; e_wisch; e_clips; e_takt; e_sichern;; esac

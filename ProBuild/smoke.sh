@@ -178,9 +178,9 @@ low; t click $((R-76)) $B; sleep 0.8; shot 36-dauer 700; key 53
 home; warm "Bild steht still"
 fresh
 SONGS=$(python3 -c "import json,binascii;print(binascii.hexlify(json.dumps([{'path':'$W/ton.wav','on':True},{'path':'$W/ton2.wav','on':True}]).encode()).decode())")
-defaults write $ID ProShowSongs -data "$SONGS"; defaults write $ID ProShowSeconds -float 2; defaults write $ID ProShowEffects -array cube
+defaults write $ID ProShowSongs -data "$SONGS"; defaults write $ID ProShowSeconds -float 2; defaults write $ID ProShowEffects -array flip
 open -a "$APP" "$W/bilder/bild 1.jpg"; sleep 6; box bild; low; t click $((X+WW-28)) $((Y+HH+22)); sleep 0.8; shot 38-lieder 700; key 53; home
-for e in cube star spiral page blinds board pixel fly heart waves flash blend; do
+for e in blend page shatter pixel dissolve spin flip heart star circle board blinds; do
   defaults write $ID ProShowEffects -array $e; sleep 0.4; key 49 "" 0.1; sleep 2.15; read -r X Y WW HH <<< "$(t win | head -1 | cut -d' ' -f1-4)"; part "39-$e" "$X,$Y,$WW,$HH" 300; key 49 "" 0.4
 done
 defaults write $ID ProShowEffects -array; defaults write $ID ProShowSeconds -float 0; key 49 "" 9; warm "Diashow"; shot 40-diashow 700; key 49 "" 1

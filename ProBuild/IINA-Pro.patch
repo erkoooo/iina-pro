@@ -226,7 +226,7 @@ index 46752d0..ecc3269 100644
    }
  
 diff --git a/iina/AppDelegate.swift b/iina/AppDelegate.swift
-index b391c1f..1902918 100644
+index b391c1f..7c10c8e 100644
 --- a/iina/AppDelegate.swift
 +++ b/iina/AppDelegate.swift
 @@ -1,3 +1,4 @@
@@ -282,20 +282,19 @@ index b391c1f..1902918 100644
        var hasError = false
        Logger.log("Installing default plugins")
        if let pluginPath = Bundle.main.resourcePath?.appending("/plugins"),
-@@ -341,6 +337,12 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
+@@ -341,6 +337,11 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
      NSApp.isAutomaticCustomizeTouchBarMenuItemEnabled = false
      NSWindow.allowsAutomaticWindowTabbing = false
  
 +    ProSessions.shared.install()
 +    ProFiles.shared.install()
-+    ProMagnet.shared.install()
 +    ProLinks.shared.start()
 +    ProTrim.menus()
 +    ProTrim.clean()
      JavascriptPlugin.loadGlobalInstances()
  
      let mpv = PlayerCore.active.mpv!
-@@ -401,6 +403,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
+@@ -401,6 +402,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
      NSRunningApplication.current.activate(options: [.activateIgnoringOtherApps, .activateAllWindows])
  
      NSApplication.shared.servicesProvider = self
@@ -303,7 +302,7 @@ index b391c1f..1902918 100644
  
      AppDelegate.shared.menuController?.updatePluginMenu()
    }
-@@ -408,7 +411,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
+@@ -408,7 +410,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
    /** Show welcome window if `application(_:openFile:)` wasn't called, i.e. launched normally. */
    @objc
    func checkForShowingInitialWindow() {
@@ -312,7 +311,7 @@ index b391c1f..1902918 100644
        showWelcomeWindow()
      }
    }
-@@ -449,6 +452,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
+@@ -449,6 +451,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
      // If the user has not enabled the setting then no need to check anything else.
      guard Preference.bool(for: .quitWhenNoOpenedWindow) else { return false }
@@ -320,7 +319,7 @@ index b391c1f..1902918 100644
      let player = PlayerCore.active
      guard !player.info.state.active else { return false }
      guard player.mainWindow.loaded || player.initialWindow.loaded else { return false }
-@@ -457,7 +461,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
+@@ -457,7 +460,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
  
    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
      Logger.log("App should terminate")
@@ -331,7 +330,7 @@ index b391c1f..1902918 100644
  
      // Normally termination happens fast enough that the user does not have time to initiate
      // additional actions, however to be sure shutdown further input from the user.
-@@ -774,6 +781,15 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
+@@ -774,6 +780,15 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
      }
    }
  
@@ -347,7 +346,7 @@ index b391c1f..1902918 100644
    // MARK: - Dock menu
  
    func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
-@@ -829,7 +845,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
+@@ -829,7 +844,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
        return
      }
      
@@ -356,7 +355,7 @@ index b391c1f..1902918 100644
        // try to open the URL directly
        PlayerCore.activeOrNewForMenuAction(isAlternative: false).openURLString(url)
        return
-@@ -838,6 +854,12 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
+@@ -838,6 +853,12 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
      // handle url scheme
      guard let host = parsed.host else { return }
  
@@ -369,7 +368,7 @@ index b391c1f..1902918 100644
      if host == "open" || host == "weblink" {
        // open a file or link
        guard let queries = parsed.queryItems else { return }
-@@ -900,6 +922,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
+@@ -900,6 +921,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
      panel.canChooseFiles = true
      panel.canChooseDirectories = true
      panel.allowsMultipleSelection = true
@@ -377,7 +376,7 @@ index b391c1f..1902918 100644
      if panel.runModal() == .OK {
        if Preference.bool(for: .recordRecentFiles) {
          for url in panel.urls {
-@@ -907,7 +930,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
+@@ -907,7 +929,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
          }
        }
        let isAlternative = (sender as? NSMenuItem)?.tag == AlternativeMenuItemTag
@@ -386,7 +385,7 @@ index b391c1f..1902918 100644
          Utility.showAlert("nothing_to_open")
        }
      }
-@@ -983,6 +1006,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
+@@ -983,6 +1005,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
  
    private func registerUserDefaultValues() {
      UserDefaults.standard.register(defaults: [String: Any](uniqueKeysWithValues: Preference.defaultPreference.map { ($0.0.rawValue, $0.1) }))
@@ -394,7 +393,7 @@ index b391c1f..1902918 100644
    }
  
    // MARK: - FFmpeg version parsing
-@@ -1328,3 +1352,929 @@ class RemoteCommandController {
+@@ -1328,3 +1351,929 @@ class RemoteCommandController {
        remoteCommand.togglePlayPauseCommand]
    }
  }
@@ -3302,7 +3301,7 @@ index 9f90d24..2dc932b 100644
    @try {
      tryBlock();
 diff --git a/iina/PlayerCore.swift b/iina/PlayerCore.swift
-index e64bd6f..55c638f 100644
+index e64bd6f..5aaea98 100644
 --- a/iina/PlayerCore.swift
 +++ b/iina/PlayerCore.swift
 @@ -87,7 +87,7 @@ class PlayerCore: NSObject {
@@ -3756,15 +3755,7 @@ index e64bd6f..55c638f 100644
        log("Playback has stopped")
        info.state = .idle
        postNotification(.iinaPlayerStopped)
-@@ -2175,6 +2243,7 @@ class PlayerCore: NSObject {
-       } else {
-         mainWindow.videoView.displayActive()
-       }
-+      ProMagnet.shared.changed(self, paused: paused)
-     }
-     if Preference.bool(for: .alwaysFloatOnTop) {
-       mainWindow.setWindowFloatingOnTop(!paused)
-@@ -2189,7 +2258,8 @@ class PlayerCore: NSObject {
+@@ -2189,7 +2257,8 @@ class PlayerCore: NSObject {
      // restart even while paused. See issue #5337.
      syncUI(.time)
      reloadSavedIINAfilters()
@@ -3774,7 +3765,7 @@ index e64bd6f..55c638f 100644
      // The new video's size is guaranteed to be available. Reset the flags used for window resizing.
      // We can't put this in MPV_EVENT_VIDEO_RECONFIG because it can be emitted with the old video's size
      // after switching to a new video.
-@@ -2207,6 +2277,8 @@ class PlayerCore: NSObject {
+@@ -2207,6 +2276,8 @@ class PlayerCore: NSObject {
      // No need to refresh if playback is being stopped. Must not attempt to refresh if mpv is
      // terminating as accessing mpv once shutdown has been initiated can trigger a crash.
      guard info.state.active else { return }
@@ -3783,7 +3774,7 @@ index e64bd6f..55c638f 100644
      mainWindow.videoView.refreshEdrMode()
    }
  
-@@ -2319,9 +2391,10 @@ class PlayerCore: NSObject {
+@@ -2319,9 +2390,10 @@ class PlayerCore: NSObject {
  
    func vidChanged() {
      guard info.state.active else { return }
@@ -3795,7 +3786,7 @@ index e64bd6f..55c638f 100644
    }
  
    func windowScaleChanged() {
-@@ -2476,11 +2549,14 @@ class PlayerCore: NSObject {
+@@ -2476,11 +2548,14 @@ class PlayerCore: NSObject {
        AppDelegate.shared.openURLWindow.close()
      }
      if info.state == .loaded {
@@ -3811,7 +3802,7 @@ index e64bd6f..55c638f 100644
          mainWindow.toggleWindowFullScreen()
        }
      }
-@@ -2498,6 +2574,7 @@ class PlayerCore: NSObject {
+@@ -2498,6 +2573,7 @@ class PlayerCore: NSObject {
  
    @objc func syncUITime() {
      syncUI(.time)
@@ -3819,7 +3810,7 @@ index e64bd6f..55c638f 100644
    }
    
    func syncUI(_ options: [SyncUIOption]) {
-@@ -2699,6 +2776,8 @@ class PlayerCore: NSObject {
+@@ -2699,6 +2775,8 @@ class PlayerCore: NSObject {
          track.demuxChannels = mpv.getString(MPVProperty.trackListNDemuxChannels(index))
          track.demuxSamplerate = mpv.getInt(MPVProperty.trackListNDemuxSamplerate(index))
  
@@ -3828,7 +3819,7 @@ index e64bd6f..55c638f 100644
          // add to lists
          switch track.type {
          case .audio:
-@@ -2876,7 +2955,8 @@ class PlayerCore: NSObject {
+@@ -2876,7 +2954,8 @@ class PlayerCore: NSObject {
        switch label {
        case Constants.FilterName.crop:
          info.cropFilter = filter
@@ -3838,7 +3829,7 @@ index e64bd6f..55c638f 100644
        case Constants.FilterName.flip:
          info.flipFilter = filter
        case Constants.FilterName.mirror:
-@@ -2976,3 +3056,98 @@ extension PlayerCore: FFmpegControllerDelegate {
+@@ -2976,3 +3055,98 @@ extension PlayerCore: FFmpegControllerDelegate {
      }
    }
  }

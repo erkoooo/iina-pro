@@ -20,7 +20,6 @@ Alles steht im Menü „IINA Pro“ und im Rechtsklick auf die Leiste. Jeder Ein
 **Fenster**
 
 - **Hologramm** stellt die Person ohne Hintergrund vor alle Fenster, auch mehrere zugleich: Pur, Schatten, Lichtkante oder Hologramm. Ziehen verschiebt, Mausrad oder zwei Finger ändern die Größe, Rechtsklick hält an, Doppelklick macht wieder ein normales Fenster daraus. Klicks daneben gehen an das Fenster dahinter. Ist niemand im Bild, wird ab macOS 14 der Gegenstand im Vordergrund ausgeschnitten.
-- **Magnet-Fenster**: Ein Video nah an ein anderes ziehen, dann klebt es dort und wird gleich hoch. Danach darf jedes seine eigene Größe haben. Die Leertaste gilt für alle, die zusammenkleben. Wegziehen trennt sie.
 - **Wisch-Vergleich** legt ein zweites Video über das erste, links von einer Linie zum Ziehen. Beide laufen gleich. Das zweite Video steht im Untermenü: gespeicherte Referenzvideos, Videos in anderen Fenstern oder eine Datei.
 
 **Clips**
@@ -46,6 +45,10 @@ Drei trainierte Netze liegen in der App und arbeiten ohne Internet: Robust Video
 - „IINA Pro → yt-dlp: kopierten Link abspielen“ öffnet mit einem Klick die Adresse, die zuletzt kopiert wurde. ⌘⇧O geht weiterhin.
 - yt-dlp und Deno (ohne das liest yt-dlp YouTube nicht mehr) liegen in `~/Library/Application Support/local.iinapro.player/yt-dlp`. Die App schaut jeden Tag nach einer neuen Fassung, prüft sie mit der Prüfsumme des Herstellers, startet sie einmal zur Probe und nimmt sie erst dann (`ProLinks.swift`).
 - Öffnet sich ein Link nicht, sucht die App erst eine neuere Fassung und versucht es noch einmal. Hilft das nicht, sagt sie den Grund.
+
+**Diashow**
+
+- Zwölf Übergänge, wie sie der Windows Movie Maker in den 2000ern hatte: Überblenden, Umblättern, Zersplittern, Verpixeln, Auflösen, Drehen, Umdrehen, Herz, Stern, Kreis, Schachbrett und Jalousie. Gleichmäßig, mit harten Kanten und ohne Schnickschnack.
 
 **Gezoomte Bilder bewegen**
 

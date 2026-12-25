@@ -242,6 +242,21 @@ neu_bild() {
   A="$(at_)"; t drag $((X+WW*7/10)) $((Y+16)) $((X+WW*7/10-90)) $((Y+16+60)); sleep 0.6; B="$(at_)"; R=$(moved_ "$A" "$B" -90 60); echo "an der Leiste: $R"; want "an der Leiste bewegt sich das Fenster" "${R%% *}" ja; part zoom-4 "$X,$Y,$WW,$HH" 500
   t move $((X+WW/2)) $((Y+HH/2)); sleep 0.7; part zoom-5-ohne "$X,$Y,$WW,$HH" 500; t double $((X+WW/2)) $((Y+HH/2)); sleep 0.6; t move $((X+WW*7/10)) $((Y+16)); sleep 0.6; part zoom-6-normal "$X,$Y,$WW,$HH" 500; closed
 }
+# The changes of the slide show, each one caught three times on its way.
+neu_diashow() {
+  echo "== Neu: Diashow"; local E T0 D="$W/show"; rm -rf "$D"; mkdir -p "$D"; cp effekte/bild-a.jpg effekte/bild-b.jpg "$D/"; defaults write $ID ProShowSeconds -float 4
+  for E in blend page shatter pixel dissolve spin flip heart star circle board blinds; do
+    defaults write $ID ProShowEffects -array $E; fresh; open -a "$APP" "$D/bild-a.jpg"; sleep 4; box bild-a >/dev/null; t move $((X-60)) $((Y+HH+90)); key 49 "" 0
+    python3 - "$X,$Y,$WW,$HH" "$E" <<'P'
+import subprocess,sys,time
+t0=time.time(); r,e=sys.argv[1:]; jobs=[]
+for i,at in enumerate((4.1,4.5,4.9,5.3)):
+    time.sleep(max(0,t0+at-time.time())); jobs.append(subprocess.Popen(['screencapture','-x','-R'+r,f'/tmp/show-{e}-{i}.png']))
+[j.wait() for j in jobs]
+P
+    pgrep -x "IINA Pro" >/dev/null && good "Diashow $E" || bad "Diashow $E: abgestürzt"; for i in 0 1 2 3; do sips -Z 320 -s format jpeg "/tmp/show-$E-$i.png" --out /tmp/show.jpg >/dev/null; echo "@@IMG show-$E-$i"; base64 -b 4000 -i /tmp/show.jpg; echo "@@END"; done; closed
+  done; defaults delete $ID ProShowEffects; defaults delete $ID ProShowSeconds; fresh
+}
 # After saving the box can be closed.
 neu_kasten() {
   echo "== Neu: Kasten nach dem Speichern"; opened "$(new lang.mp4 kasten.mp4)"; place 300 200 640 360; box kasten >/dev/null; type_ l "" 0.8; type_ l "" 0.3; type_ e "command down" 2.2; shot kasten 700
@@ -277,4 +292,4 @@ neu_rennen() {
     type_ w "command down" 0.8
   done; fresh
 }
-case "$TITLE" in *"[nur"*) for i in bedienung schnitt roehre liste tasten ende rennen last tags intro links kasten bild; do case "$TITLE" in *"[nur $i]"*) neu_$i;; esac; done;; *) neu_bedienung; neu_schnitt; neu_roehre; neu_liste; neu_tasten; neu_ende; neu_rennen; neu_last; neu_tags; neu_intro; neu_links; neu_kasten; neu_bild;; esac
+case "$TITLE" in *"[nur"*) for i in bedienung schnitt roehre liste tasten ende rennen last tags intro links kasten bild diashow; do case "$TITLE" in *"[nur $i]"*) neu_$i;; esac; done;; *) neu_bedienung; neu_schnitt; neu_roehre; neu_liste; neu_tasten; neu_ende; neu_rennen; neu_last; neu_tags; neu_intro; neu_links; neu_kasten; neu_bild; neu_diashow;; esac

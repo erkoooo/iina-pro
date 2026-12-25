@@ -104,8 +104,10 @@ make_app() {
   sleep 2; kill $show 2>/dev/null || true; wait $show 2>/dev/null || true
   return $code
 }
+# The parts from the internet first. Their server does not always answer at once.
+for again in 1 2 3 4 5 6; do xcodebuild -resolvePackageDependencies -project iina.xcodeproj -scheme iina -derivedDataPath "$TMP/out" >/dev/null 2>&1 && break; echo "OK noch einmal: Pakete"; sleep 15; done
 MADE=0; make_app || MADE=$?
-for again in 1 2 3 4 5 6 7 8; do [[ $MADE == 142 ]] || break; MADE=0; make_app "-jobs 1" || MADE=$?; done
+for again in 1 2 3 4 5 6 7 8; do [[ $MADE == 142 || $MADE == 74 ]] || break; MADE=0; make_app "-jobs 1" || MADE=$?; done
 [[ $MADE == 0 ]] || { echo "error: Xcode $MADE"; exit "$MADE"; }
 [[ ! -f /tmp/iina-pro-nibs.txt ]] || echo "OK: $(sort -u /tmp/iina-pro-nibs.txt | wc -l) Fenster übernommen"
 APP="$TMP/out/Build/Products/Release/IINA Pro.app"
