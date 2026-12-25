@@ -49,9 +49,9 @@ Drei trainierte Netze liegen in der App und arbeiten ohne Internet: Robust Video
 - Läuft ein Video in der Schleife, beginnt auch jede weitere Runde gleich hinter dem Intro.
 - Im Zweifel beginnt das Video bei 0. Eine gemerkte Stelle und A/B haben Vorrang. Nichts davon wird gespeichert.
 
-**Left**
+**Links**
 
-- „IINA Pro → yt-dlp: kopierten Link abspielen“ öffnet mit einem Klick die Adresse, die zuletzt kopiert wurde. ⌘⇧O geht weiterhin.
+- „IINA Pro → yt-dlp: Play Copied Link“ öffnet mit einem Klick die Adresse, die zuletzt kopiert wurde. ⌘⇧O geht weiterhin.
 - yt-dlp und Deno (ohne das liest yt-dlp YouTube nicht mehr) liegen in `~/Library/Application Support/local.iinapro.player/yt-dlp`. Die App schaut jeden Tag nach einer neuen Fassung, prüft sie mit der Prüfsumme des Herstellers, startet sie einmal zur Probe und nimmt sie erst dann (`ProLinks.swift`).
 - Öffnet sich ein Link nicht, sucht die App erst eine neuere Fassung und versucht es noch einmal. Hilft das nicht, sagt sie den Grund.
 

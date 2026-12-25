@@ -306,7 +306,7 @@ f=subprocess.run(['defaults','export','local.iinapro.player','-'],capture_output
 s['2']={'path':sys.argv[1]+'/maybe'}; s['3']={'path':sys.argv[1]+'/trash box'}; s['7']={'path':sys.argv[1]+'/gone'}
 subprocess.run(['defaults','import','local.iinapro.player','-'],input=plistlib.dumps(d))
 P
-  fresh; mark; open -a "$APP" "$D/clips/clip-6.mp4"; sleep 4; want "nach dem Neustart noch an" "$(defaults read $ID IINAPro.sort)" 1
+  fresh; mark; open -a "$APP" "$D/clips/clip-6.mp4"; sleep 3; type_ L "command down, shift down" 1; want "nach dem Neustart noch an" "$(defaults read $ID IINAPro.sort)" 1
   A=$(cur_); type_ 1 "" 1.4; B=$(cur_); shot sort-1 900; want "1: im richtigen Ordner" "$(in_ good)" "$A.mp4 "; [ -n "$B" ] && [ "$B" != "$A" ] && good "danach spielt $B" || bad "danach: $B"
   type_ 3 "" 1.2; C=$(cur_); want "3: Ordner mit Leerzeichen" "$(in_ "trash box")" "$B.mp4 "; [ -n "$C" ] && [ "$C" != "$B" ] && good "danach spielt $C" || bad "danach: $C"
   type_ z "command down" 2; shot sort-zurueck 900; want "⌘Z: wieder da und spielt" "$(cur_) $(in_ "trash box")" "$B "; want "⌘Z: Ordner" "$(in_ clips | wc -w | tr -d ' ')" 5
