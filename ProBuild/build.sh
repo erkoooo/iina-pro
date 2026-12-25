@@ -78,7 +78,7 @@ if [[ -n "${QUICK:-}" ]]; then ARCHS="${ONLY:-$(uname -m)}"; MORE="SWIFT_OPTIMIZ
 make_app() {
   local log="$TMP/xcode.log" few="${1:-}" pid show size=0 old=0 idle=0 code=0 end=0
   : > "$log"
-  xcodebuild -project iina.xcodeproj -scheme iina -configuration Release -derivedDataPath "$TMP/out" MARKETING_VERSION=$V MACOSX_DEPLOYMENT_TARGET=12.0 CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=NO "ARCHS=$ARCHS" "IBC_EXEC=$ROOT/ib.sh" $MORE $few build > "$log" 2>&1 &
+  xcodebuild -project iina.xcodeproj -scheme iina -configuration Release -derivedDataPath "$TMP/out" MARKETING_VERSION=$V MACOSX_DEPLOYMENT_TARGET=12.0 CODE_SIGNING_ALLOWED=NO ONLY_ACTIVE_ARCH=NO "ARCHS=$ARCHS" "IBC_EXEC=$ROOT/ib/ibtool" $MORE $few build > "$log" 2>&1 &
   pid=$!
   tail -n +1 -f "$log" &
   show=$!

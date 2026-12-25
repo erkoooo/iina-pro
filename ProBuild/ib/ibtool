@@ -1,0 +1,16 @@
+#!/bin/bash
+# The helper that turns windows into data sometimes falls asleep on the build machines. No window needs a minute, so after that it is woken up and tries again.
+# Xcode looks at the name of this file, so it has to be called like the helper itself.
+REAL="${DEVELOPER_DIR:-$(xcode-select -p)}/usr/bin/ibtool"; [[ -x "$REAL" ]] || REAL="$(xcrun -f ibtool)"
+OUT="$(mktemp)"; ERR="$(mktemp)"; trap 'rm -f "$OUT" "$ERR"' EXIT; code=1
+for round in 1 2 3 4 5 6; do
+  "$REAL" "$@" > "$OUT" 2> "$ERR" & P=$!
+  for i in $(seq 1 450); do kill -0 $P 2>/dev/null || break; sleep 0.1; done
+  if kill -0 $P 2>/dev/null; then kill -9 $P 2>/dev/null; killall -9 ibtoold 2>/dev/null; wait $P 2>/dev/null; sleep $((RANDOM % 3 + 1)); continue; fi
+  wait $P; code=$?
+  # Only a whole answer goes on, never half of one.
+  [[ $code == 0 && -s "$OUT" ]] && break
+  sleep $((RANDOM % 3 + 1))
+done
+cat "$OUT"; cat "$ERR" >&2
+exit $code
