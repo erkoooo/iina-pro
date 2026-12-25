@@ -234,8 +234,8 @@ neu_links() {
 # After saving the box can be closed.
 neu_kasten() {
   echo "== Neu: Kasten nach dem Speichern"; opened "$(new lang.mp4 kasten.mp4)"; place 300 200 640 360; box kasten >/dev/null; type_ l "" 0.8; type_ l "" 0.3; type_ e "command down" 2.2; shot kasten 700
-  want "roter Knopf" "$(lim 10 osascript -e 'tell application "System Events" to tell process "IINA Pro" to get enabled of (first button of window "A/B-Bereich exportieren" whose subrole is "AXCloseButton")' 2>&1)" true
-  ev 'click (first button of window "A/B-Bereich exportieren" whose subrole is "AXCloseButton")'; sleep 0.6; want "der Kasten ist zu" "$(t win "A/B-Bereich")" ""; closed; ls "$HOME/Desktop" | grep -c kasten
+  want "roter Knopf" "$(lim 10 osascript -e 'tell application "System Events" to tell process "IINA Pro" to get enabled of (first button of window "A/B-Bereich exportieren" whose description is "Schließen")' 2>&1)" true
+  ev 'click (first button of window "A/B-Bereich exportieren" whose description is "Schließen")'; sleep 0.6; want "der Kasten ist zu" "$(t win "A/B-Bereich")" ""; closed; ls "$HOME/Desktop" | grep -c kasten
 }
 # Films with an intro begin behind it, all others at 0.
 neu_intro() {

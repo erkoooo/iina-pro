@@ -231,10 +231,16 @@ enum ProSkip {
   /// Somebody may be on to the next film before the answer is there.
   private final class Ticket {
     private let lock = NSLock()
-    private var gone = false
-    var off: Bool {
-      get { lock.lock(); defer { lock.unlock() }; return gone }
-      set { lock.lock(); gone = newValue; lock.unlock() }
+    private var left = false, finished = false
+    /// Another film is there.
+    var gone: Bool {
+      get { lock.lock(); defer { lock.unlock() }; return left }
+      set { lock.lock(); left = newValue; lock.unlock() }
+    }
+    /// The film already goes on behind its intro.
+    var done: Bool {
+      get { lock.lock(); defer { lock.unlock() }; return finished }
+      set { lock.lock(); finished = newValue; lock.unlock() }
     }
   }
 
@@ -250,12 +256,17 @@ enum ProSkip {
   }()
 
   static func loaded(_ p: PlayerCore) {
-    tickets[ObjectIdentifier(p)]?.off = true
+    tickets[ObjectIdentifier(p)]?.gone = true
     tickets[ObjectIdentifier(p)] = nil
     guard ProOption.skipIntro.enabled, let url = p.info.currentURL, url.isFileURL, p.info.vid != 0 else { return }
     let ticket = Ticket(), began = Date(), length = p.info.videoDuration?.second ?? 0
     tickets[ObjectIdentifier(p)] = ticket
-    let others = neighbours(p, url)
+    // The other films of the folder come into the list a little later.
+    func soon(_ what: @escaping ([URL]) -> Void) {
+      ProMain.later(max(0, 1.5 - Date().timeIntervalSince(began))) {
+        if !ticket.gone { what(neighbours(p, url)) }
+      }
+    }
     if length >= 12 {
       let name = key(url)
       if let end = known[name] {
@@ -263,44 +274,52 @@ enum ProSkip {
         ProMain.later(0.12) { jump(p, url, end, ticket, began) }
       } else {
         now.async {
-          guard !ticket.off else { return }
+          guard !ticket.gone else { return }
           let film = open(url, all: false, until: 25), read = Date().timeIntervalSince(began), end = find(film, ticket)
+          guard !ticket.gone else { return }
           p.log(String(format: "Intro search: %.1f s of the film in %.2f s, answer %.2f after %.2f s", film?.times.last ?? -1, read, end, Date().timeIntervalSince(began)))
           DispatchQueue.main.async {
-            known[name] = end
-            jump(p, url, end, ticket, began)
-          }
-          guard end == 0, length >= 45, let head = film else { return }
-          rest.async {
-            guard let end = shared(url, head, others, ticket) else { return }
-            DispatchQueue.main.async {
+            guard end == 0, length >= 45, let head = film else {
               known[name] = end
               jump(p, url, end, ticket, began)
+              return
+            }
+            soon { others in
+              rest.async {
+                let end = shared(url, head, others, ticket)
+                guard !ticket.gone else { return }
+                DispatchQueue.main.async {
+                  known[name] = end
+                  jump(p, url, end, ticket, began)
+                }
+              }
             }
           }
         }
       }
     }
     // The next film should begin at the right place at once.
-    guard let next = others.first else { return }
-    let nextKey = key(next)
-    guard known[nextKey] == nil else { return }
-    rest.async {
-      // 0 when only mpv can read it.
-      let long = AVURLAsset(url: next).duration.seconds
-      guard !ticket.off, !(long > 0 && long < 12) else { return }
-      let end = find(open(next, all: false, until: 25), ticket)
-      // Without one it is looked at again together with its neighbours.
-      if end > 0 { DispatchQueue.main.async { known[nextKey] = end } }
+    soon { others in
+      guard let next = others.first else { return }
+      let name = key(next)
+      guard known[name] == nil else { return }
+      rest.async {
+        // 0 when only mpv can read it.
+        let long = AVURLAsset(url: next).duration.seconds
+        guard !ticket.gone, !(long > 0 && long < 12) else { return }
+        let end = find(open(next, all: false, until: 25), ticket)
+        // Without one it is looked at again together with its neighbours.
+        if end > 0 { DispatchQueue.main.async { known[name] = end } }
+      }
     }
   }
 
   private static func jump(_ p: PlayerCore, _ url: URL, _ end: Double, _ ticket: Ticket, _ began: Date) {
-    guard end > 0, !ticket.off, ProOption.skipIntro.enabled, p.info.state.loaded, p.info.currentURL == url, p.info.abLoopStatus == .cleared else { return }
+    guard end > 0, !ticket.gone, !ticket.done, ProOption.skipIntro.enabled, p.info.state.loaded, p.info.currentURL == url, p.info.abLoopStatus == .cleared else { return }
     let place = p.mpv.getDouble(MPVProperty.timePos), length = p.info.videoDuration?.second ?? 0
     // Whoever has gone somewhere else already stays there.
     guard place < end - 0.2, place <= Date().timeIntervalSince(began) * max(1, p.info.playSpeed) + 1, length > end * 2, length > end + 5 else { return }
-    ticket.off = true
+    ticket.done = true
     p.log("Intro ends at \(end)")
     p.seek(absoluteSecond: end + 0.0005)
     p.magic.tell("Intro übersprungen · " + ProGlass.time(end))
@@ -366,10 +385,10 @@ enum ProSkip {
   }
 
   /// The same opening in another film of the folder.
-  private static func shared(_ url: URL, _ head: ProPrelude, _ others: [URL], _ ticket: Ticket) -> Double? {
+  private static func shared(_ url: URL, _ head: ProPrelude, _ others: [URL], _ ticket: Ticket) -> Double {
     var wholes = [ProPrelude?]()
     for other in others {
-      guard !ticket.off else { return nil }
+      guard !ticket.gone else { return 0 }
       let name = key(other) as NSString
       var first = heads.object(forKey: name)
       if first == nil {
@@ -380,24 +399,24 @@ enum ProSkip {
         }
         if let first = first { heads.setObject(first, forKey: name) }
       }
-      guard let their = first, ProIntroFinder.isAlike(head, their), !ticket.off else { continue }
+      guard let their = first, ProIntroFinder.isAlike(head, their), !ticket.gone else { continue }
       // Most of them are short. Only when both are still the same after that, more is read.
       for (n, seconds) in [16.0, ProPrelude.window].enumerated() {
         if wholes.count <= n { wholes.append(open(url, all: true, until: seconds)) }
-        guard !ticket.off, let mine = wholes[n], let theirs = open(other, all: true, until: seconds) else { break }
+        guard !ticket.gone, let mine = wholes[n], let theirs = open(other, all: true, until: seconds) else { break }
         let end = ProIntroFinder.common(mine, theirs) { look(mine, $0, $1, ticket) }
         // Behind the common part there may be a title of its own.
         if end > 0 { return mine.times[ProIntroFinder.end(mine, start: end) { look(mine, $0, $1, ticket) }] }
         guard ProIntroFinder.isSame(mine, theirs) else { break }
       }
     }
-    return nil
+    return 0
   }
 
   /// Reads what is written there, and sees whether there is a person.
   private static func look(_ film: ProPrelude, _ i: Int, _ care: ProIntroFinder.Care, _ ticket: Ticket) -> ProIntroFinder.Sight {
     let w = film.width * ProPrelude.block, h = film.height * ProPrelude.block
-    guard !ticket.off, let light = film.still(i), let source = CGDataProvider(data: Data(light) as CFData),
+    guard !ticket.gone, let light = film.still(i), let source = CGDataProvider(data: Data(light) as CFData),
           let picture = CGImage(width: w, height: h, bitsPerComponent: 8, bitsPerPixel: 8, bytesPerRow: w, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.none.rawValue),
                                 provider: source, decode: nil, shouldInterpolate: true, intent: .defaultIntent) else { return .nothing }
     let handler = VNImageRequestHandler(cgImage: picture, options: [:])

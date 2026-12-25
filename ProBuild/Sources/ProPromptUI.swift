@@ -1775,6 +1775,15 @@ final class ProProgress: NSObject, NSWindowDelegate {
       button.invalidateIntrinsicContentSize()
       // Whoever doesn't want to see it in the Finder closes the box with the red button or Escape.
       window.styleMask.insert(.closable)
+      // The one of the system stays grey as long as the film has the keyboard, so there is one that is always red.
+      if let own = window.standardWindowButton(.closeButton), let bar = own.superview {
+        let red = ProRedButton(frame: own.frame)
+        red.target = self
+        red.action = #selector(shut)
+        red.autoresizingMask = own.autoresizingMask
+        bar.addSubview(red)
+        for kind in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] { window.standardWindowButton(kind)?.isHidden = true }
+      }
       DispatchQueue.main.asyncAfter(deadline: .now() + 6) { self.dismiss() }
     case .failure(ProMovieError.cancelled): dismiss()
     case .failure(let error):
@@ -1782,6 +1791,8 @@ final class ProProgress: NSObject, NSWindowDelegate {
       ProMedia.notify(error.localizedDescription)
     }
   }
+
+  @objc private func shut() { dismiss() }
 
   @objc private func press() {
     if let url = result { NSWorkspace.shared.activateFileViewerSelecting([url]); dismiss() }
@@ -1816,5 +1827,31 @@ extension ProProgress {
     } catch ProMovieError.tooShort {
       p.sendOSD(.custom(ProMovieError.tooShort.localizedDescription))
     } catch { ProMedia.notify(error.localizedDescription) }
+  }
+}
+
+/// A round red button with a cross, also in a window that is not in front.
+final class ProRedButton: NSButton {
+  override init(frame: NSRect) {
+    super.init(frame: frame)
+    title = ""
+    isBordered = false
+    toolTip = "Schließen"
+    setAccessibilityLabel("Schließen")
+  }
+  required init?(coder: NSCoder) { nil }
+
+  override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+  override func draw(_ dirtyRect: NSRect) {
+    let side = min(bounds.width, bounds.height, 13), r = NSRect(x: bounds.midX - side / 2, y: bounds.midY - side / 2, width: side, height: side)
+    (isHighlighted ? NSColor(pro: 0xC9423A) : NSColor(pro: 0xFF5F57)).setFill()
+    NSBezierPath(ovalIn: r).fill()
+    let cross = NSBezierPath(), i = r.insetBy(dx: side * 0.31, dy: side * 0.31)
+    cross.move(to: NSPoint(x: i.minX, y: i.minY)); cross.line(to: NSPoint(x: i.maxX, y: i.maxY))
+    cross.move(to: NSPoint(x: i.minX, y: i.maxY)); cross.line(to: NSPoint(x: i.maxX, y: i.minY))
+    cross.lineWidth = 1.3
+    cross.lineCapStyle = .round
+    NSColor(pro: 0x5A0B07).setStroke()
+    cross.stroke()
   }
 }
