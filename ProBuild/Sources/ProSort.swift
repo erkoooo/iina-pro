@@ -144,13 +144,14 @@ final class ProSortBox: NSObject, NSWindowDelegate {
       let clear = NSButton(image: NSImage(systemSymbolName: "xmark.circle.fill", accessibilityDescription: "Empty key \(n)") ?? NSImage(), target: self, action: #selector(empty(_:)))
       clear.tag = n
       clear.isBordered = false
+      clear.widthAnchor.constraint(equalToConstant: 18).isActive = true
       clear.contentTintColor = .tertiaryLabelColor
       clear.toolTip = "Empty this key"
       rows.append((folder, clear))
       list.addArrangedSubview(line([number, folder, clear], 8))
     }
     let help = text("Press a number while a clip plays: it goes to that folder and the next clip starts. ⌘Z brings the last one back.", 12, .secondaryLabelColor)
-    help.preferredMaxLayoutWidth = 412
+    help.widthAnchor.constraint(equalToConstant: 400).isActive = true
     let all = NSStackView(views: [line([toggle, text("Sort with the keys 1 to 9", 13, .labelColor, bold: true)], 10), kind, list, help])
     all.orientation = .vertical
     all.alignment = .leading
@@ -168,7 +169,9 @@ final class ProSortBox: NSObject, NSWindowDelegate {
         row.folder.image = NSImage(systemSymbolName: "plus.circle", accessibilityDescription: nil)
         row.folder.attributedTitle = NSAttributedString(string: "  Empty, click to choose a folder", attributes: [.foregroundColor: NSColor.secondaryLabelColor, .font: NSFont.systemFont(ofSize: 13)])
         row.folder.toolTip = nil
-        row.clear.isHidden = true
+        // It keeps its room, so the rows never move.
+        row.clear.alphaValue = 0
+        row.clear.isEnabled = false
         continue
       }
       let there = ProSort.isThere(url), icon = NSWorkspace.shared.icon(forFile: url.path)
@@ -182,7 +185,8 @@ final class ProSortBox: NSObject, NSWindowDelegate {
       title.addAttribute(.paragraphStyle, value: style, range: NSRange(location: 0, length: title.length))
       row.folder.attributedTitle = title
       row.folder.toolTip = url.path
-      row.clear.isHidden = false
+      row.clear.alphaValue = 1
+      row.clear.isEnabled = true
     }
   }
 

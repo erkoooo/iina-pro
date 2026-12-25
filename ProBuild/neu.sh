@@ -292,21 +292,21 @@ neu_sort() {
   echo "== Neu: Quick Sort"
   local D="$HOME/Movies/Sort" n A B C I T N; T='menu 1 of menu item "Quick Sort" of menu 1 of (last menu bar item of menu bar 1 whose name is "IINA Pro")'
   rm -rf "$D"; mkdir -p "$D/clips" "$D/good" "$D/maybe" "$D/trash box"; for n in 1 2 3 4 5 6; do cp formate/lang.mp4 "$D/clips/clip-$n.mp4"; sleep 0.3; done
-  cur_() { t win clip- | awk '$3>200{print;exit}' | grep -o 'clip-[0-9]' | head -1; }
+  cur_() { t win | grep -o 'clip-[0-9]' | head -1; }
   in_() { ls "$D/$1" | tr '\n' ' '; }
   defaults delete $ID IINAPro.sort 2>/dev/null; defaults delete $ID IINAPro.sortFolders 2>/dev/null; fresh
   open -a "$APP" "$D/clips/clip-6.mp4"; sleep 4; A=$(cur_); type_ 1 "" 1; want "ausgeschaltet tun die Zahlen nichts" "$(cur_) $(in_ clips | wc -w | tr -d ' ')" "$A 6"
   ev "get name of every menu item of $T"; ev "click menu item \"Sort with the Keys 1 to 9\" of $T"; sleep 1.5; shot sort-fenster 900; want "ohne Ordner geht das Fenster auf" "$(t win "Quick Sort" | grep -c .)" 1
   # The first folder is chosen by hand, the others are written into the settings.
-  ev 'click (first button of window "Quick Sort" whose title contains "Empty")' ; sleep 1.5; type_ G "command down, shift down" 1; type_ "$D/good" "" 0.8; key 36 "" 1.2; shot sort-wahl 900; key 36 "" 1.2; shot sort-gewaehlt 900; defaults read $ID IINAPro.sortFolders | grep path
+  ev 'click (first button of window "Quick Sort" whose title contains "Empty")' ; for i in $(seq 1 25); do sleep 1; t wins | grep -qi "open\|panel" && break; done; echo "Auswahl nach $i s"; t wins; screencapture -x "$OUT/sort-wahl.png"; pic sort-wahl 900; type_ G "command down, shift down" 1.5; type_ "$D/good" "" 1; key 36 "" 1.5; key 36 "" 1.5; screencapture -x "$OUT/sort-gewaehlt.png"; pic sort-gewaehlt 900; defaults read $ID IINAPro.sortFolders | grep path
   want "Ordner für die 1" "$(defaults read $ID IINAPro.sortFolders | grep -c 'Sort/good')" 1; type_ w "command down" 0.8; sleep 0.5
   python3 - "$D" <<'P'
 import subprocess,plistlib,sys
 f=subprocess.run(['defaults','export','local.iinapro.player','-'],capture_output=True).stdout; d=plistlib.loads(f); s=d.setdefault('IINAPro.sortFolders',{})
-s['2']={'path':sys.argv[1]+'/maybe'}; s['3']={'path':sys.argv[1]+'/trash box'}; s['7']={'path':sys.argv[1]+'/gone'}
+s.setdefault('1',{'path':sys.argv[1]+'/good'}); s['2']={'path':sys.argv[1]+'/maybe'}; s['3']={'path':sys.argv[1]+'/trash box'}; s['7']={'path':sys.argv[1]+'/gone'}
 subprocess.run(['defaults','import','local.iinapro.player','-'],input=plistlib.dumps(d))
 P
-  fresh; mark; open -a "$APP" "$D/clips/clip-6.mp4"; sleep 3; type_ L "command down, shift down" 1; want "nach dem Neustart noch an" "$(defaults read $ID IINAPro.sort)" 1
+  fresh; open -a "$APP" "$D/clips/clip-6.mp4"; sleep 3; ev "click menu item \"Choose Folders …\" of $T"; sleep 1.2; t win; shot sort-voll 900; type_ w "command down" 0.8; mark; type_ L "command down, shift down" 1; want "nach dem Neustart noch an" "$(defaults read $ID IINAPro.sort)" 1
   A=$(cur_); type_ 1 "" 1.4; B=$(cur_); shot sort-1 900; want "1: im richtigen Ordner" "$(in_ good)" "$A.mp4 "; [ -n "$B" ] && [ "$B" != "$A" ] && good "danach spielt $B" || bad "danach: $B"
   type_ 3 "" 1.2; C=$(cur_); want "3: Ordner mit Leerzeichen" "$(in_ "trash box")" "$B.mp4 "; [ -n "$C" ] && [ "$C" != "$B" ] && good "danach spielt $C" || bad "danach: $C"
   type_ z "command down" 2; shot sort-zurueck 900; want "⌘Z: wieder da und spielt" "$(cur_) $(in_ "trash box")" "$B "; want "⌘Z: Ordner" "$(in_ clips | wc -w | tr -d ' ')" 5
