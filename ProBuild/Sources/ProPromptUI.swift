@@ -178,7 +178,7 @@ final class ProStrip: NSView, NSCollectionViewDataSource, NSCollectionViewDelega
        let png = NSBitmapImageRep(data: data)?.representation(using: .png, properties: [:]) {
       // A picture dragged out of a web page has no file yet.
       let dir = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
-      let file = dir.appendingPathComponent("Bild.png")
+      let file = dir.appendingPathComponent("Image.png")
       try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
       if (try? png.write(to: file)) != nil { urls = [file] }
     }
@@ -210,10 +210,10 @@ final class ProStripCell: NSCollectionViewItem {
     label.alignment = .center
     label.font = .systemFont(ofSize: 11)
     label.lineBreakMode = .byTruncatingMiddle
-    close.image = NSImage(systemSymbolName: "xmark.circle.fill", accessibilityDescription: "Entfernen")
+    close.image = NSImage(systemSymbolName: "xmark.circle.fill", accessibilityDescription: "Remove")
     close.isBordered = false
     close.frame = NSRect(x: 80, y: 64, width: 20, height: 20)
-    close.toolTip = "Entfernen"
+    close.toolTip = "Remove"
     close.target = self
     close.action = #selector(removeItem)
     view.addSubview(picture)
@@ -396,7 +396,7 @@ final class ProPickOrder: NSObject, NSOpenSavePanelDelegate {
 
 extension NSAlert {
   /// macOS only gives Escape to a button named "Cancel" in the language of the app.
-  func proCancel() { addButton(withTitle: "Abbrechen").keyEquivalent = "\u{1b}" }
+  func proCancel() { addButton(withTitle: "Cancel").keyEquivalent = "\u{1b}" }
 }
 
 /// Runs later from the run loop. Questions opened from a block of the main queue would hold up everything else that waits there.
@@ -577,13 +577,13 @@ final class ProPrompts: NSObject {
     guard !failed else { return nil }
     do {
       let base = Utility.appSupportDirUrl
-      let store = try ProStore(root: base.appendingPathComponent("Seiten", isDirectory: true),
+      let store = try ProStore(root: base.appendingPathComponent("Pages", isDirectory: true),
                                temp: FileManager.default.temporaryDirectory.appendingPathComponent("IINAProSeiten", isDirectory: true))
       loaded = store
       // The boxes of version 1.1 are not used any more.
       try? FileManager.default.removeItem(at: base.appendingPathComponent("Prompts", isDirectory: true))
       if store.unreadable > 0 {
-        ProMedia.notify("\(store.unreadable) gespeicherte Prompts sind nicht lesbar. Sie bleiben unverändert erhalten.")
+        ProMedia.notify("\(store.unreadable) saved prompts can’t be read. They are kept as they are.")
       }
       return store
     } catch {
@@ -598,7 +598,7 @@ final class ProPrompts: NSObject {
     let pages = urls.filter { ProDrop.isPage($0) }, files = urls.filter { ProKind.of($0) != nil }
     if files.isEmpty {
       NSApp.activate(ignoringOtherApps: true)
-      ProMedia.notify(pages.isEmpty ? "Das geht mit Videos, Bildern und Tönen." : "Markiere im Finder das Video und die HTML zusammen und klicke dann rechts.")
+      ProMedia.notify(pages.isEmpty ? "This works with videos, images and sounds." : "Select the video and the HTML together in the Finder, then right-click.")
     } else if pages.isEmpty {
       NSApp.activate(ignoringOtherApps: true)
       files.prefix(5).forEach { open($0) }
@@ -607,7 +607,7 @@ final class ProPrompts: NSObject {
 
   func open(_ url: URL) {
     guard url.isFileURL, ProKind.of(url) != nil, FileManager.default.isReadableFile(atPath: url.path) else {
-      ProMedia.notify("Einen Prompt gibt es nur zu Videos, Bildern und Tönen.")
+      ProMedia.notify("Only videos, images and sounds can have a prompt.")
       return
     }
     guard let store = store else { return }
@@ -624,15 +624,15 @@ final class ProPrompts: NSObject {
       row.target = self
       row.representedObject = url
     }
-    add(has ? "Prompt und Referenzen ansehen" : "Prompt und Referenzen hinzufügen …", #selector(menuOpen(_:)))
+    add(has ? "View Prompt and References" : "Add Prompt and References …", #selector(menuOpen(_:)))
     if has {
-      add("Prompt kopieren", #selector(menuCopy(_:)))
-      add("Prompt exportieren", #selector(menuExport(_:)))
-      add("Prompts vergleichen …", #selector(menuCompare(_:)))
-      add("Andere HTML zuweisen …", #selector(menuAssign(_:)))
-      add("Prompt entfernen …", #selector(menuRemove(_:)))
+      add("Copy Prompt", #selector(menuCopy(_:)))
+      add("Export prompt", #selector(menuExport(_:)))
+      add("Compare Prompts …", #selector(menuCompare(_:)))
+      add("Assign Another HTML …", #selector(menuAssign(_:)))
+      add("Remove Prompt …", #selector(menuRemove(_:)))
     }
-    if ProKind.of(url) != nil, let store = store, !store.all.isEmpty { add("Wo habe ich das benutzt?", #selector(menuUses(_:))) }
+    if ProKind.of(url) != nil, let store = store, !store.all.isEmpty { add("Where Did I Use This?", #selector(menuUses(_:))) }
   }
 
   private func url(_ item: NSMenuItem) -> URL? { item.representedObject as? URL }
@@ -644,7 +644,7 @@ final class ProPrompts: NSObject {
   @objc private func menuRemove(_ item: NSMenuItem) { url(item).map { _ = remove($0) } }
   @objc private func menuUses(_ item: NSMenuItem) {
     guard let u = url(item), let kind = ProKind.of(u) else { return }
-    ProToast.show("Ich suche …", time: 0)
+    ProToast.show("Searching …", time: 0)
     DispatchQueue.global(qos: .userInitiated).async {
       let hash = ProStore.hash(u), look = kind == .image ? ProThumb.small(u, 240).flatMap { ProThumb.look($0) } : nil
       DispatchQueue.main.async {
@@ -657,7 +657,7 @@ final class ProPrompts: NSObject {
   func uses(_ hash: String?, _ look: UInt64?, _ kind: ProKind, _ name: String) {
     guard let store = store else { return }
     let hits = store.uses(hash: hash, look: look, kind: kind)
-    guard !hits.isEmpty else { ProToast.show("„\(name)“ kommt in keinem gespeicherten Prompt vor.", good: false); return }
+    guard !hits.isEmpty else { ProToast.show("“\(name)” is not in any saved prompt.", good: false); return }
     ProUsesWindow.open(name, hits.map { $0.0 })
   }
 
@@ -665,15 +665,15 @@ final class ProPrompts: NSObject {
     guard !text.isEmpty else { NSSound.beep(); return }
     NSPasteboard.general.clearContents()
     NSPasteboard.general.setString(text, forType: .string)
-    ProToast.show("Prompt kopiert", over: NSApp.keyWindow, check: true, time: 1)
+    ProToast.show("Prompt copied", over: NSApp.keyWindow, check: true, time: 1)
   }
 
   func remove(_ url: URL) -> Bool {
     guard page(url) != nil else { return false }
     let alert = NSAlert()
-    alert.messageText = "Prompt von „\(url.lastPathComponent)“ entfernen?"
-    alert.informativeText = "Der Prompt und seine Referenzen werden gelöscht, die Datei selbst bleibt. Kopien dieser Datei verlieren ihn auch."
-    alert.addButton(withTitle: "Entfernen")
+    alert.messageText = "Remove the prompt of “\(url.lastPathComponent)”?"
+    alert.informativeText = "The prompt and its references are deleted, the file itself stays. Copies of this file lose it too."
+    alert.addButton(withTitle: "Remove")
     alert.proCancel()
     guard alert.runModal() == .alertFirstButtonReturn else { return false }
     store?.unlink(url)
@@ -686,7 +686,7 @@ final class ProPrompts: NSObject {
   /// The complete page on the desktop, with the name the file has right now.
   func export(_ url: URL) {
     guard let store = store, let page = page(url) else { return }
-    ProToast.show("Wird exportiert …", over: NSApp.keyWindow, time: 0)
+    ProToast.show("Exporting …", over: NSApp.keyWindow, time: 0)
     DispatchQueue.global(qos: .userInitiated).async {
       let result = Result { () -> URL in
         let temp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
@@ -696,8 +696,8 @@ final class ProPrompts: NSObject {
       }
       DispatchQueue.main.async {
         switch result {
-        case .success(let file): ProToast.show("Auf dem Schreibtisch: " + file.lastPathComponent, over: NSApp.keyWindow, check: true)
-        case .failure(let error): ProToast.hide(); ProMedia.notify("Export nicht möglich: " + error.localizedDescription)
+        case .success(let file): ProToast.show("On the desktop: " + file.lastPathComponent, over: NSApp.keyWindow, check: true)
+        case .failure(let error): ProToast.hide(); ProMedia.notify("Export failed: " + error.localizedDescription)
         }
       }
     }
@@ -727,16 +727,16 @@ final class ProPrompts: NSObject {
     if !taken.isEmpty {
       NSApp.activate(ignoringOtherApps: true)
       let alert = NSAlert()
-      alert.messageText = taken.count == 1 ? "„\(taken[0].lastPathComponent)“ hat schon einen Prompt." : "\(taken.count) Dateien haben schon einen Prompt."
-      alert.informativeText = "Soll er durch die neue HTML ersetzt werden?"
-      alert.addButton(withTitle: "Ersetzen")
+      alert.messageText = taken.count == 1 ? "“\(taken[0].lastPathComponent)” already has a prompt." : "\(taken.count) files already have a prompt."
+      alert.informativeText = "Replace it with the new HTML?"
+      alert.addButton(withTitle: "Replace")
       alert.proCancel()
       asking = true
       let answer = alert.runModal()
       asking = false
       guard answer == .alertFirstButtonReturn else { done?(false); next(); return }
     }
-    ProToast.show("Wird zugewiesen …", over: window, time: 0)
+    ProToast.show("Assigning …", over: window, time: 0)
     let compare = pages.count > 1
     DispatchQueue.global(qos: .userInitiated).async {
       var built = [(URL, ProPage)](), errors = [String]()
@@ -768,7 +768,7 @@ final class ProPrompts: NSObject {
       for pair in pairs { plan.append((built[pair.page].0, built[pair.page].1, [files[pair.file]])) }
       for (i, page) in built.enumerated() where !pairs.contains(where: { $0.page == i }) {
         store.drop(page.1)
-        errors.append(page.0.lastPathComponent + ": passt zu keiner Datei eindeutig, bleibt liegen")
+        errors.append(page.0.lastPathComponent + ": does not clearly match a file, left alone")
       }
     }
     var trash = [URL](), linked = [ProPage](), count = 0
@@ -790,18 +790,18 @@ final class ProPrompts: NSObject {
     let missing = linked.reduce(0) { $0 + $1.missing }
     if linked.count == 1, let page = linked.first {
       let what = page.used.isEmpty ? "Prompt" : page.used
-      ProToast.show("Zugewiesen: " + what + (count > 1 ? " · \(count) Dateien" : ""), over: window, check: true)
-    } else if !linked.isEmpty { ProToast.show("\(linked.count) Prompts zugewiesen", over: window, check: true) } else { ProToast.hide() }
+      ProToast.show("Assigned: " + what + (count > 1 ? " · \(count) files" : ""), over: window, check: true)
+    } else if !linked.isEmpty { ProToast.show("\(linked.count) prompts assigned", over: window, check: true) } else { ProToast.hide() }
     if missing > 0 {
-      errors.append(missing == 1 ? "Eine Referenz fehlt in der HTML." : "\(missing) Referenzen fehlen in der HTML.")
+      errors.append(missing == 1 ? "One reference is missing in the HTML." : "\(missing) references are missing in the HTML.")
     }
     if !errors.isEmpty {
       ProMain.later(linked.isEmpty ? 0 : 1.6) {
         NSApp.activate(ignoringOtherApps: true)
         let alert = NSAlert()
-        alert.messageText = linked.isEmpty ? "Nichts zugewiesen" : "Zugewiesen, aber nicht vollständig"
+        alert.messageText = linked.isEmpty ? "Nothing assigned" : "Assigned, but not complete"
         alert.informativeText = errors.joined(separator: "\n")
-          + (missing > 0 ? "\n\nIn SingleFile muss unter „Netzwerk“ das Häkchen bei blockierten Bildern, Videos und Audios weg sein." : "")
+          + (missing > 0 ? "\n\nIn SingleFile, under “Network”, blocked images, videos and audios must not be ticked." : "")
         alert.runModal()
       }
     }
@@ -1025,7 +1025,7 @@ final class ProAssignWindow: NSObject, NSWindowDelegate {
     file = url
     super.init()
     queue.maxConcurrentOperationCount = 2
-    window = ProLook.window(NSSize(width: 640, height: 560), "Prompt und Referenzen hinzufügen", delegate: self, min: NSSize(width: 460, height: 360))
+    window = ProLook.window(NSSize(width: 640, height: 560), "Add Prompt and References", delegate: self, min: NSSize(width: 460, height: 360))
     let drop = ProDropArea()
     drop.dropped = { [weak self] in self?.assign($0) }
     window.contentView?.addSubview(drop)
@@ -1033,7 +1033,7 @@ final class ProAssignWindow: NSObject, NSWindowDelegate {
     drop.autoresizingMask = [.width, .height]
     let stack = ProLook.fill(window)
     ProLook.add(stack, ProLook.label(url.lastPathComponent, 15, bold: true), gap: 2)
-    ProLook.add(stack, ProLook.label("Klicke die HTML an, die dazu gehört. Leertaste zeigt sie vorher an.", 12, dim: true), gap: 12)
+    ProLook.add(stack, ProLook.label("Click the HTML that belongs to it. Space shows it first.", 12, dim: true), gap: 12)
     ProLook.add(stack, list, gap: 12)
     list.setContentHuggingPriority(.init(1), for: .vertical)
     empty.alignment = .center
@@ -1043,8 +1043,8 @@ final class ProAssignWindow: NSObject, NSWindowDelegate {
     window.contentView?.addSubview(empty)
     NSLayoutConstraint.activate([empty.centerXAnchor.constraint(equalTo: list.centerXAnchor), empty.centerYAnchor.constraint(equalTo: list.centerYAnchor),
                                  empty.widthAnchor.constraint(lessThanOrEqualTo: list.widthAnchor, constant: -40)])
-    ProLook.add(stack, ProLook.row([ProLook.label("Du kannst auch eine HTML hier hineinziehen.", 12, dim: true), ProLook.space(),
-                                    ProButton("Andere HTML wählen …", self, #selector(choose))]))
+    ProLook.add(stack, ProLook.row([ProLook.label("You can also drag an HTML in here.", 12, dim: true), ProLook.space(),
+                                    ProButton("Choose Another HTML …", self, #selector(choose))]))
     list.pick = { [weak self] i in self.map { $0.assign([$0.pages[i].url]) } }
     list.look = { [weak self] i in self.map { ProPageViewer.toggle($0.pages[i].url, $0.pages[i].entry.title) } }
     refresh()
@@ -1077,10 +1077,10 @@ final class ProAssignWindow: NSObject, NSWindowDelegate {
     let old = pages
     pages = found.prefix(30).map { url, date in
       old.first { $0.url == url && $0.date == date } ??
-        Page(url: url, date: date, entry: ProListView.Entry(title: url.deletingPathExtension().lastPathComponent, detail: "Wird gelesen …", note: Self.day.string(from: date)))
+        Page(url: url, date: date, entry: ProListView.Entry(title: url.deletingPathExtension().lastPathComponent, detail: "Reading …", note: Self.day.string(from: date)))
     }
-    empty.stringValue = !pages.isEmpty ? "" : denied ? "IINA Pro darf deine Downloads nicht lesen. Schalte es ein unter Systemeinstellungen → Datenschutz & Sicherheit → Dateien und Ordner → IINA Pro. Oder zieh die HTML hier hinein."
-      : "In Downloads liegt keine HTML. Speichere die Seite mit SingleFile oder zieh eine HTML hier hinein."
+    empty.stringValue = !pages.isEmpty ? "" : denied ? "IINA Pro may not read your downloads. Turn it on under System Settings → Privacy & Security → Files & Folders → IINA Pro. Or drag the HTML in here."
+      : "There is no HTML in Downloads. Save the page with SingleFile or drag an HTML in here."
     show()
     for page in pages where !page.read { read(page.url) }
   }
@@ -1105,7 +1105,7 @@ final class ProAssignWindow: NSObject, NSWindowDelegate {
         }
         let used = ProKind.allCases.compactMap { k in page.hitCount(k) > 0 ? k.count(page.hitCount(k)) : nil }.joined(separator: ", ")
         let text = (page.texts.first?.text ?? "").replacingOccurrences(of: "\n", with: " ")
-        entry = ProListView.Entry(title: page.model.isEmpty ? page.title : page.model, detail: text.isEmpty ? "Kein Text" : String(text.prefix(200)), note: used)
+        entry = ProListView.Entry(title: page.model.isEmpty ? page.title : page.model, detail: text.isEmpty ? "No text" : String(text.prefix(200)), note: used)
         if let preview = page.preview() { entry?.image = NSImage(data: preview) }
       }
       DispatchQueue.main.async {
@@ -1113,10 +1113,10 @@ final class ProAssignWindow: NSObject, NSWindowDelegate {
         let day = Self.day.string(from: self.pages[i].date)
         if var entry = entry {
           entry.note = entry.note.isEmpty ? day : day + "  ·  " + entry.note
-          if fits { entry.badge = "passt genau" }
+          if fits { entry.badge = "exact match" }
           self.pages[i].entry = entry
           self.pages[i].fits = fits
-        } else { self.pages[i].entry.detail = "Ohne Prompt" }
+        } else { self.pages[i].entry.detail = "Without prompt" }
         self.pages[i].read = true
         self.show()
       }
@@ -1155,7 +1155,7 @@ final class ProDropArea: NSView {
   required init?(coder: NSCoder) { return nil }
   override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
     guard ProDrop.pages(sender) != nil, let host = window?.contentView else { return [] }
-    ProDropHint.show(host, "Prompt zuweisen")
+    ProDropHint.show(host, "Assign Prompt")
     return .copy
   }
   override func draggingExited(_ sender: NSDraggingInfo?) { window?.contentView.map(ProDropHint.hide) }
@@ -1212,7 +1212,7 @@ final class ProPageViewer: NSObject, NSWindowDelegate, WKNavigationDelegate {
       // Without the block nothing is shown, a saved page must not contact anyone.
       guard let list = list else {
         self.window.close()
-        ProMedia.notify("Die Seite kann gerade nicht gezeigt werden. " + (error?.localizedDescription ?? ""))
+        ProMedia.notify("The page can’t be shown right now. " + (error?.localizedDescription ?? ""))
         return
       }
       self.web.configuration.userContentController.add(list)
@@ -1248,7 +1248,7 @@ final class ProPageWindow: NSObject, NSWindowDelegate {
   private var window: ProToolWindow!
   private var strips = [ProItem.Role: ProStrip]()
   private var heads = [ProItem.Role: NSTextField]()
-  private let more = ProButton("Weitere Medien der Seite", nil, nil)
+  private let more = ProButton("More media of the page", nil, nil)
   private var observer: NSObjectProtocol?
 
   static func open(_ store: ProStore, _ page: ProPage, _ file: URL) {
@@ -1273,10 +1273,10 @@ final class ProPageWindow: NSObject, NSWindowDelegate {
     ProLook.add(stack, ProLook.label(file.lastPathComponent, 16, bold: true), gap: 2)
     let line = [page.model, Self.day(page.saved)].filter { !$0.isEmpty }.joined(separator: "  ·  ")
     ProLook.add(stack, ProLook.label(line, 12, dim: true), gap: 10)
-    var buttons: [NSView] = [ProButton("Prompt kopieren", strong: true, self, #selector(copyPrompt))]
-    if URL(string: page.url)?.scheme?.hasPrefix("http") == true { buttons.append(ProButton("Nochmal machen", self, #selector(again))) }
-    buttons += [ProButton("Originalseite", self, #selector(original)), ProButton("Vergleichen …", self, #selector(compare)),
-                ProButton("Exportieren", self, #selector(export)), ProLook.space()]
+    var buttons: [NSView] = [ProButton("Copy Prompt", strong: true, self, #selector(copyPrompt))]
+    if URL(string: page.url)?.scheme?.hasPrefix("http") == true { buttons.append(ProButton("Do It Again", self, #selector(again))) }
+    buttons += [ProButton("Original Page", self, #selector(original)), ProButton("Compare …", self, #selector(compare)),
+                ProButton("Export", self, #selector(export)), ProLook.space()]
     ProLook.add(stack, ProLook.row(buttons), gap: 12)
     let reader = ProLook.reader()
     let text = NSMutableAttributedString()
@@ -1286,7 +1286,7 @@ final class ProPageWindow: NSObject, NSWindowDelegate {
       if page.texts.count > 1 { text.append(NSAttributedString(string: (i > 0 ? "\n\n" : "") + t.label.uppercased() + "\n", attributes: small)) }
       text.append(NSAttributedString(string: t.text, attributes: normal))
     }
-    if page.texts.isEmpty { text.append(NSAttributedString(string: "Auf dieser Seite stand kein Prompt.", attributes: normal)) }
+    if page.texts.isEmpty { text.append(NSAttributedString(string: "There was no prompt on this page.", attributes: normal)) }
     (reader.documentView as? NSTextView)?.textStorage?.setAttributedString(text)
     ProLook.add(stack, reader, gap: 10)
     reader.heightAnchor.constraint(greaterThanOrEqualToConstant: 90).isActive = true
@@ -1297,11 +1297,11 @@ final class ProPageWindow: NSObject, NSWindowDelegate {
       ProLook.add(stack, line, gap: 10)
     }
     if page.missing > 0 {
-      let line = ProLook.label(page.missing == 1 ? "Eine Referenz stand auf der Seite, fehlt aber in der HTML." : "\(page.missing) Referenzen standen auf der Seite, fehlen aber in der HTML.", 12)
+      let line = ProLook.label(page.missing == 1 ? "One reference was on the page but is missing in the HTML." : "\(page.missing) references were on the page but are missing in the HTML.", 12)
       line.textColor = .systemOrange
       ProLook.add(stack, line, gap: 10)
     }
-    for (role, title) in [(ProItem.Role.used, "Benutzt"), (.result, "Ergebnis"), (.other, "")] {
+    for (role, title) in [(ProItem.Role.used, "Used"), (.result, "Result"), (.other, "")] {
       if role == .other {
         more.target = self
         more.action = #selector(toggleMore)
@@ -1349,13 +1349,13 @@ final class ProPageWindow: NSObject, NSWindowDelegate {
         if item.seconds > 0 { tip.append(ProGlass.time(item.seconds)) }
         tip.append(ByteCountFormatter.string(fromByteCount: Int64(item.bytes), countStyle: .file))
         return ProStrip.Item(title: page.label(item), image: item.thumb.flatMap { NSImage(data: $0) } ?? NSImage(systemSymbolName: symbol, accessibilityDescription: nil),
-                             tip: tip.joined(separator: " · ") + "\nKlicken zum Ansehen, in den Browser ziehen, Rechtsklick zum Sichern")
+                             tip: tip.joined(separator: " · ") + "\nClick to view, drag into the browser, right-click to save")
       }
       heads[role]?.isHidden = items.isEmpty
       if role != .other { strip.isHidden = items.isEmpty }
     }
-    heads[.used]?.stringValue = "Benutzt: " + page.used
-    more.title = "Weitere Medien der Seite (\(page.items(.other).count))"
+    heads[.used]?.stringValue = "Used: " + page.used
+    more.title = "More media of the page (\(page.items(.other).count))"
     more.superview?.isHidden = page.items(.other).isEmpty
     if page.items(.other).isEmpty { strips[.other]?.isHidden = true }
   }
@@ -1388,11 +1388,11 @@ final class ProPageWindow: NSObject, NSWindowDelegate {
       row.target = row
       menu.addItem(row)
     }
-    add("Ansehen") { [weak self] in self?.show(role, i) }
-    add("Sichern unter …") { [weak self] in self?.save(role, i) }
-    add("Wo habe ich das benutzt?") { ProPrompts.shared.uses(item.hash, item.look, item.kind, item.name) }
+    add("View") { [weak self] in self?.show(role, i) }
+    add("Save As …") { [weak self] in self?.save(role, i) }
+    add("Where Did I Use This?") { ProPrompts.shared.uses(item.hash, item.look, item.kind, item.name) }
     menu.addItem(.separator())
-    for (other, title) in [(ProItem.Role.used, "Gehört zu „Benutzt“"), (.result, "Ist das Ergebnis"), (.other, "Gehört nicht dazu")] where other != role {
+    for (other, title) in [(ProItem.Role.used, "Belongs to “Used”"), (.result, "Is the Result"), (.other, "Does Not Belong Here")] where other != role {
       add(title) { [weak self] in self?.move(item.id, other) }
     }
     return menu
@@ -1427,7 +1427,7 @@ final class ProPageWindow: NSObject, NSWindowDelegate {
   }
   @objc private func original() {
     let page = self.page, store = self.store
-    ProToast.show("Wird geöffnet …", over: window, time: 0)
+    ProToast.show("Opening …", over: window, time: 0)
     DispatchQueue.global(qos: .userInitiated).async {
       let result = Result { try store.pageFile(page) }
       DispatchQueue.main.async {
@@ -1468,15 +1468,15 @@ final class ProUsesWindow: NSObject, NSWindowDelegate {
 
   private init(_ name: String, _ pages: [ProPage]) {
     super.init()
-    window = ProLook.window(NSSize(width: 580, height: 440), "Benutzt in", delegate: self, min: NSSize(width: 420, height: 260))
+    window = ProLook.window(NSSize(width: 580, height: 440), "Used in", delegate: self, min: NSSize(width: 420, height: 260))
     let stack = ProLook.fill(window), list = ProListView()
-    ProLook.add(stack, ProLook.label("„\(name)“ steckt in \(pages.count == 1 ? "einem Prompt" : "\(pages.count) Prompts")", 15, bold: true), gap: 12)
+    ProLook.add(stack, ProLook.label("“\(name)” is in \(pages.count == 1 ? "one prompt" : "\(pages.count) prompts")", 15, bold: true), gap: 12)
     ProLook.add(stack, list)
     let files = pages.map { page in page.links.map { URL(fileURLWithPath: $0.path) }.first { FileManager.default.fileExists(atPath: $0.path) } }
     list.entries = pages.enumerated().map { i, page in
       let thumb = (page.items(.result).first ?? page.items(.used).first)?.thumb.flatMap { NSImage(data: $0) }
       return ProListView.Entry(image: thumb, title: page.name, detail: page.prompt.replacingOccurrences(of: "\n", with: " "),
-                               note: page.model + (files[i] == nil ? "  ·  Datei ist nicht mehr da" : ""))
+                               note: page.model + (files[i] == nil ? "  ·  file is gone" : ""))
     }
     list.pick = { i in
       guard let store = ProPrompts.shared.store else { return }
@@ -1551,13 +1551,13 @@ final class ProCompare: NSObject, NSWindowDelegate {
   private let sides = [ProLook.reader(), ProLook.reader()]
   private let boxes = [NSView(), NSView()]
   private var players: [AVPlayer?] = [nil, nil]
-  private let play = ProButton("Beide abspielen", strong: true, nil, nil)
+  private let play = ProButton("Play Both", strong: true, nil, nil)
   private let note = ProLook.label("", 12, dim: true)
   private let list: [ProPage]
 
   static func open(_ store: ProStore, right: String? = nil) {
     guard store.all.count > 1 else {
-      ProToast.show("Zum Vergleichen brauchst du mindestens zwei zugewiesene Prompts.", over: NSApp.keyWindow, good: false)
+      ProToast.show("You need at least two assigned prompts to compare.", over: NSApp.keyWindow, good: false)
       return
     }
     let item = ProCompare(store, right)
@@ -1569,7 +1569,7 @@ final class ProCompare: NSObject, NSWindowDelegate {
   private init(_ store: ProStore, _ right: String?) {
     list = store.latest
     super.init()
-    window = ProLook.window(NSSize(width: 1040, height: 780), "Prompts vergleichen", delegate: self, min: NSSize(width: 680, height: 520))
+    window = ProLook.window(NSSize(width: 1040, height: 780), "Compare Prompts", delegate: self, min: NSSize(width: 680, height: 520))
     let date = DateFormatter()
     date.dateStyle = .short
     date.timeStyle = .short
@@ -1629,7 +1629,7 @@ final class ProCompare: NSObject, NSWindowDelegate {
       (sides[side].documentView as? NSTextView)?.textStorage?.setAttributedString(value)
       media(side)
     }
-    note.stringValue = marks.left.isEmpty && marks.right.isEmpty ? "Beide Prompts sind gleich." : "Rot steht nur links, grün nur rechts."
+    note.stringValue = marks.left.isEmpty && marks.right.isEmpty ? "Both prompts are the same." : "Red is only on the left, green only on the right."
     play.isHidden = players.compactMap { $0 }.count < 2
   }
 
@@ -1702,7 +1702,7 @@ final class ProProgress: NSObject, NSWindowDelegate {
   private var window: ProToolWindow!
   private let meter = ProMeter()
   private let label = ProLook.label("", 13)
-  private let button = ProButton("Abbrechen", nil, nil)
+  private let button = ProButton("Cancel", nil, nil)
   private let job: ProTask, began = Date()
   private var result: URL?
   private var finished = false, quiet = false
@@ -1727,12 +1727,14 @@ final class ProProgress: NSObject, NSWindowDelegate {
 
   /// Asks before a new movie would be lost. True: the app may quit.
   static func mayQuit() -> Bool {
+    // Files that are still on their way to another disk arrive first.
+    ProSort.queue.sync {}
     let running = open.filter { !$0.finished && !$0.quiet }.count
     guard running > 0 else { return true }
     let alert = NSAlert()
-    alert.messageText = running == 1 ? "Ein Video wird noch gespeichert" : "\(running) Videos werden noch gespeichert"
-    alert.addButton(withTitle: "Weiter speichern")
-    alert.addButton(withTitle: "Trotzdem beenden")
+    alert.messageText = running == 1 ? "A video is still being saved" : "\(running) videos are still being saved"
+    alert.addButton(withTitle: "Keep Saving")
+    alert.addButton(withTitle: "Quit Anyway")
     return alert.runModal() == .alertSecondButtonReturn
   }
 
@@ -1758,7 +1760,7 @@ final class ProProgress: NSObject, NSWindowDelegate {
   private func update(_ value: Double) {
     meter.value = value
     let gone = Date().timeIntervalSince(began), rest = value > 0.02 ? gone / value * (1 - value) : 0
-    label.stringValue = "\(Int(value * 100)) %" + (gone > 4 && rest > 90 ? " · noch etwa \(Int((rest / 60).rounded(.up))) Minuten" : "")
+    label.stringValue = "\(Int(value * 100)) %" + (gone > 4 && rest > 90 ? " · about \(Int((rest / 60).rounded(.up))) minutes left" : "")
   }
 
   private func finish(_ outcome: Result<URL, Error>) {
@@ -1770,8 +1772,8 @@ final class ProProgress: NSObject, NSWindowDelegate {
     case .success(let url):
       result = url
       update(1)
-      label.stringValue = "Auf dem Schreibtisch: " + url.lastPathComponent
-      button.title = "Im Finder zeigen"
+      label.stringValue = "On the desktop: " + url.lastPathComponent
+      button.title = "Show in Finder"
       button.invalidateIntrinsicContentSize()
       // Whoever doesn't want to see it in the Finder closes the box with the red button or Escape.
       window.styleMask.insert(.closable)
@@ -1806,13 +1808,13 @@ extension ProProgress {
     if p.magic.wish.shapesFilm { ProRender.save(p, four: false); return }
     let a = p.abLoopA, b = p.abLoopB
     guard a > 0, b > 0 else {
-      p.sendOSD(.custom("Setze zuerst A und B mit der Taste L"))
+      p.sendOSD(.custom("Set A and B with the L key first"))
       return
     }
     do {
       let part = try ProMovie.segment(url, from: a, to: b)
       let job = try ProJob(part, edit: nil, stem: url.deletingPathExtension().lastPathComponent + " – AB", folder: desktop())
-      run("A/B-Bereich exportieren", job)
+      run("Export A/B Range", job)
     } catch ProMovieError.tooShort {
       p.sendOSD(.custom(ProMovieError.tooShort.localizedDescription))
     } catch { ProMedia.notify(error.localizedDescription) }

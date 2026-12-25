@@ -74,7 +74,7 @@ final class ProWipe: NSObject {
     }
     if let store = ProPrompts.shared.store, let page = store.find(url) {
       for item in page.items(.used) where item.kind == .video {
-        let name = "Referenz " + page.label(item)
+        let name = "Reference " + page.label(item)
         add(name) { do { begin(p, try store.export(item, label: name), name) } catch { ProMedia.notify(error.localizedDescription) } }
       }
     }
@@ -82,14 +82,14 @@ final class ProWipe: NSObject {
       if let file = other.info.currentURL, file.isFileURL, file != url { add(file.lastPathComponent) { begin(p, file, file.lastPathComponent) } }
     }
     if menu.numberOfItems > 0 { menu.addItem(.separator()) }
-    ProMagicMenu.add(menu, "Datei wählen …") { choose(p, url) }
-    ProMagicMenu.add(menu, "Aus", enabled: now != nil) { of(p)?.close(); p.magic.tell("Wisch-Vergleich aus") }
+    ProMagicMenu.add(menu, "Choose File …") { choose(p, url) }
+    ProMagicMenu.add(menu, "Off", enabled: now != nil) { of(p)?.close(); p.magic.tell("Swipe Compare off") }
   }
 
   private static func choose(_ p: PlayerCore, _ url: URL) {
     let panel = NSOpenPanel()
-    panel.message = "Mit welchem Video vergleichen?"
-    panel.prompt = "Vergleichen"
+    panel.message = "Compare with which video?"
+    panel.prompt = "Compare"
     panel.directoryURL = url.deletingLastPathComponent()
     panel.canChooseDirectories = false
     guard panel.runModal() == .OK, let file = panel.url, p.info.currentURL == url else { return }
@@ -99,13 +99,13 @@ final class ProWipe: NSObject {
   static func begin(_ p: PlayerCore, _ file: URL, _ name: String) {
     let asset = AVURLAsset(url: file)
     guard let track = asset.tracks(withMediaType: .video).first, track.isDecodable, let content = p.mainWindow.window?.contentView else {
-      ProMedia.notify("„\(name)“ lässt sich nicht vergleichen. MP4 und MOV funktionieren.")
+      ProMedia.notify("“\(name)” can’t be compared. MP4 and MOV work.")
       return
     }
     of(p)?.close()
     let new = ProWipe(p, asset, track, content, name)
     open.append(new)
-    p.magic.tell("Links: " + name)
+    p.magic.tell("Left: " + name)
   }
 
   /// The other film, as it is called in the menu.
@@ -181,7 +181,7 @@ final class ProWipe: NSObject {
   }
 
   /// For the tests: how far the two are apart.
-  var report: String { String(format: "Abstand %.3f s, Linie %.2f", item.currentTime().seconds - player.mpv.getDouble(MPVProperty.timePos), view.line) }
+  var report: String { String(format: "gap %.3f s, line %.2f", item.currentTime().seconds - player.mpv.getDouble(MPVProperty.timePos), view.line) }
 }
 
 private final class ProWipeView: NSView {

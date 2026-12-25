@@ -31,9 +31,9 @@ final class ProLinks {
     case net(String), sum(String), start(String)
     var errorDescription: String? {
       switch self {
-      case .net(let what): return "\(what) ließ sich nicht laden. Besteht eine Verbindung zum Internet?"
-      case .sum(let what): return "\(what) ist beschädigt angekommen und wurde nicht benutzt."
-      case .start(let what): return "\(what) startet auf diesem Mac nicht."
+      case .net(let what): return "\(what) could not be loaded. Is there an internet connection?"
+      case .sum(let what): return "\(what) arrived damaged and was not used."
+      case .start(let what): return "\(what) does not start on this Mac."
       }
     }
   }
@@ -171,7 +171,7 @@ final class ProLinks {
   func hold(_ url: URL, _ open: @escaping () -> Void) -> Bool {
     let media = ["mp4", "m4v", "mov", "mkv", "webm", "avi", "ts", "m3u8", "mpd", "mp3", "m4a", "aac", "flac", "wav", "ogg", "opus"]
     guard ["http", "https"].contains(url.scheme?.lowercased()), Preference.bool(for: .ytdlEnabled), !Self.isReady, !media.contains(url.pathExtension.lowercased()) else { return false }
-    ProToast.show("yt-dlp wird einmalig geladen, das Video kommt gleich …", time: 0)
+    ProToast.show("Loading yt-dlp once, the video starts in a moment …", time: 0)
     renew { _ in
       ProToast.hide()
       open()
@@ -195,7 +195,7 @@ final class ProLinks {
 
   static func play() {
     guard let url = copied else {
-      ProToast.show("Kopiere zuerst einen Link, zum Beispiel aus dem Browser", good: false)
+      ProToast.show("Copy a link first, for example from the browser", good: false)
       return
     }
     PlayerCore.activeOrNewForMenuAction(isAlternative: false).openURL(url)
@@ -205,7 +205,7 @@ final class ProLinks {
   func explain(_ url: URL, _ again: @escaping () -> Void) {
     guard ["http", "https"].contains(url.scheme?.lowercased()), Self.isReady else { Utility.showAlert("error_open"); return }
     let old = Self.version, fresh = Date().timeIntervalSince(UserDefaults.standard.object(forKey: Self.last) as? Date ?? .distantPast) < 3600
-    ProToast.show("Der Link öffnet sich nicht, ich sehe nach …", time: 0)
+    ProToast.show("The link does not open, checking …", time: 0)
     func why() {
       queue.async {
         let answer = Self.run(Self.folder.appendingPathComponent("yt-dlp").path, ["--simulate", "--no-playlist", "--no-warnings", "--socket-timeout", "15", "--", url.absoluteString], seconds: 60)
@@ -213,8 +213,8 @@ final class ProLinks {
         DispatchQueue.main.async {
           ProToast.hide()
           let alert = NSAlert()
-          alert.messageText = "Der Link ließ sich nicht öffnen"
-          alert.informativeText = Self.plain(line, url.host ?? "Die Seite")
+          alert.messageText = "The link could not be opened"
+          alert.informativeText = Self.plain(line, url.host ?? "The page")
           alert.runModal()
         }
       }
@@ -226,13 +226,13 @@ final class ProLinks {
   /// What yt-dlp says, in words that help.
   static func plain(_ line: String, _ host: String) -> String {
     let low = line.lowercased(), known: [(String, String)] = [
-      ("not a bot", "\(host) will gerade eine Anmeldung sehen. Später noch einmal versuchen hilft oft."), ("private video", "Das Video ist privat."), ("unsupported url", "Auf dieser Seite findet yt-dlp kein Video. Kopiere die Adresse des Videos selbst."),
-      ("confirm your age", "Das Video ist erst nach einer Anmeldung mit Altersprüfung zu sehen."), ("members-only", "Das Video ist nur für Mitglieder."), ("not available in your country", "Das Video ist in diesem Land gesperrt."),
-      ("geo", "Das Video ist in diesem Land gesperrt."), ("log in", "Das Video ist nur nach einer Anmeldung zu sehen."), ("login", "Das Video ist nur nach einer Anmeldung zu sehen."), ("404", "Das Video gibt es nicht mehr."),
-      ("unavailable", "Das Video ist nicht mehr verfügbar."), ("timed out", "\(host) antwortet nicht."), ("resolve", "\(host) ist nicht erreichbar. Besteht eine Verbindung zum Internet?"), ("drm", "Das Video ist kopiergeschützt."),
+      ("not a bot", "\(host) asks for a sign-in right now. Trying again later often helps."), ("private video", "The video is private."), ("unsupported url", "yt-dlp finds no video on this page. Copy the address of the video itself."),
+      ("confirm your age", "The video can only be seen after signing in with an age check."), ("members-only", "The video is for members only."), ("not available in your country", "The video is blocked in this country."),
+      ("geo", "The video is blocked in this country."), ("log in", "The video can only be seen after signing in."), ("login", "The video can only be seen after signing in."), ("404", "The video does not exist any more."),
+      ("unavailable", "The video is not available any more."), ("timed out", "\(host) does not answer."), ("resolve", "\(host) can’t be reached. Is there an internet connection?"), ("drm", "The video is copy-protected."),
     ]
     if let hit = known.first(where: { low.contains($0.0) }) { return hit.1 }
     let rest = line.replacingOccurrences(of: "ERROR: ", with: "")
-    return rest.isEmpty ? "\(host) gibt das Video nicht heraus." : "yt-dlp meldet: " + String(rest.prefix(300))
+    return rest.isEmpty ? "\(host) does not hand out the video." : "yt-dlp says: " + String(rest.prefix(300))
   }
 }

@@ -1,5 +1,5 @@
 """Static release checks. Run against a patched source tree."""
-import sys, json, re
+import re, sys, json, re
 from pathlib import Path
 src = Path(sys.argv[1])
 def swift(name):
@@ -71,8 +71,15 @@ assert not any("Shift+Meta+c chapter-panel" in k for k in keys)
 assert 'chapterPanel.isHidden = true' in swift('MenuController')
 assert 'chaptersBtn.title = "Crop & Cut"' in swift('PlaylistViewController')
 assert 'switchToTab(.chapters)' not in swift('PlaylistViewController')
-for part in ['pro_overlap(', 'pro_teaser(', 'pro_span(', 'Auswahl entfernen', 'Auswahl behalten', 'AVAssetExportSession', 'AVPlayerLooper', 'ProGalleryWindow', 'openProEditor()']:
+for part in ['pro_overlap(', 'pro_teaser(', 'pro_span(', 'Remove Selection', 'Keep Selection', 'AVAssetExportSession', 'AVPlayerLooper', 'ProGalleryWindow', 'openProEditor()']:
     assert part in app, part
+# The app speaks one language. The names of the Finder's tags are the only exception.
+german = re.compile('[äöüßÄÖÜ„]|\\b(und|der|die|das|nicht|wird|Datei|Ordner|Bild|Fenster|Speichern|Abbrechen)\\b')
+for f in sorted((src/'iina').glob('Pro*.swift')):
+    for n, line in enumerate(f.read_text().split('\n'), 1):
+        if line.strip().startswith('//') or 'case "de"' in line or 'case "tr"' in line: continue
+        for text in re.findall(r'"((?:[^"\\\\]|\\\\.)*)"', line):
+            assert not german.search(text), (f.name, n, text)
 print('OK: editor, chapter replacement, gallery, duplicate search hooks')
 
 new = swift('ProPromptUI') + swift('ProCore')

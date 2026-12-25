@@ -108,18 +108,18 @@ enum ProEffect: String, CaseIterable {
 
   var title: String {
     switch self {
-    case .blend: return "Überblenden"
-    case .page: return "Umblättern"
-    case .shatter: return "Zersplittern"
-    case .pixel: return "Verpixeln"
-    case .dissolve: return "Auflösen"
-    case .spin: return "Drehen"
-    case .flip: return "Umdrehen"
-    case .heart: return "Herz"
-    case .star: return "Stern"
-    case .circle: return "Kreis"
-    case .board: return "Schachbrett"
-    case .blinds: return "Jalousie"
+    case .blend: return "Crossfade"
+    case .page: return "Page Curl"
+    case .shatter: return "Shatter"
+    case .pixel: return "Pixelate"
+    case .dissolve: return "Dissolve"
+    case .spin: return "Spin"
+    case .flip: return "Flip"
+    case .heart: return "Heart"
+    case .star: return "Star"
+    case .circle: return "Circle"
+    case .board: return "Checkerboard"
+    case .blinds: return "Blinds"
     }
   }
 
@@ -838,9 +838,9 @@ final class ProCanvas: NSView {
   }
   override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
     let urls = files(sender)
-    if ProDrop.pages(urls) != nil { ProDropHint.show(self, "Prompt zuweisen"); return .copy }
+    if ProDrop.pages(urls) != nil { ProDropHint.show(self, "Assign Prompt"); return .copy }
     let songs = urls.filter { ProKind.of($0) == .audio }
-    if !songs.isEmpty { ProDropHint.show(self, songs.count == 1 ? "Musik für die Diashow" : "\(songs.count) Lieder für die Diashow"); return .copy }
+    if !songs.isEmpty { ProDropHint.show(self, songs.count == 1 ? "Music for the slide show" : "\(songs.count) songs for the slide show"); return .copy }
     return urls.contains { ProKind.of($0) != nil } ? .copy : []
   }
   override func draggingExited(_ sender: NSDraggingInfo?) { ProDropHint.hide(self) }
@@ -1051,7 +1051,7 @@ final class ProImageWindow: NSObject, NSWindowDelegate {
     func finish(_ picture: ProPicture?) {
       guard serial == request else { return }
       trouble.isHidden = picture != nil
-      trouble.stringValue = "„\(url.lastPathComponent)“ lässt sich nicht öffnen."
+      trouble.stringValue = "“\(url.lastPathComponent)” can’t be opened."
       nameChanged()
       if let picture = picture, let wanted = wanted {
         canvas.transition(to: picture, wanted, time) { done?() }
@@ -1186,8 +1186,8 @@ final class ProImageWindow: NSObject, NSWindowDelegate {
   private func updateBar() {
     var s = bar.bar.state
     s.playing = playing
-    s.count = "\(index + 1) von \(list.count)"
-    s.seconds = ProShow.seconds == 0 ? "Lied" : "\(Int(ProShow.seconds)) s"
+    s.count = "\(index + 1) of \(list.count)"
+    s.seconds = ProShow.seconds == 0 ? "Song" : "\(Int(ProShow.seconds)) s"
     s.music = !ProShow.active.isEmpty
     s.volume = ProShow.volume
     bar.bar.state = s
@@ -1209,7 +1209,7 @@ final class ProImageWindow: NSObject, NSWindowDelegate {
   private func chooseEffect() {
     bar.toggle(.effect, width: 178, rows: {
       let on = ProShow.effects
-      return [ProPopup.Row(title: "Zufällig", on: on.isEmpty)] + ProEffect.allCases.map { ProPopup.Row(title: $0.title, on: on.contains($0)) }
+      return [ProPopup.Row(title: "Random", on: on.isEmpty)] + ProEffect.allCases.map { ProPopup.Row(title: $0.title, on: on.contains($0)) }
     }, pick: { i in
       guard i > 0 else { ProShow.effects = []; return true }
       let one = ProEffect.allCases[i - 1]
@@ -1223,8 +1223,8 @@ final class ProImageWindow: NSObject, NSWindowDelegate {
   private func chooseTime() {
     let music = !ProShow.active.isEmpty
     bar.toggle(.duration, width: 200, rows: {
-      ProShow.times.map { ProPopup.Row(title: "\(Int($0)) Sekunden", on: ProShow.seconds == $0) }
-        + (music ? [ProPopup.Row(title: "So lang wie das Lied", on: ProShow.seconds == 0)] : [])
+      ProShow.times.map { ProPopup.Row(title: "\(Int($0)) seconds", on: ProShow.seconds == $0) }
+        + (music ? [ProPopup.Row(title: "As long as the song", on: ProShow.seconds == 0)] : [])
     }, pick: { [weak self] i in
       ProShow.seconds = i < ProShow.times.count ? ProShow.times[i] : 0
       if self?.playing == true { self?.measure(); self?.schedule() }
@@ -1236,8 +1236,8 @@ final class ProImageWindow: NSObject, NSWindowDelegate {
     bar.toggle(.music, width: 250, rows: {
       let songs = ProShow.songs
       return songs.map { ProPopup.Row(title: $0.url.lastPathComponent, on: $0.on && $0.exists, removable: true, faded: !$0.exists) }
-        + (songs.isEmpty ? [] : [ProPopup.Row(title: "Ohne Musik", on: !songs.contains { $0.on && $0.exists })])
-        + [ProPopup.Row(title: "Lieder hinzufügen …", add: true)]
+        + (songs.isEmpty ? [] : [ProPopup.Row(title: "No music", on: !songs.contains { $0.on && $0.exists })])
+        + [ProPopup.Row(title: "Add Songs …", add: true)]
     }, pick: { [weak self] i in
       var songs = ProShow.songs
       if i < songs.count {
@@ -1264,7 +1264,7 @@ final class ProImageWindow: NSObject, NSWindowDelegate {
     let panel = NSOpenPanel()
     panel.allowsMultipleSelection = true
     panel.canChooseDirectories = false
-    panel.message = "Lieder für die Diashow (MP3, WAV, M4A, AIFF, FLAC)"
+    panel.message = "Songs for the slide show (MP3, WAV, M4A, AIFF, FLAC)"
     let order = ProPickOrder(panel)
     panel.beginSheetModal(for: window) { [weak self] answer in
       if answer == .OK { self?.take(order.result) }
@@ -1275,11 +1275,11 @@ final class ProImageWindow: NSObject, NSWindowDelegate {
   private func take(_ urls: [URL]) -> Bool {
     let good = urls.filter { ProShow.playable.contains($0.pathExtension.lowercased()) }
     guard !good.isEmpty else {
-      ProToast.show("Dieses Format geht nicht. Nimm MP3, WAV, M4A, AIFF oder FLAC.", over: window, good: false)
+      ProToast.show("This format doesn’t work. Use MP3, WAV, M4A, AIFF or FLAC.", over: window, good: false)
       return false
     }
     ProShow.add(good)
-    ProToast.show(good.count == 1 ? good[0].deletingPathExtension().lastPathComponent : "\(good.count) Lieder", over: window, icon: .note)
+    ProToast.show(good.count == 1 ? good[0].deletingPathExtension().lastPathComponent : "\(good.count) songs", over: window, icon: .note)
     return true
   }
 
@@ -1307,12 +1307,12 @@ final class ProImageWindow: NSObject, NSWindowDelegate {
 
   private func startShow() {
     guard list.count > 1 else {
-      ProToast.show("In diesem Ordner ist nur ein Bild.", over: window, good: false)
+      ProToast.show("There is only one image in this folder.", over: window, good: false)
       return
     }
     playing = true
     if canvas.zoom != 1 { canvas.resetZoom() }
-    awake = ProcessInfo.processInfo.beginActivity(options: [.idleDisplaySleepDisabled, .userInitiated], reason: "Diashow")
+    awake = ProcessInfo.processInfo.beginActivity(options: [.idleDisplaySleepDisabled, .userInitiated], reason: "Slide Show")
     measure()
     music.play()
     schedule()
@@ -1366,6 +1366,10 @@ final class ProImageWindow: NSObject, NSWindowDelegate {
     let flags = event.modifierFlags.intersection([.command, .control, .option, .shift])
     let text = event.charactersIgnoringModifiers?.lowercased() ?? ""
     let middle = CGPoint(x: canvas.bounds.midX, y: canvas.bounds.midY)
+    if let digit = ProSort.digit(event) {
+      if !event.isARepeat { ProFiles.shared.sort(digit) }
+      return true
+    }
     if flags.isEmpty || flags == .shift {
       switch event.keyCode {
       case 123: step(-1); return true
@@ -1402,18 +1406,18 @@ final class ProImageWindow: NSObject, NSWindowDelegate {
     }
   }
 
-  private func volumeNote() { ProToast.show("Lautstärke \(Int((ProShow.volume * 100).rounded())) %", over: window, icon: .note, time: 0.8) }
+  private func volumeNote() { ProToast.show("Volume \(Int((ProShow.volume * 100).rounded())) %", over: window, icon: .note, time: 0.8) }
 
   // MARK: Files
 
   var hasView: Bool { canvas.hasView }
 
   func toggleView() {
-    if canvas.hasView { canvas.dropView(); ProToast.show("3D-Blick aus", over: window, time: 1); return }
+    if canvas.hasView { canvas.dropView(); ProToast.show("3D view off", over: window, time: 1); return }
     if playing { pauseShow() }
     canvas.startView { [weak self] good in
       guard let self = self else { return }
-      ProToast.show(good ? "3D-Blick: Bewege die Maus" : "3D-Blick geht auf diesem Mac nicht", over: self.window, good: good, time: 1.6)
+      ProToast.show(good ? "3D view: move the mouse" : "3D view doesn’t work on this Mac", over: self.window, good: good, time: 1.6)
     }
   }
 
@@ -1422,10 +1426,10 @@ final class ProImageWindow: NSObject, NSWindowDelegate {
     guard let url = current else { return menu }
     ProPrompts.shared.fill(menu, url)
     menu.addItem(.separator())
-    ProMagicMenu.add(menu, "3D-Blick", on: hasView) { [weak self] in self?.toggleView() }
-    ProMagicMenu.add(menu, "Mehr davon") { ProKin.open(url, .image) }
+    ProMagicMenu.add(menu, "3D View", on: hasView) { [weak self] in self?.toggleView() }
+    ProMagicMenu.add(menu, "More Like This") { ProKin.open(url, .image) }
     menu.addItem(.separator())
-    for (title, action) in [("Kopieren", #selector(copyPicture)), ("Im Finder zeigen", #selector(reveal)), ("In den Papierkorb", #selector(trash))] {
+    for (title, action) in [("Copy", #selector(copyPicture)), ("Show in Finder", #selector(reveal)), ("Move to Trash", #selector(trash))] {
       menu.addItem(withTitle: title, action: action, keyEquivalent: "").target = self
     }
     return menu
@@ -1443,7 +1447,7 @@ final class ProImageWindow: NSObject, NSWindowDelegate {
     if let picture = canvas.shown?.image, let data = NSBitmapImageRep(cgImage: picture).representation(using: .png, properties: [:]) {
       board.setData(data, forType: .png)
     }
-    ProToast.show("Kopiert", over: window, time: 0.8)
+    ProToast.show("Copied", over: window, time: 0.8)
   }
 
   @objc func trash() {
@@ -1461,6 +1465,19 @@ final class ProImageWindow: NSObject, NSWindowDelegate {
     guard !list.isEmpty else { window.close(); return }
     if i < index { index -= 1 } else if i == index { load(min(i, list.count - 1)) }
     if playing, list.count < 2 { pauseShow() }
+  }
+
+  var place: Int { index }
+  var count: Int { list.count }
+
+  /// A picture that was sorted away by mistake.
+  func back(_ url: URL, _ at: Int, show: Bool) {
+    let i = list.firstIndex(of: url) ?? max(0, min(at, list.count))
+    if !list.contains(url) {
+      list.insert(url, at: i)
+      if i <= index { index += 1 }
+    }
+    if show { load(i) }
   }
 
   func renamed(_ old: URL, _ new: URL) {

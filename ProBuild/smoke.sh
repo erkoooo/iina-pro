@@ -46,7 +46,7 @@ check() {
   pkill -9 -x "IINA Pro"; sleep 2
 }
 pro() { ev "click menu item \"$1\" of menu 1 of (last menu bar item of menu bar 1 whose name is \"IINA Pro\")"; sleep 1; }
-skin() { ev "click menu item \"$1\" of menu 1 of menu item \"Leiste\" of menu 1 of (last menu bar item of menu bar 1 whose name is \"IINA Pro\")"; sleep 1; }
+skin() { ev "click menu item \"$1\" of menu 1 of menu item \"Bar\" of menu 1 of (last menu bar item of menu bar 1 whose name is \"IINA Pro\")"; sleep 1; }
 place() { ev "set size of window 1 to {$3, $4}"; ev "set position of window 1 to {$1, $2}"; sleep 1; }
 home() { t move 30 500; sleep 1; }
 fresh() { quit_; pkill -9 -x "IINA Pro" && sleep 1; }
@@ -100,10 +100,10 @@ key 49 "" 10; shot 02-vorschau 900; key 49 "" 1
 key 36 "" 1.2; shot 03-zugewiesen 700; sleep 3
 [ -f "$D/1 Video.html" ] && bad "HTML noch da" || good "HTML im Papierkorb"
 open "iinapro://prompt?path=$W/one.mp4"; sleep 3; shot 04-prompt
-ev 'click button "Prompt kopieren" of window 1'; sleep 1; pbpaste | grep -q "geht mit image2" && good "Prompt in der Zwischenablage" || bad "Prompt kopieren"
-ev 'click button "Exportieren" of window 1'; sleep 3; ls "$K"; grep -q "geht mit image2" "$K/one.html" && good "HTML auf dem Schreibtisch" || bad "Export"
+ev 'click button "Copy Prompt" of window 1'; sleep 1; pbpaste | grep -q "geht mit image2" && good "Prompt in der Zwischenablage" || bad "Prompt kopieren"
+ev 'click button "Export" of window 1'; sleep 3; ls "$K"; grep -q "geht mit image2" "$K/one.html" && good "HTML auf dem Schreibtisch" || bad "Export"
 grep -c "erika.beispiel" "$K/one.html" | sed 's/^/Stellen mit der erfundenen Mail im Export: /'
-ev 'click button "Originalseite" of window 1'; sleep 5; shot 05-originalseite 700; type_ w "command down"
+ev 'click button "Original Page" of window 1'; sleep 5; shot 05-originalseite 700; type_ w "command down"
 # References: look at one, drag one to the desktop
 ev 'set position of window 1 to {580, 98}'; sleep 0.5; t click 761 538; sleep 2; shot 05b-ansehen 700; type_ w "command down"
 t hold 761 538 1700 700; sleep 3; ls "$K"; [ -f "$K/image1.png" ] && cmp "$K/image1.png" "$W/bild.png" && good "Referenz auf den Schreibtisch gezogen" || bad "Referenz ziehen"
@@ -119,7 +119,7 @@ open "iinapro://prompt?path=$W/one.mp4"; sleep 3; shot 08-ersetzt 700; type_ w "
 S="$W/Ä ö #1 100% ✨ (neu).mp4"; cp -X "$W/two.mp4" "$S"; t service "$S" "$D/2 Ohne Ergebnis.html"; sleep 4; key 36 "" 1
 [ -f "$D/2 Ohne Ergebnis.html" ] && bad "Name mit Sonderzeichen" || good "Name mit Sonderzeichen"
 t service "$S"; sleep 3; shot 09-sonderzeichen 700; type_ w "command down"
-pro "Prompts vergleichen …"; sleep 2; shot 10-vergleich 900; type_ w "command down"
+pro "Compare Prompts …"; sleep 2; shot 10-vergleich 900; type_ w "command down"
 
 # Two at once: the second one waits.
 cp -X "$W/one.mp4" "$W/x1.mp4"; cp -X "$W/three.mp4" "$W/x2.mp4"; mkdir -p "$W/paar"; cp "$HOME/seiten/1 Video.html" "$W/paar/x1.html"; cp "$HOME/seiten/3 Anderes Video.html" "$W/paar/x2.html"
@@ -128,9 +128,9 @@ fresh
 
 echo "== Clips"
 open -a "$APP" "$W/one.mp4"; sleep 5; type_ g "command down" 5; shot 10b-galerie 900
-read -r X Y WW HH <<< "$(t win Galerie)"; ev 'click (first checkbox of window 1)'; sleep 1
+read -r X Y WW HH <<< "$(t win Gallery)"; ev 'click (first checkbox of window 1)'; sleep 1
 t click $((X+180)) $((Y+180)); sleep 1; t click $((X+540)) $((Y+180)); sleep 1; t click $((X+900)) $((Y+180)); sleep 2; shot 10c-verbinden 900
-ev 'click button "Verbinden" of window 1'; sleep 9; shot 10d-verbunden 700; ls "$K"
+ev 'click button "Join" of window 1'; sleep 9; shot 10d-verbunden 700; ls "$K"
 type_ w "command down"; fresh
 
 echo "== Leiste"
@@ -144,7 +144,7 @@ type_ l "" 1; t click $((X+800)) $B; sleep 1; type_ l "" 1; low; t move $((X+650
 t click $((X+107)) $B; sleep 0.7; part 16-stumm "$Q" 960; t click $((X+107)) $B; sleep 0.4
 t click $((X+52)) $B; sleep 0.7; part 17-pause "$Q" 960; warm "Video in Pause"; t click $((X+52)) $B
 t right $((X+500)) $B; sleep 1; shot 18-leistenmenue 700; key 53; sleep 1
-skin "IINA Pro Dunkel"; home; low; t move $((X+600)) $B; sleep 0.6; shot 19-dunkel 900; home
+skin "IINA Pro Dark"; home; low; t move $((X+600)) $B; sleep 0.6; shot 19-dunkel 900; home
 # Just above the Dock, then half behind it: the window makes room and goes back.
 for y in 440 700; do
   ev "set position of window 1 to {180, $y}"; sleep 1; box muster; OLD="$X $Y $WW $HH"; for d in $(seq 1050 -5 950); do t move $((X+WW/2)) $d; sleep 0.3; [ -n "$(t strip)" ] && break; done; echo "Leiste kam bei $d"; sleep 1; shot "20-platz-$y" 700; box muster; NEW="$Y"; home; sleep 1; box muster
@@ -153,7 +153,7 @@ done
 place 180 90 960 540; box muster
 t move $((X+400)) $((Y+20)); sleep 1; shot 21-oben 700
 skin "IINA Original"; t move $((X+400)) $((Y+300)); sleep 1; t move $((X+440)) $((Y+320)); sleep 0.5; shot 22-original 700
-skin "IINA Pro Hell"; t right $((X+400)) $((Y+300)); sleep 1; shot 23-rechtsklick 700; t right $((X+400)) $((Y+300)); sleep 0.6
+skin "IINA Pro Light"; t right $((X+400)) $((Y+300)); sleep 1; shot 23-rechtsklick 700; t right $((X+400)) $((Y+300)); sleep 0.6
 type_ e "command down" 4; ls "$K"; ls "$W" | grep -i "a-b\|muster" ; shot 24-ab-export 700; key 53
 type_ w "command down" 1
 open -a "$APP" "$W/ton.wav"; sleep 5; box ton; low; shot 25-ton 700; type_ w "command down" 1

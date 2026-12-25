@@ -17,10 +17,10 @@ enum ProStyle: String, Codable, CaseIterable {
 
   var title: String {
     switch self {
-    case .sharp: return "Schärfer in 4K"
+    case .sharp: return "Sharper 4K"
     case .digicam: return "Digicam Look"
     case .blur: return "Blur"
-    case .tv: return "Fernseher Look"
+    case .tv: return "TV Look"
     }
   }
 }
@@ -40,7 +40,7 @@ final class ProGPU {
 
   private init?() {
     guard let device = MTLCreateSystemDefaultDevice(), let queue = device.makeCommandQueue(), let ahead = device.makeCommandQueue() else {
-      Self.trouble = "kein Metal"
+      Self.trouble = "no Metal"
       return nil
     }
     do { library = try device.makeLibrary(source: ProShader.metal, options: nil) } catch {
@@ -416,7 +416,7 @@ final class ProPane {
   }
 
   /// For the measurements: the time of the display and the time of the film.
-  var clock: String { String(format: "Uhr %+.1f ms, Video bei %.3f", beat.ahead * 1000, place) }
+  var clock: String { String(format: "clock %+.1f ms, video at %.3f", beat.ahead * 1000, place) }
 
   /// Nobody can see the window.
   var asleep: Bool {
@@ -540,7 +540,7 @@ final class ProSmooth {
   var trace: String {
     lock.lock()
     defer { lock.unlock() }
-    return String(format: "Spieler %d/%.2f, Leser %d/%.2f, Start %d, ausgelassen %d", turns, place, reading.0, reading.1, run, skipped)
+    return String(format: "player %d/%.2f, reader %d/%.2f, start %d, skipped %d", turns, place, reading.0, reading.1, run, skipped)
   }
   private let most: Int
   /// How long the last pair took, in seconds.

@@ -293,7 +293,7 @@ final class ProNumber: NSTextField, NSTextFieldDelegate {
 
 /// Left, right, top and bottom in pixels.
 final class ProEdgeFields {
-  let left = ProNumber("Links weg"), right = ProNumber("Rechts weg"), top = ProNumber("Oben weg"), bottom = ProNumber("Unten weg")
+  let left = ProNumber("Cut left"), right = ProNumber("Cut right"), top = ProNumber("Cut top"), bottom = ProNumber("Cut bottom")
   /// The new edges and which of them was typed.
   var changed: ((ProEdges) -> Void)?
   /// Typing one side changes the opposite side too.
@@ -314,7 +314,7 @@ final class ProEdgeFields {
   }
 
   var views: [NSView] {
-    [("Links", left), ("Rechts", right), ("Oben", top), ("Unten", bottom)].map { ProLook.row([ProLook.label($0.0, 12, dim: true), $0.1], spacing: 5) }
+    [("Left", left), ("Right", right), ("Top", top), ("Bottom", bottom)].map { ProLook.row([ProLook.label($0.0, 12, dim: true), $0.1], spacing: 5) }
   }
 }
 
@@ -489,8 +489,8 @@ final class ProCropper: NSObject {
       b.tag = index
       return b
     }
-    row.append(ProButton("Alles", self, #selector(reset)))
-    ProLook.add(stack, ProLook.row(row + [ProLook.space(), ProButton("Abbrechen", self, #selector(cancel)), ProButton("Fertig", strong: true, self, #selector(finish))], spacing: 6))
+    row.append(ProButton("All", self, #selector(reset)))
+    ProLook.add(stack, ProLook.row(row + [ProLook.space(), ProButton("Cancel", self, #selector(cancel)), ProButton("Done", strong: true, self, #selector(finish))], spacing: 6))
     p.contentView = plate
     panel = p
     place()
@@ -601,7 +601,7 @@ extension ProCopy {
       case 0: return .good
       case 1: return .picture
       case 2: return .stopped
-      default: return .failed("Fehler \(code)")
+      default: return .failed("Error \(code)")
       }
     }
   }
@@ -831,13 +831,13 @@ final class ProCutter: NSObject, NSWindowDelegate {
   private let url: URL, asset: AVURLAsset, track: AVAssetTrack, sound: AVAssetTrack?, copy: ProCopy?, live: ProLive, size: CGSize
   private var window: ProToolWindow!
   private let stage = ProStage(frame: .zero), tube = ProTubeView(frame: .zero), bar = ProBarView(images: false), fields = ProEdgeFields()
-  private let mode = NSSegmentedControl(labels: ["Frei zuschneiden", "4:3 für Röhre"], trackingMode: .selectOne, target: nil, action: nil)
+  private let mode = NSSegmentedControl(labels: ["Free crop", "4:3 for tube TV"], trackingMode: .selectOne, target: nil, action: nil)
   private let format = NSSegmentedControl(labels: ProTube.allCases.map { $0.title }, trackingMode: .selectOne, target: nil, action: nil)
-  private let keep = NSSegmentedControl(labels: ["Auswahl behalten", "Auswahl entfernen"], trackingMode: .selectOne, target: nil, action: nil)
+  private let keep = NSSegmentedControl(labels: ["Keep Selection", "Remove Selection"], trackingMode: .selectOne, target: nil, action: nil)
   private let slider = NSSlider(value: 0, minValue: 0, maxValue: 100, target: nil, action: nil)
   private let side = ProLook.label("", 13, bold: true), stretch = ProLook.label("", 13, bold: true), rest = ProLook.label("", 13), values = ProLook.label("", 12)
   private let status = ProLook.label("", 12, dim: true)
-  private let same = NSButton(checkboxWithTitle: "beide Seiten gleich", target: nil, action: nil)
+  private let same = NSButton(checkboxWithTitle: "both sides the same", target: nil, action: nil)
   private var right: NSView!, tubeRow: NSView!, valueRow: NSView!
   private var a = 0.0, b = 0.0, timer: Timer?, keys: Any?
 
@@ -847,9 +847,9 @@ final class ProCutter: NSObject, NSWindowDelegate {
     let a = player.abLoopA, b = player.abLoopB, now = player.mpv.getDouble(MPVProperty.timePos)
     if begin(url, url, nil, player.engine.soundTrack, a, b, now) { return }
     let film = ProOpening(url, sound: player.mpv.real("current-tracks/audio/ff-index").flatMap { Int($0) } ?? -1)
-    ProProgress.run("Video wird vorbereitet", film, quiet: true) { file in
+    ProProgress.run("Preparing the video", film, quiet: true) { file in
       guard let file = file else { return }
-      if !begin(url, file, film.copy, nil, a, b, now) { ProMedia.notify("„\(url.lastPathComponent)“ lässt sich mit macOS nicht zuschneiden.") }
+      if !begin(url, file, film.copy, nil, a, b, now) { ProMedia.notify("macOS can’t crop “\(url.lastPathComponent)”.") }
     }
   }
 
@@ -894,11 +894,11 @@ final class ProCutter: NSObject, NSWindowDelegate {
     slider.isContinuous = true
     same.action = #selector(evenChanged)
     same.state = .on
-    ProLook.add(stack, ProLook.row([mode, ProLook.space(), ProLook.label("Leertaste: abspielen · Pfeile: ein Bild weiter", 12, dim: true)]), gap: 10)
+    ProLook.add(stack, ProLook.row([mode, ProLook.space(), ProLook.label("Space: play · Arrows: one frame on", 12, dim: true)]), gap: 10)
 
-    let note = ProLook.label("Außerhalb der Linie ist oft nichts zu sehen", 11, dim: true)
+    let note = ProLook.label("Outside the line there is often nothing to see", 11, dim: true)
     note.alignment = .center
-    let info = NSStackView(views: [ProLook.label("So kommt es auf dem Fernseher an", 12, dim: true), tube, note, pair("Gestreckt", stretch), pair("Es bleiben", rest)])
+    let info = NSStackView(views: [ProLook.label("How it looks on the TV", 12, dim: true), tube, note, pair("Stretched", stretch), pair("What stays", rest)])
     info.orientation = .vertical
     info.alignment = .leading
     info.spacing = 8
@@ -915,16 +915,16 @@ final class ProCutter: NSObject, NSWindowDelegate {
     bar.translatesAutoresizingMaskIntoConstraints = false
     bar.heightAnchor.constraint(equalToConstant: ProBarView.height).isActive = true
     ProLook.add(stack, bar, gap: 12)
-    let marks = [ProButton("A hier", self, #selector(setA)), ProButton("B hier", self, #selector(setB)), ProButton("A/B weg", self, #selector(clearMarks))]
+    let marks = [ProButton("A here", self, #selector(setA)), ProButton("B here", self, #selector(setB)), ProButton("Clear A/B", self, #selector(clearMarks))]
     ProLook.add(stack, ProLook.row(marks + [keep, ProLook.space(), status], spacing: 8), gap: 12)
-    ProLook.add(stack, ProLook.row(fields.views + [same, ProLook.space(), ProButton("Zurücksetzen", self, #selector(reset))], spacing: 12), gap: 12)
-    let quick = [ProButton("Kompromiss", self, #selector(compromise)), ProButton("Echtes 4:3", self, #selector(exact))]
+    ProLook.add(stack, ProLook.row(fields.views + [same, ProLook.space(), ProButton("Reset", self, #selector(reset))], spacing: 12), gap: 12)
+    let quick = [ProButton("Compromise", self, #selector(compromise)), ProButton("True 4:3", self, #selector(exact))]
     side.widthAnchor.constraint(equalToConstant: 58).isActive = true
-    tubeRow = ProLook.row([ProLook.label("Rand weg", 13, dim: true), slider, side] + quick + [format], spacing: 10)
+    tubeRow = ProLook.row([ProLook.label("Cut edges", 13, dim: true), slider, side] + quick + [format], spacing: 10)
     ProLook.add(stack, tubeRow, gap: 12)
-    valueRow = ProLook.row([ProLook.label("Werte für HandBrake", 12, dim: true), values, ProButton("Kopieren", self, #selector(copyValues)), ProLook.space()], spacing: 10)
+    valueRow = ProLook.row([ProLook.label("Values for HandBrake", 12, dim: true), values, ProButton("Copy", self, #selector(copyValues)), ProLook.space()], spacing: 10)
     ProLook.add(stack, valueRow, gap: 14)
-    ProLook.add(stack, ProLook.row([ProLook.space(), ProButton("Schließen", self, #selector(closeWindow)), ProButton("Speichern", strong: true, self, #selector(save))]))
+    ProLook.add(stack, ProLook.row([ProLook.space(), ProButton("Close", self, #selector(closeWindow)), ProButton("Save", strong: true, self, #selector(save))]))
 
     stage.size = size
     stage.frameView.pixels = size
@@ -1064,11 +1064,11 @@ final class ProCutter: NSObject, NSWindowDelegate {
     let on = a > 0 && b > a, time = spans.reduce(0.0) { $0 + max(0, $1.end - $1.start) }
     live.range = on && keep.selectedSegment == 0 ? (a, b) : nil
     keep.isEnabled = on
-    let clock = time < 60 ? String(format: "%.1f s", time).replacingOccurrences(of: ".", with: ",") : ProGlass.time(time)
-    status.stringValue = "Neues Video: " + (isTube ? "\(ProTube.width) × \(kind.lines)" : "\(r.w) × \(r.h)") + ", " + clock
+    let clock = time < 60 ? String(format: "%.1f s", time) : ProGlass.time(time)
+    status.stringValue = "New video: " + (isTube ? "\(ProTube.width) × \(kind.lines)" : "\(r.w) × \(r.h)") + ", " + clock
     guard isTube else { return }
     let value = ProTube.stretch(size, e), one = wide ? (e.left + e.right) / 2 : (e.top + e.bottom) / 2
-    stretch.stringValue = String(format: "%.1f %%, ", abs(value) * 100).replacingOccurrences(of: ".", with: ",") + ProTube.judge(value) + (value < -0.004 ? " (breiter)" : "")
+    stretch.stringValue = String(format: "%.1f %%, ", abs(value) * 100) + ProTube.judge(value) + (value < -0.004 ? " (wider)" : "")
     stretch.textColor = abs(value) <= 0.062 ? NSColor(pro: 0x7FD18B) : abs(value) <= 0.1 ? NSColor(pro: 0xFFD479) : NSColor(pro: 0xFF8F8F)
     rest.stringValue = "\(r.w) × \(r.h)"
     slider.maxValue = Double(max(2, one, ProTube.side(remains, stretch: 0, wide)))
@@ -1082,13 +1082,13 @@ final class ProCutter: NSObject, NSWindowDelegate {
     let t = track.preferredTransform, turn = Int((atan2(Double(t.b), Double(t.a)) * 180 / .pi).rounded())
     let shape = Double(track.naturalSize.width / max(1, track.naturalSize.height)) / (Double(stored.width) / Double(max(1, stored.height)))
     let picture = ProSource(width: Int(stored.width), height: Int(stored.height), pixel: shape, turn: turn), c = picture.cut(stage.frameView.part)
-    return "links \(c.x), rechts \(picture.width - c.x - c.w), oben \(c.y), unten \(picture.height - c.y - c.h) · \(ProTube.width) × \(kind.lines), Pixel \(kind.pixel.0):\(kind.pixel.1)"
+    return "left \(c.x), right \(picture.width - c.x - c.w), top \(c.y), bottom \(picture.height - c.y - c.h) · \(ProTube.width) × \(kind.lines), pixel \(kind.pixel.0):\(kind.pixel.1)"
   }
 
   @objc private func copyValues() {
     NSPasteboard.general.clearContents()
     NSPasteboard.general.setString(handbrake, forType: .string)
-    ProToast.show("Werte kopiert", over: window, check: true)
+    ProToast.show("Values copied", over: window, check: true)
   }
 
   // MARK: The new movie
@@ -1101,9 +1101,9 @@ final class ProCutter: NSObject, NSWindowDelegate {
       let job: ProTask, title: String
       if isTube {
         job = try ProTubeJob(cut, video: track, edges: edges, format: kind, stem: kind.name(name), folder: folder)
-        title = "4:3 für Röhre"
+        title = "4:3 for tube TV"
       } else {
-        job = try ProJob(cut, edit: free(cut), stem: name + " – Schnitt", folder: folder)
+        job = try ProJob(cut, edit: free(cut), stem: name + " – cut", folder: folder)
         title = "Crop & Cut"
       }
       // The repacked film has to stay until the new one is finished, even if this window is closed before.

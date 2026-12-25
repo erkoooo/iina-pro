@@ -27,10 +27,23 @@ enum ProTags {
   private static var others = [String]()
   private static var search: NSMetadataQuery?, watcher: NSObjectProtocol?
 
+  /// The names of the colours in the language of the Mac. The app itself is always in English, but the tags belong to the Finder.
+  private static let usual: [String] = {
+    let first = (CFPreferencesCopyValue("AppleLanguages" as CFString, kCFPreferencesAnyApplication, kCFPreferencesCurrentUser, kCFPreferencesAnyHost) as? [String])?.first ?? "en"
+    switch first.prefix(2) {
+    case "de": return ["", "Grau", "Grün", "Violett", "Blau", "Gelb", "Rot", "Orange"]
+    case "tr": return ["", "Gri", "Yeşil", "Mor", "Mavi", "Sarı", "Kırmızı", "Turuncu"]
+    case "en": return ["", "Gray", "Green", "Purple", "Blue", "Yellow", "Red", "Orange"]
+    default:
+      let names = NSWorkspace.shared.fileLabels
+      return names.count == 8 ? names : ["", "Gray", "Green", "Purple", "Blue", "Yellow", "Red", "Orange"]
+    }
+  }()
+
   /// The seven colours with the names that they have on this Mac.
   static var colours: [ProTag] {
-    let names = NSWorkspace.shared.fileLabels, usual = ["", "Grau", "Grün", "Violett", "Blau", "Gelb", "Rot", "Orange"]
-    return order.map { ProTag(name: names.count == 8 && !names[$0].isEmpty ? names[$0] : usual[$0], color: $0) }
+    let names = usual
+    return order.map { ProTag(name: names[$0], color: $0) }
   }
 
   // MARK: One file
@@ -222,7 +235,7 @@ private final class ProTagDots: NSView {
     super.init(frame: frame)
     setAccessibilityElement(true)
     setAccessibilityRole(.button)
-    setAccessibilityLabel(colors.count == 1 ? "Farbe wählen" : "Farben")
+    setAccessibilityLabel(colors.count == 1 ? "Choose Color" : "Colors")
   }
   required init?(coder: NSCoder) { nil }
 
@@ -317,11 +330,11 @@ final class ProTagBox: NSObject, NSTextFieldDelegate {
     field.focusRingType = .none
     field.font = .systemFont(ofSize: 13)
     field.textColor = .white
-    field.placeholderAttributedString = NSAttributedString(string: "Neuer Tag …", attributes: [.font: NSFont.systemFont(ofSize: 13), .foregroundColor: NSColor(white: 1, alpha: 0.6)])
+    field.placeholderAttributedString = NSAttributedString(string: "New Tag …", attributes: [.font: NSFont.systemFont(ofSize: 13), .foregroundColor: NSColor(white: 1, alpha: 0.6)])
     field.cell?.isScrollable = true
     field.cell?.wraps = false
     field.delegate = self
-    field.setAccessibilityLabel("Neuer Tag")
+    field.setAccessibilityLabel("New Tag")
     dot = ProTagDots([Self.color], size: 14, NSRect(x: 6, y: 0, width: 28, height: 36))
     dot.pick = { [weak self] _ in self?.choosing.toggle(); self?.arrange() }
     dots = ProTagDots(ProTags.order, size: 18, .zero)
@@ -337,7 +350,7 @@ final class ProTagBox: NSObject, NSTextFieldDelegate {
     enter.layer?.backgroundColor = NSColor.white.cgColor
     enter.layer?.cornerRadius = 7
     enter.attributedTitle = NSAttributedString(string: "↵", attributes: [.font: NSFont.systemFont(ofSize: 14, weight: .semibold), .foregroundColor: NSColor(pro: 0x15172E)])
-    enter.setAccessibilityLabel("Tag hinzufügen")
+    enter.setAccessibilityLabel("Add Tag")
     let host = NSView(frame: NSRect(x: 0, y: 0, width: Self.width, height: 300))
     let glass = ProGlass.frost(host.bounds.size, 15)
     glass.autoresizingMask = [.width, .height]

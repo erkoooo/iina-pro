@@ -21,8 +21,8 @@ enum ProSkin: Int, CaseIterable {
   }
   var title: String {
     switch self {
-    case .light: return "IINA Pro Hell"
-    case .dark: return "IINA Pro Dunkel"
+    case .light: return "IINA Pro Light"
+    case .dark: return "IINA Pro Dark"
     case .original: return "IINA Original"
     }
   }
@@ -368,7 +368,7 @@ final class ProBarView: NSView {
         let stop = rect(of: .effect)?.minX ?? bounds.maxX
         if stop - r.maxX > 90 { ProGlass.text(state.count, NSRect(x: r.maxX + 16, y: 0, width: stop - r.maxX - 24, height: bounds.height), font, white) }
       }
-      if let r = rect(of: .effect) { ProGlass.text("Effekt", r, font, white, .center); divider(r.maxX + 4) }
+      if let r = rect(of: .effect) { ProGlass.text("Effect", r, font, white, .center); divider(r.maxX + 4) }
       if let r = rect(of: .duration) { ProGlass.text(state.seconds, r, font, white, .center); divider(r.maxX + 4) }
       if let c = center(.music) { ProGlass.draw(.note, c, 15, state.music ? white : NSColor(white: 1, alpha: 0.6)) }
       return

@@ -189,7 +189,7 @@ final class ProSettingsController: NSViewController, PreferenceWindowEmbeddable 
   var preferenceTabTitle: String { "IINA Pro" }
   var preferenceTabImage: NSImage { NSImage(systemSymbolName: "play.rectangle.fill", accessibilityDescription: nil) ?? NSImage() }
   private let state = NSTextField(wrappingLabelWithString: "")
-  private let button = NSButton(title: "Alle Bilder mit IINA Pro öffnen", target: nil, action: nil)
+  private let button = NSButton(title: "Open all images with IINA Pro", target: nil, action: nil)
   private let space = NSTextField(wrappingLabelWithString: "")
   private var cards = [ProSkinCard]()
   private var observer: NSObjectProtocol?
@@ -217,9 +217,9 @@ final class ProSettingsController: NSViewController, PreferenceWindowEmbeddable 
     button.action = #selector(takePictures)
     for l in [state, space] { l.font = .systemFont(ofSize: 12); l.textColor = .secondaryLabelColor }
     let stack = NSStackView(views: [
-      head("Leiste"), row, small("Wechseln geht auch mit einem Rechtsklick auf die Leiste."), NSBox.horizontalLine(),
-      head("Bilder"), button, state, NSBox.horizontalLine(),
-      head("Gespeicherte Prompts"), space
+      head("Bar"), row, small("You can also change it with a right-click on the bar."), NSBox.horizontalLine(),
+      head("Images"), button, state, NSBox.horizontalLine(),
+      head("Saved prompts"), space
     ])
     stack.orientation = .vertical
     stack.alignment = .leading
@@ -237,12 +237,12 @@ final class ProSettingsController: NSViewController, PreferenceWindowEmbeddable 
   }
 
   private func refresh() {
-    let asks = ProDefaults.asks ? " macOS fragt bei jedem Format einmal nach. Klicke dann jedes Mal auf den Knopf mit „IINA Pro“." : ""
-    state.stringValue = ProDefaults.active ? "Doppelklick auf ein Bild öffnet IINA Pro."
-      : "JPG, PNG, WebP, HEIC und GIF öffnen sich danach per Doppelklick mit IINA Pro, auf Wunsch auch alle seltenen Formate." + asks
+    let asks = ProDefaults.asks ? " macOS asks once for every format. Click the button with “IINA Pro” each time." : ""
+    state.stringValue = ProDefaults.active ? "Double-clicking an image opens IINA Pro."
+      : "JPG, PNG, WebP, HEIC and GIF then open with IINA Pro by double-click, the rare formats too if you like." + asks
     if let store = ProPrompts.shared.store {
-      space.stringValue = "\(store.all.count) Prompts, " + ByteCountFormatter.string(fromByteCount: store.bytes, countStyle: .file)
-        + ". Sie liegen verschlüsselt im Datenordner von IINA Pro auf diesem Mac."
+      space.stringValue = "\(store.all.count) prompts, " + ByteCountFormatter.string(fromByteCount: store.bytes, countStyle: .file)
+        + ". They are stored encrypted in the data folder of IINA Pro on this Mac."
     }
   }
 
@@ -264,7 +264,7 @@ final class ProSettingsController: NSViewController, PreferenceWindowEmbeddable 
       // If the question of macOS never comes, the button must not stay grey.
       DispatchQueue.main.asyncAfter(deadline: .now() + 25) { if self?.round == mine { self?.button.isEnabled = true } }
       let name = type.preferredFilenameExtension?.uppercased() ?? type.identifier
-      self?.state.stringValue = "\(name), \(i + 1) von \(types.count): Klicke in der Frage von macOS auf den Knopf mit „IINA Pro“."
+      self?.state.stringValue = "\(name), \(i + 1) of \(types.count): in the question from macOS, click the button with “IINA Pro”."
     }) { [weak self] refused in
       guard let self = self, self.round == mine else { return }
       self.round += 1
@@ -272,29 +272,29 @@ final class ProSettingsController: NSViewController, PreferenceWindowEmbeddable 
       self.refresh()
       // A few rare formats belong to macOS itself, they do not spoil the rest.
       if refused == 0 || !ProDefaults.asks && ProDefaults.active { then() } else {
-        ProToast.show(ProDefaults.asks ? "Abgebrochen. Du kannst jederzeit weitermachen." : "macOS hat es nicht erlaubt", over: self.view.window, good: false)
+        ProToast.show(ProDefaults.asks ? "Cancelled. You can go on at any time." : "macOS did not allow it", over: self.view.window, good: false)
       }
     }
   }
 
   private func offerRare() {
     guard ProDefaults.active else {
-      ProToast.show("Nicht alle Formate wurden umgestellt", over: view.window, good: false)
+      ProToast.show("Not all formats were changed", over: view.window, good: false)
       return
     }
     let rest = ProDefaults.rare.filter { !ProDefaults.own($0) }
     guard ProDefaults.asks, !rest.isEmpty else {
-      ProToast.show("Bilder öffnen sich jetzt mit IINA Pro", over: view.window, check: true)
+      ProToast.show("Images now open with IINA Pro", over: view.window, check: true)
       return
     }
     ProMain.later { [weak self] in
       let alert = NSAlert()
-      alert.messageText = "JPG, PNG, WebP, HEIC und GIF öffnen sich jetzt mit IINA Pro."
-      alert.informativeText = "Es gibt noch \(rest.count) seltene Formate, zum Beispiel TIFF, BMP oder PSD. macOS fragt auch dort jedes Mal nach."
-      alert.addButton(withTitle: "Fertig").keyEquivalent = "\u{1b}"
-      alert.addButton(withTitle: "Auch die seltenen")
+      alert.messageText = "JPG, PNG, WebP, HEIC and GIF now open with IINA Pro."
+      alert.informativeText = "There are \(rest.count) more rare formats, for example TIFF, BMP or PSD. macOS asks each time there too."
+      alert.addButton(withTitle: "Done").keyEquivalent = "\u{1b}"
+      alert.addButton(withTitle: "The Rare Ones Too")
       guard alert.runModal() == .alertSecondButtonReturn else { return }
-      self?.take(rest) { ProToast.show("Alle Bildformate öffnen sich mit IINA Pro", over: self?.view.window, check: true) }
+      self?.take(rest) { ProToast.show("All image formats open with IINA Pro", over: self?.view.window, check: true) }
     }
   }
 }

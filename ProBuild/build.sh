@@ -118,6 +118,13 @@ lipo -archs "$APP/Contents/MacOS/IINA Pro"
 plutil -p "$APP/Contents/Info.plist" | grep -i icon
 ls -la "$APP/Contents/Resources" | grep -iE "icns|Assets.car"
 for net in ProMatte ProDepth ProFein; do ditto "$TMP/net/$net.mlmodelc" "$APP/Contents/Resources/$net.mlmodelc"; done
+# One language for everything, whatever the Mac speaks. Otherwise half of the menus would be translated and the other half not.
+find "$APP/Contents" -type d -name "*.lproj" ! -name en.lproj ! -name Base.lproj -prune -exec rm -rf {} +
+/usr/libexec/PlistBuddy -c 'Delete :CFBundleDevelopmentRegion' "$APP/Contents/Info.plist" 2>/dev/null || true
+/usr/libexec/PlistBuddy -c 'Add :CFBundleDevelopmentRegion string en' "$APP/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c 'Delete :CFBundleLocalizations' "$APP/Contents/Info.plist" 2>/dev/null || true
+/usr/libexec/PlistBuddy -c 'Add :CFBundleLocalizations array' -c 'Add :CFBundleLocalizations:0 string en' "$APP/Contents/Info.plist"
+echo "OK: Sprachen $(find "$APP/Contents" -type d -name "*.lproj" -exec basename {} \; | sort | uniq -c | tr '\n' ' ')"
 codesign --force --deep --sign - "$APP"
 codesign --verify --deep --strict "$APP"
 mkdir "$TMP/image"

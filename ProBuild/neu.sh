@@ -46,7 +46,7 @@ neu_bedienung() {
   files_() { t move $((X+WW-120)) $((Y+${1:-30})); sleep 0.8; tags_; }
   fresh; opened "$(new lang.mp4 datei.mp4)"; place 300 200 960 540; box datei >/dev/null; home; want "Dateileiste ohne Klick" "$(files_)" false; shot neu-datei-ohne 700
   t click $((X+300)) $((Y+300)); sleep 0.7; want "Dateileiste nach dem Klick" "$(files_)" true; shot neu-datei-mit 700; t move $((X+200)) $((Y+400)); sleep 1; want "Dateileiste geht wieder weg" "$(tags_)" false; closed
-  for s in Dunkel Hell; do
+  for s in Dark Light; do
     skin "IINA Pro $s"; home; opened "$(new lang.mp4 "breit-$s.mp4")"
     for w in 960 480 340 285; do home; place 300 200 $w $((w*9/16)); main_; t move $((X+WW/2)) $((Y+HH+22)); sleep 0.6; part "neu-$s-$w" "$X,$((Y+HH-20)),$WW,60" 960; done
     # The same over something colourful, that shows what the glass is like.
@@ -60,10 +60,10 @@ neu_schnitt() {
   echo "== Neu: Zuschneiden"
   # name, film, its size, window, left right top bottom
   opened "$(film r1890x1070 frei)"; size 945 535; home; exact "ganzes Bild" "$R/frei/frei.mp4" 1890 1070 0 0 0 0; custom; shot neu-rahmen 1100; t win | head -4
-  ev "get {name of every button, value of every text field} of $PANEL"; numbers 200 100 60 0; echo "Felder: $(values)"; shot neu-rahmen-zahlen 900; press Fertig; exact "mit Zahlen" "$R/frei/frei.mp4" 1890 1070 200 100 60 0; shot neu-schnitt 900; since | grep -i "added video filter" | tail -2 | cut -c1-160
+  ev "get {name of every button, value of every text field} of $PANEL"; numbers 200 100 60 0; echo "Felder: $(values)"; shot neu-rahmen-zahlen 900; press Done; exact "mit Zahlen" "$R/frei/frei.mp4" 1890 1070 200 100 60 0; shot neu-schnitt 900; since | grep -i "added video filter" | tail -2 | cut -c1-160
   A="$X $Y $WW $HH"; custom; want "alter Zuschnitt steht im Rahmen" "$(values)" "200,100,60,0"; press Abbrechen; main_; want "Fenster nach Abbrechen" "$X $Y $WW $HH" "$A"; exact "nach Abbrechen" "$R/frei/frei.mp4" 1890 1070 200 100 60 0
-  custom; numbers 0 0 0 300; press Fertig; exact "zweiter Zuschnitt" "$R/frei/frei.mp4" 1890 1070 0 0 0 300
-  custom; key 53 "" 1.8; exact "nach Escape" "$R/frei/frei.mp4" 1890 1070 0 0 0 300; custom; press Alles 0.4; press Fertig; exact "wieder alles" "$R/frei/frei.mp4" 1890 1070 0 0 0 0
+  custom; numbers 0 0 0 300; press Done; exact "zweiter Zuschnitt" "$R/frei/frei.mp4" 1890 1070 0 0 0 300
+  custom; key 53 "" 1.8; exact "nach Escape" "$R/frei/frei.mp4" 1890 1070 0 0 0 300; custom; press All 0.4; press Done; exact "wieder alles" "$R/frei/frei.mp4" 1890 1070 0 0 0 0
   # With the mouse, right at the edge of the window
   custom; main_; t drag $((X+1)) $((Y+HH/2)) $((X+101)) $((Y+HH/2)); t drag $((X+WW/2)) $((Y+1)) $((X+WW/2)) $((Y+51)); t drag $((X+WW-9)) $((Y+HH-9)) $((X+WW-159)) $((Y+HH-89)); sleep 0.4; V=$(values); echo "gezogen: $V"; shot neu-gezogen 900
   IFS=, read -r a b c d <<< "$V"; [ "${a:-0}" -gt 180 ] && [ "${b:-0}" -gt 280 ] && [ "${c:-0}" -gt 80 ] && [ "${d:-0}" -gt 140 ] && good "an allen Seiten gezogen" || bad "Ziehen ($V)"
@@ -76,9 +76,9 @@ neu_schnitt() {
 None 0 0 0 0
 L
   # So thin that it crashed before
-  custom; numbers 0 0 0 1069; echo "hauchdünn: $(values)"; press Fertig; main_; echo "Fenster $WW x $HH"; shot neu-duenn 700; custom; numbers 1889 0 0 0; press Fertig; shot neu-schmal 700; pgrep -x "IINA Pro" >/dev/null && good "hauchdünn ohne Absturz" || bad "Absturz bei hauchdünn"; type_ w "command down" 1
+  custom; numbers 0 0 0 1069; echo "hauchdünn: $(values)"; press Done; main_; echo "Fenster $WW x $HH"; shot neu-duenn 700; custom; numbers 1889 0 0 0; press Done; shot neu-schmal 700; pgrep -x "IINA Pro" >/dev/null && good "hauchdünn ohne Absturz" || bad "Absturz bei hauchdünn"; type_ w "command down" 1
   while read -r N F_ SW SH FW FH L_ R_ T_ B_ <&4; do
-    opened "$(film "$F_" "$N")"; size "$FW" "$FH"; home; exact "$N ganz" "$R/$N/$N.mp4" "$SW" "$SH" 0 0 0 0; custom; main_; echo "$N: Fenster beim Zuschneiden ${WW}x$HH"; numbers "$L_" "$R_" "$T_" "$B_"; echo "Felder: $(values)"; shot "neu-$N" 700; press Fertig; exact "$N" "$R/$N/$N.mp4" "$SW" "$SH" "$L_" "$R_" "$T_" "$B_"; type_ w "command down" 1
+    opened "$(film "$F_" "$N")"; size "$FW" "$FH"; home; exact "$N ganz" "$R/$N/$N.mp4" "$SW" "$SH" 0 0 0 0; custom; main_; echo "$N: Fenster beim Zuschneiden ${WW}x$HH"; numbers "$L_" "$R_" "$T_" "$B_"; echo "Felder: $(values)"; shot "neu-$N" 700; press Done; exact "$N" "$R/$N/$N.mp4" "$SW" "$SH" "$L_" "$R_" "$T_" "$B_"; type_ w "command down" 1
   done 4<<'L'
 hochkant r1080x1920 1080 1920 304 540 100 40 200 300
 gedreht gedreht 1080 1920 304 540 90 30 400 200
@@ -96,12 +96,12 @@ L
   key 123 "command down" 2.5; main_; echo "zurück beim ersten: Fenster ${WW}x$HH"; shot neu-liste-zurueck 700; sleep 4; exact "beim ersten ist der Zuschnitt noch da" "$A" 1890 1070 410 410 0 0; type_ w "command down" 1
   opened "$(film mini neues)"; exact "neu geöffnetes Video ist ganz" "$R/neues/neues.mp4" 320 180 0 0 0 0; type_ w "command down" 1
   echo "-- nach dem Beenden"
-  opened "$(film r1890x1070 sitzung)"; size 945 535; custom; numbers 300 200 100 50; press Fertig; main_; A="$WW $HH"; fresh; open -a "$APP"; sleep 6; main_; want "Fenster nach dem Neustart" "$WW $HH" "$A"; exact "Zuschnitt nach dem Neustart" "$R/sitzung/sitzung.mp4" 1890 1070 300 200 100 50; type_ w "command down" 1
+  opened "$(film r1890x1070 sitzung)"; size 945 535; custom; numbers 300 200 100 50; press Done; main_; A="$WW $HH"; fresh; open -a "$APP"; sleep 6; main_; want "Fenster nach dem Neustart" "$WW $HH" "$A"; exact "Zuschnitt nach dem Neustart" "$R/sitzung/sitzung.mp4" 1890 1070 300 200 100 50; type_ w "command down" 1
   echo "-- vom Benutzer gedreht und gespiegelt"
-  opened "$(film r1890x1070 quer)"; size 945 535; video_ Rotation "90°"; video_ Flip "Horizontal (Mirror)"; shot neu-dreh-0 600; custom; numbers 100 300 200 500; echo "Felder: $(values)"; shot neu-dreh-1 600; press Fertig; shot neu-dreh-2 600; custom; echo "Felder: $(values)"; press Abbrechen; video_ Rotation "0°"; video_ Flip "Horizontal (Mirror)"; shot neu-dreh-3 600; type_ w "command down" 1
+  opened "$(film r1890x1070 quer)"; size 945 535; video_ Rotation "90°"; video_ Flip "Horizontal (Mirror)"; shot neu-dreh-0 600; custom; numbers 100 300 200 500; echo "Felder: $(values)"; shot neu-dreh-1 600; press Done; shot neu-dreh-2 600; custom; echo "Felder: $(values)"; press Abbrechen; video_ Rotation "0°"; video_ Flip "Horizontal (Mirror)"; shot neu-dreh-3 600; type_ w "command down" 1
   echo "-- mpv"
   while read -r N SW SH REF C <&4; do
-    opened "$(film "${N%.*}" "mpv-${N%%.*}" "${N##*.}")"; sleep 1; size 900 $((900*SH/SW)); custom; numbers $C; echo "Felder: $(values)"; press Fertig 2.5; main_; echo "$N: $(said) Fenster ${WW}x$HH"; since | grep -i "added video filter" | tail -1 | cut -c1-170
+    opened "$(film "${N%.*}" "mpv-${N%%.*}" "${N##*.}")"; sleep 1; size 900 $((900*SH/SW)); custom; numbers $C; echo "Felder: $(values)"; press Done 2.5; main_; echo "$N: $(said) Fenster ${WW}x$HH"; since | grep -i "added video filter" | tail -1 | cut -c1-170
     P=$(photo_); sips -g pixelWidth -g pixelHeight "$P" | tail -2 | tr '\n' ' '; echo; exact "$N" "raster/$REF" $SW $SH $C "$P"; type_ w "command down" 1
   done 4<<'L'
 r1890x1070.mkv 1890 1070 r1890x1070.mp4 200 100 60 40
@@ -113,14 +113,14 @@ L
     opened "$(film r1890x1070 "voll-$M")"; A=$WW; type_ f "control down, command down" 5; main_
     # The way of macOS needs the Dock, and that hangs on some test machines.
     [ "$WW" -gt "$A" ] || { echo "Vollbild ($M) geht auf dieser Testmaschine nicht: ${A}, danach ${WW}x$HH"; shot "neu-voll-$M-geht-nicht" 500; continue; }
-    custom; shot "neu-voll-$M" 900; numbers 200 200 0 0; want "Felder im Vollbild ($M)" "$(values)" "200,200,0,0"; press Fertig; shot "neu-voll-$M-danach" 700
+    custom; shot "neu-voll-$M" 900; numbers 200 200 0 0; want "Felder im Vollbild ($M)" "$(values)" "200,200,0,0"; press Done; shot "neu-voll-$M-danach" 700
     type_ f "control down, command down" 5; exact "nach dem Vollbild ($M)" "$R/voll-$M/voll-$M.mp4" 1890 1070 200 200 0 0; type_ w "command down" 1
   done; fresh; defaults delete $ID useLegacyFullScreen
 }
 
 # A place in the window of Crop & Cut: cut_ <from the left> <from the top>, negative numbers count from the other side.
 cut_() { local CX CY CW CH; read -r CX CY CW CH <<< "$(t win 'Crop & Cut')"; t click $(( $1 < 0 ? CX+CW+$1 : CX+$1 )) $(( $2 < 0 ? CY+CH+$2 : CY+$2 )); sleep "${3:-0.8}"; }
-SAVE='click button "Speichern" of (first window whose name starts with "Crop & Cut")'
+SAVE='click button "Save" of (first window whose name starts with "Crop & Cut")'
 saved_() { for i in $(seq 1 60); do sleep 2; ls "$K"/$1 >/dev/null 2>&1 && break; done; for f in "$K"/$1; do echo "$(basename "$f"): $(t info "$f" | tr '\n' ' ')"; done; }
 
 neu_roehre() {
@@ -128,10 +128,10 @@ neu_roehre() {
   opened "$(film r1890x1070 roehre)"; type_ c "command down, shift down" 3; shot neu-cut 1150; t win | head -3
   ev 'get {role, name, description, position} of every UI element of window 1' | cut -c1-1500; cut_ 191 52; shot neu-roehre 1150; key 49 "" 1.5; shot neu-roehre-laeuft 900; key 49 "" 0.4
   ev 'get {role, name, description, position} of every UI element of window 1' | cut -c1-2500
-  ev 'click button "Echtes 4:3" of window 1'; sleep 0.6; shot neu-roehre-echt 900; ev 'click button "Kompromiss" of window 1'; sleep 0.5; ev 'click button "Kopieren" of window 1'; sleep 0.4; echo "kopiert: $(pbpaste)"
+  ev 'click button "True 4:3" of window 1'; sleep 0.6; shot neu-roehre-echt 900; ev 'click button "Compromise" of window 1'; sleep 0.5; ev 'click button "Copy" of window 1'; sleep 0.4; echo "kopiert: $(pbpaste)"
   sleep 2; ev "$SAVE"; saved_ '*PAL*.mp4'; shot neu-roehre-fertig 700; ls -la "$K"
   t info "$K/roehre-PAL.mp4" | grep -q "720x576 gezeigt 768x576" && good "Datei für die Röhre" || bad "Datei für die Röhre"
-  cut_ 79 52; shot neu-cut-frei 900; ev "$SAVE"; saved_ '*Schnitt.mp4'; type_ w "command down" 1; type_ w "command down" 1; fresh
+  cut_ 79 52; shot neu-cut-frei 900; ev "$SAVE"; saved_ '*cut.mp4'; type_ w "command down" 1; type_ w "command down" 1; fresh
   # A film in MKV with DTS: macOS reads neither, so the app repacks it first.
   opened "$(film dts fremd mkv)"; sleep 1; type_ c "command down, shift down" 5; shot neu-mkv 1000; t win | head -3; ls -la "$TMPDIR" | grep iinapro-film
   cut_ 191 52; ev "$SAVE"; saved_ 'fremd*.mp4'
@@ -209,7 +209,7 @@ neu_tags() {
   mdls -raw -name kMDItemUserTags "$C" | tr '\n' ' '; echo; lim 15 osascript -e "tell application \"Finder\" to get label index of (POSIX file \"$C\" as alias)" 2>&1
   key 53 "" 0.6; list_; want "Escape schließt sie" "$PX" ""; box tags >/dev/null; [ -n "$X" ] && good "das Video ist noch da" || bad "das Video ist zu"
   # The next film knows the new one, and in a small window the list has room as well.
-  closed; C="$(new lang.mp4 zwei.mp4)"; opened "$C"; place 500 600 300 170; main_; ev 'click menu item "Finder-Tags bearbeiten …" of menu 1 of menu bar item "Dateiverwaltung" of menu bar 1'; sleep 1; list_; shot tags-6 1100; type_ "MERHABA 1 2 3" "" 0.2; key 36 "" 0.6; want "bekannter Tag behält Namen und Farbe" "$(tagged "$C" | grep -c 'merhaba 1 2 3.n4')" 1; key 53 "" 0.4; closed
+  closed; C="$(new lang.mp4 zwei.mp4)"; opened "$C"; place 500 600 300 170; main_; ev 'click menu item "Edit Finder Tags …" of menu 1 of menu bar item "Files" of menu bar 1'; sleep 1; list_; shot tags-6 1100; type_ "MERHABA 1 2 3" "" 0.2; key 36 "" 0.6; want "bekannter Tag behält Namen und Farbe" "$(tagged "$C" | grep -c 'merhaba 1 2 3.n4')" 1; key 53 "" 0.4; closed
   defaults read com.apple.finder FavoriteTagNames 2>&1 | tr '\n' ' '; ls -la "$HOME/Library/SyncedPreferences/" 2>&1 | grep -i finder
 }
 # Links: yt-dlp and Deno come by themselves, one click plays what was copied, and a link that does not work says why.
@@ -220,16 +220,16 @@ neu_links() {
   [ -x "$L/yt-dlp" ] && good "yt-dlp ist da" || bad "yt-dlp fehlt"; [ -x "$L/deno" ] && good "Deno ist da" || bad "Deno fehlt"
   for i in 1 2 3; do /usr/bin/time -p "$L/yt-dlp" --version 2>&1 | tr '\n' ' '; done; echo; "$APP/Contents/MacOS/youtube-dl" --version
   open -a "$APP"; sleep 5; export PATH="$L:$PATH"; pick_() { for U in "$@"; do lim 60 "$L/yt-dlp" --simulate --no-playlist --socket-timeout 15 -- "$U" > /tmp/yt.txt 2>&1 && { echo "geht hier: $U"; return 0; }; echo "geht hier nicht: $U: $(tail -1 /tmp/yt.txt | cut -c1-200)"; done; U=""; }
-  menu_link() { printf '%s' "$1" | pbcopy; mark; ev 'click menu item "yt-dlp: kopierten Link abspielen" of menu 1 of (last menu bar item of menu bar 1 whose name is "IINA Pro")'; }
+  menu_link() { printf '%s' "$1" | pbcopy; mark; ev 'click menu item "yt-dlp: Play Copied Link" of menu 1 of (last menu bar item of menu bar 1 whose name is "IINA Pro")'; }
   for i in "https://www.youtube.com/watch?v=jNQXAC9IVRw https://www.youtube.com/watch?v=aqz-KE-bpKQ" "https://www.dailymotion.com/video/x5kesuj https://www.dailymotion.com/video/x2jvvep" "https://vimeo.com/76979871 https://vimeo.com/22439234" "https://archive.org/details/BigBuckBunny_124"; do
     pick_ $i; [ -n "$U" ] || continue; menu_link "$U"; for k in $(seq 1 45); do sleep 1; since | grep -q "File loaded" && break; done; sleep 3; main_; echo "$U nach $k s: $X $Y $WW $HH"; shot "link-$(sed 's#https://\(www.\)\{0,1\}##; s/\..*//' <<< "$U")" 700
     since | grep -q "File loaded" && good "Link spielt: $U" || { bad "Link spielt nicht: $U"; since | grep -iE "ytdl|error" | cut -c1-200 | tail -12; }; closed; done
   # One without a film
   menu_link "https://example.com/gibt/es/nicht"; sleep 25; shot link-kaputt 700; key 36 "" 1
-  printf 'nur ein Text' | pbcopy; ev 'click menu item "yt-dlp: kopierten Link abspielen" of menu 1 of (last menu bar item of menu bar 1 whose name is "IINA Pro")'; sleep 0.8; shot link-ohne 700
+  printf 'nur ein Text' | pbcopy; ev 'click menu item "yt-dlp: Play Copied Link" of menu 1 of (last menu bar item of menu bar 1 whose name is "IINA Pro")'; sleep 0.8; shot link-ohne 700
   # The first link comes while nothing is there yet.
   pick_ "https://vimeo.com/76979871" "https://archive.org/details/BigBuckBunny_124"; if [ -n "$U" ]; then pkill -x "IINA Pro"; sleep 1; rm -rf "$L"; defaults delete $ID ProLinksChecked; open -a "$APP"; sleep 4; menu_link "$U"; sleep 1; shot link-erster 700; for k in $(seq 1 100); do sleep 1; since | grep -q "File loaded" && break; done; since | grep -q "File loaded" && good "erster Link wartet auf yt-dlp ($k s)" || bad "erster Link"; closed; fi
-  ev 'click menu item "yt-dlp jetzt aktualisieren" of menu 1 of menu item "Einstellungen" of menu 1 of (last menu bar item of menu bar 1 whose name is "IINA Pro")'; sleep 4; shot link-neu 700
+  ev 'click menu item "Update yt-dlp Now" of menu 1 of menu item "Settings" of menu 1 of (last menu bar item of menu bar 1 whose name is "IINA Pro")'; sleep 4; shot link-neu 700
 }
 # A picture moves its window, a zoomed one moves inside it, and at the upper edge the window can be held again.
 neu_bild() {
@@ -260,8 +260,8 @@ P
 # After saving the box can be closed.
 neu_kasten() {
   echo "== Neu: Kasten nach dem Speichern"; opened "$(new lang.mp4 kasten.mp4)"; place 300 200 640 360; box kasten >/dev/null; type_ l "" 0.8; type_ l "" 0.3; type_ e "command down" 2.2; shot kasten 700
-  want "roter Knopf" "$(lim 10 osascript -e 'tell application "System Events" to tell process "IINA Pro" to get enabled of (first button of window "A/B-Bereich exportieren" whose subrole is "AXCloseButton")' 2>&1)" true
-  ev 'click (first button of window "A/B-Bereich exportieren" whose subrole is "AXCloseButton")'; sleep 0.6; want "der Kasten ist zu" "$(t win "A/B-Bereich")" ""; closed; ls "$HOME/Desktop" | grep -c kasten
+  want "roter Knopf" "$(lim 10 osascript -e 'tell application "System Events" to tell process "IINA Pro" to get enabled of (first button of window "Export A/B Range" whose subrole is "AXCloseButton")' 2>&1)" true
+  ev 'click (first button of window "Export A/B Range" whose subrole is "AXCloseButton")'; sleep 0.6; want "der Kasten ist zu" "$(t win "Export A/B")" ""; closed; ls "$HOME/Desktop" | grep -c kasten
 }
 # Films with an intro begin behind it, all others at 0.
 neu_intro() {
@@ -287,6 +287,54 @@ raise SystemExit(0 if (e==s=='-') or (e!='-' and s!='-' and abs(float(e)-float(s
   mkdir -p "$D/liste"; cp intro/logo.mp4 "$D/liste/a.mp4"; cp intro/schwarz.mp4 "$D/liste/b.mp4"; mark; start_ "$D/liste/a.mp4" "$D/liste/b.mp4" >/dev/null; sleep 5; mark; key 124 "command down" 1.2; since | grep "File loaded\|Intro ends" | cut -c1-90; since | grep -q "Intro ends at 2" && good "das nächste gleich an der richtigen Stelle" || bad "das nächste"; closed
   defaults write $ID IINAPro.skipIntro -bool false; fresh; mark; E=$(WAIT=10 start_ "$D/logo.mp4/logo.mp4"); want "ausgeschaltet" "${E:-nichts}" nichts; closed; defaults delete $ID IINAPro.skipIntro; fresh
 }
+# Quick Sort: a number sends the clip to its folder and the next one plays.
+neu_sort() {
+  echo "== Neu: Quick Sort"
+  local D="$HOME/Movies/Sort" n A B C I T N; T='menu 1 of menu item "Quick Sort" of menu 1 of (last menu bar item of menu bar 1 whose name is "IINA Pro")'
+  rm -rf "$D"; mkdir -p "$D/clips" "$D/good" "$D/maybe" "$D/trash box"; for n in 1 2 3 4 5 6; do cp formate/lang.mp4 "$D/clips/clip-$n.mp4"; sleep 0.3; done
+  cur_() { t win clip- | awk '$3>200{print;exit}' | grep -o 'clip-[0-9]' | head -1; }
+  in_() { ls "$D/$1" | tr '\n' ' '; }
+  defaults delete $ID IINAPro.sort 2>/dev/null; defaults delete $ID IINAPro.sortFolders 2>/dev/null; fresh
+  open -a "$APP" "$D/clips/clip-6.mp4"; sleep 4; A=$(cur_); type_ 1 "" 1; want "ausgeschaltet tun die Zahlen nichts" "$(cur_) $(in_ clips | wc -w | tr -d ' ')" "$A 6"
+  ev "get name of every menu item of $T"; ev "click menu item \"Sort with the Keys 1 to 9\" of $T"; sleep 1.5; shot sort-fenster 900; want "ohne Ordner geht das Fenster auf" "$(t win "Quick Sort" | grep -c .)" 1
+  # The first folder is chosen by hand, the others are written into the settings.
+  ev 'click (first button of window "Quick Sort" whose title contains "Empty")' ; sleep 1.5; type_ G "command down, shift down" 1; type_ "$D/good" "" 0.8; key 36 "" 1.2; shot sort-wahl 900; key 36 "" 1.2; shot sort-gewaehlt 900; defaults read $ID IINAPro.sortFolders | grep path
+  want "Ordner für die 1" "$(defaults read $ID IINAPro.sortFolders | grep -c 'Sort/good')" 1; type_ w "command down" 0.8; sleep 0.5
+  python3 - "$D" <<'P'
+import subprocess,plistlib,sys
+f=subprocess.run(['defaults','export','local.iinapro.player','-'],capture_output=True).stdout; d=plistlib.loads(f); s=d.setdefault('IINAPro.sortFolders',{})
+s['2']={'path':sys.argv[1]+'/maybe'}; s['3']={'path':sys.argv[1]+'/trash box'}; s['7']={'path':sys.argv[1]+'/gone'}
+subprocess.run(['defaults','import','local.iinapro.player','-'],input=plistlib.dumps(d))
+P
+  fresh; mark; open -a "$APP" "$D/clips/clip-6.mp4"; sleep 4; want "nach dem Neustart noch an" "$(defaults read $ID IINAPro.sort)" 1
+  A=$(cur_); type_ 1 "" 1.4; B=$(cur_); shot sort-1 900; want "1: im richtigen Ordner" "$(in_ good)" "$A.mp4 "; [ -n "$B" ] && [ "$B" != "$A" ] && good "danach spielt $B" || bad "danach: $B"
+  type_ 3 "" 1.2; C=$(cur_); want "3: Ordner mit Leerzeichen" "$(in_ "trash box")" "$B.mp4 "; [ -n "$C" ] && [ "$C" != "$B" ] && good "danach spielt $C" || bad "danach: $C"
+  type_ z "command down" 2; shot sort-zurueck 900; want "⌘Z: wieder da und spielt" "$(cur_) $(in_ "trash box")" "$B "; want "⌘Z: Ordner" "$(in_ clips | wc -w | tr -d ' ')" 5
+  type_ 5 "" 0.6; shot sort-leer 700; want "leere Zahl" "$(cur_)" "$B"; sleep 1.5; type_ 7 "" 0.6; shot sort-fort 700; want "Ordner ist weg" "$(cur_)" "$B"; sleep 1.5
+  # Paused, a name that exists already, and a folder with a new name
+  printf x > "$D/maybe/$B.mp4"; key 49 "" 0.6; type_ 2 "" 1.6; main_; A=$(t look "$X" "$Y" "$WW" "$HH"); sleep 0.4; I=$(t look "$X" "$Y" "$WW" "$HH"); want "gleicher Name bleibt" "$(in_ maybe)" "$B 2.mp4 $B.mp4 "; [ "$A" != "$I" ] && good "nach der Pause spielt der nächste ($A, $I)" || bad "der nächste steht ($A, $I)"
+  mv "$D/good" "$D/best"; A=$(cur_); type_ 1 "" 1.4; want "Ordner mit neuem Namen" "$(ls "$D/best" | wc -l | tr -d ' ')" 2; [ -d "$D/good" ] && bad "alter Ordner wieder da" || good "kein alter Ordner"
+  # Copying, then the rest until nothing is left
+  defaults write $ID IINAPro.sortCopies -bool true; sleep 0.3; A=$(cur_); type_ 3 "" 1.4; want "Kopie" "$(in_ "trash box")" "$A.mp4 "; [ -f "$D/clips/$A.mp4" ] && [ "$(cur_)" != "$A" ] && good "das Original bleibt, $(cur_) spielt" || bad "Kopie: $(in_ clips) $(cur_)"
+  defaults write $ID IINAPro.sortCopies -bool false; sleep 0.3; N=$(in_ clips | wc -w); for i in $(seq 1 $N); do type_ 1 "" 1.3; done; sleep 1; shot sort-ende 700; want "alles sortiert" "$(in_ clips)" ""; t win; pgrep -x "IINA Pro" >/dev/null && echo "App läuft noch"; since | grep -i "error\|fatal" | cut -c1-160 | head -8
+  # Pictures too
+  mkdir -p "$D/fotos"; cp effekte/bild-a.jpg "$D/fotos/a.jpg"; cp effekte/bild-b.jpg "$D/fotos/b.jpg"; fresh; open -a "$APP" "$D/fotos/a.jpg"; sleep 4; type_ 2 "" 1.2; shot sort-bild 700; want "Bild sortiert" "$(in_ fotos)" "b.jpg "; type_ z "command down" 1.5; want "Bild wieder da" "$(in_ fotos)" "a.jpg b.jpg "; closed
+  defaults delete $ID IINAPro.sort; defaults delete $ID IINAPro.sortFolders; defaults delete $ID IINAPro.sortCopies; fresh; rm -rf "$D"
+}
+# ⌘R gives the video a new name while it plays.
+neu_name() {
+  echo "== Neu: Umbenennen"; local C; C="$(new lang.mp4 alt.mp4)"; opened "$C"; place 300 200 640 360; box alt >/dev/null; sleep 1; type_ r "command down" 1.2; shot name-1 800; type_ "Neuer Name 7" "" 0.5; key 36 "" 2.2; shot name-2 700
+  want "neuer Name" "$(ls "$(dirname "$C")")" "Neuer Name 7.mp4"; want "Titel" "$(t win "Neuer Name 7" | grep -c .)" 1; box "Neuer Name 7" >/dev/null; A=$(nr); sleep 0.5; B=$(nr); [ "$B" != "$A" ] && [ "$A" -gt 60 ] && good "läuft an derselben Stelle weiter ($A, $B)" || bad "nach dem Umbenennen: $A $B"
+  type_ r "command down" 1; key 53 "" 0.8; want "Escape lässt den Namen" "$(ls "$(dirname "$C")")" "Neuer Name 7.mp4"; closed; fresh
+}
+# The Mac speaks German, the app doesn't.
+neu_sprache() {
+  echo "== Neu: Sprache"; local C m; fresh; C="$(new lang.mp4 deutsch.mp4)"; open -a "$APP" "$C" --args -AppleLanguages '(de)' -AppleLocale de_DE; sleep 6
+  for m in $(seq 2 14); do ev "get name of every menu item of menu 1 of menu bar item $m of menu bar 1"; done > /tmp/menus.txt 2>&1
+  for m in $(ev 'get count of menu items of menu 1 of (last menu bar item of menu bar 1 whose name is "IINA Pro")') ; do for i in $(seq 1 $m); do ev "get name of every menu item of menu 1 of menu item $i of menu 1 of (last menu bar item of menu bar 1 whose name is \"IINA Pro\")"; done; done 2>/dev/null >> /tmp/menus.txt
+  cut -c1-700 /tmp/menus.txt; want "kein Deutsch in den Menüs" "$(grep -icE "[äöüß]|widerrufen|wiederholen|öffnen|schließen|fenster|ablage|bearbeiten|wiedergabe|untertitel|einstellungen|beenden|vorspulen|ansicht" <<< "$(sed 's/⌘Ä//g' /tmp/menus.txt)")" 0
+  type_ , "command down" 2.5; shot sprache-einstellungen 900; type_ w "command down" 0.8; type_ o "command down" 2.5; shot sprache-oeffnen 900; key 53 "" 1; closed; fresh
+}
 # Every round of a loop begins behind the intro too, but whoever goes back to 0 sees it.
 neu_runde() {
   echo "== Neu: Intro in der Schleife"
@@ -294,7 +342,7 @@ neu_runde() {
   for N in runde.mp4 runde.mkv; do mkdir -p "$D/$N"; cp "intro/$N" "$D/$N/"; mark; open -a "$APP" "$D/$N/$N"; sleep 3; type_ L "command down, shift down" 0.3; sleep 38
     since | grep "Next round\|Intro ends\|Intro search" | cut -c1-130; L=$(since | grep "Next round" | sed 's/.* at //' | tr '\n' ' '); awk '{x=NF<2; for(i=1;i<=NF;i++) if($i<5.2||$i>6.2) x=1} END{exit x+0}' <<< "$L" && good "$N: jede Runde hinter dem Intro ($L)" || bad "$N: Runden bei $L"
     key 115 "" 0.6; C=$(since | grep -c "Next round"); main_; part "runde-$N" "$X,$Y,$WW,$HH" 260; sleep 1.5; want "$N: zurück auf 0 bleibt" "$(since | grep -c "Next round")" "$C"; type_ L "command down, shift down" 0.3; closed; done
-  defaults write $ID IINAPro.skipIntro -bool false; fresh; mark; open -a "$APP" "$D/runde.mp4/runde.mp4"; sleep 3; key 115 "" 0.3; type_ L "command down, shift down" 0.3; sleep 20; L=$(since | grep "Next round" | sed 's/.* at //' | head -1); echo "ausgeschaltet: Runde bei $L"; awk '{exit !(NF && $1<1)}' <<< "$L" && good "ausgeschaltet beginnt die Runde bei 0" || bad "ausgeschaltet: $L"; closed; defaults delete $ID IINAPro.skipIntro; fresh
+  defaults write $ID IINAPro.skipIntro -bool false; fresh; mark; open -a "$APP" "$D/runde.mp4/runde.mp4"; sleep 3; key 115 "" 0.3; type_ L "command down, shift down" 0.3; sleep 36; L=$(since | grep "Next round" | sed 's/.* at //' | head -1); echo "ausgeschaltet: Runde bei $L"; awk '{exit !(NF && $1<1)}' <<< "$L" && good "ausgeschaltet beginnt die Runde bei 0" || bad "ausgeschaltet: $L"; closed; defaults delete $ID IINAPro.skipIntro; fresh
 }
 # The calculation behind it on its own, with everything it sees.
 neu_rechnung() {
@@ -332,4 +380,4 @@ neu_rennen() {
     type_ w "command down" 0.8
   done; fresh
 }
-case "$TITLE" in *"[nur"*) for i in bedienung schnitt roehre liste tasten ende rennen last tags intro links kasten bild diashow rechnung runde; do case "$TITLE" in *"[nur $i]"*) neu_$i;; esac; done;; *) neu_bedienung; neu_schnitt; neu_roehre; neu_liste; neu_tasten; neu_ende; neu_rennen; neu_last; neu_tags; neu_intro; neu_links; neu_kasten; neu_bild; neu_diashow;; esac
+case "$TITLE" in *"[nur"*) for i in bedienung schnitt roehre liste tasten ende rennen last tags intro links kasten bild diashow rechnung runde sort name sprache; do case "$TITLE" in *"[nur $i]"*) neu_$i;; esac; done;; *) neu_bedienung; neu_schnitt; neu_roehre; neu_liste; neu_tasten; neu_ende; neu_rennen; neu_last; neu_tags; neu_intro; neu_links; neu_kasten; neu_bild; neu_diashow;; esac

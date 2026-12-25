@@ -32,18 +32,18 @@ final class ProGallery: NSObject, NSWindowDelegate, NSSearchFieldDelegate {
   private let scroll = NSScrollView()
   private let grid = ProGalleryGrid()
   private let search = NSSearchField()
-  private let toggle = NSButton(title: "Auswählen", target: nil, action: nil)
-  private let kinds = NSSegmentedControl(labels: ["Videos", "Bilder", "Töne"], trackingMode: .selectOne, target: nil, action: nil)
+  private let toggle = NSButton(title: "Select", target: nil, action: nil)
+  private let kinds = NSSegmentedControl(labels: ["Videos", "Images", "Sounds"], trackingMode: .selectOne, target: nil, action: nil)
   private let marked = NSPopUpButton()
   private let nothing = ProLook.label("", 14, dim: true)
   private var folder = URL(fileURLWithPath: "/")
   private var kind = ProKind.video
   private var serial = 0
-  private let strip = ProStrip(hint: "Oben der Reihe nach anklicken", acceptsFiles: false)
+  private let strip = ProStrip(hint: "Click them above in order", acceptsFiles: false)
   private let info = NSTextField(labelWithString: "")
-  private let previewButton = NSButton(title: "Vorschau", target: nil, action: nil)
-  private let joinButton = NSButton(title: "Verbinden", target: nil, action: nil)
-  private let beatButton = NSButton(title: "Im Takt …", target: nil, action: nil)
+  private let previewButton = NSButton(title: "Preview", target: nil, action: nil)
+  private let joinButton = NSButton(title: "Join", target: nil, action: nil)
+  private let beatButton = NSButton(title: "On the Beat …", target: nil, action: nil)
   /// The clip that the others are compared with, how different they are, and how far that search is.
   private var like: URL?, far = [ObjectIdentifier: Double]()
   private let state = ProLook.label("", 12, dim: true)
@@ -107,7 +107,7 @@ final class ProGallery: NSObject, NSWindowDelegate, NSSearchFieldDelegate {
 
   @objc private func changeKind() {
     kind = [.video, .image, .audio][max(0, kinds.selectedSegment)]
-    if let one = like, ProKind.of(one) != kind { like = nil; window.title = "Galerie · " + folder.lastPathComponent }
+    if let one = like, ProKind.of(one) != kind { like = nil; window.title = "Gallery · " + folder.lastPathComponent }
     load()
   }
   @objc private func changeMark() { filter(); scrollToTop() }
@@ -117,9 +117,9 @@ final class ProGallery: NSObject, NSWindowDelegate, NSSearchFieldDelegate {
   private func build(_ folder: URL) {
     window.isReleasedWhenClosed = false
     window.delegate = self
-    window.title = like.map { "Mehr davon · wie " + $0.lastPathComponent } ?? "Galerie · " + folder.lastPathComponent
+    window.title = like.map { "More like this · " + $0.lastPathComponent } ?? "Gallery · " + folder.lastPathComponent
     window.minSize = NSSize(width: 520, height: 420)
-    search.placeholderString = "Dateiname oder Prompt suchen"
+    search.placeholderString = "Search file name or prompt"
     search.delegate = self
     search.sendsSearchStringImmediately = true
     toggle.setButtonType(.pushOnPushOff)
@@ -129,7 +129,7 @@ final class ProGallery: NSObject, NSWindowDelegate, NSSearchFieldDelegate {
     kinds.selectedSegment = kind == .image ? 1 : kind == .audio ? 2 : 0
     kinds.target = self
     kinds.action = #selector(changeKind)
-    marked.addItems(withTitles: ["Alle", "Mit Prompt", "Ohne Prompt"])
+    marked.addItems(withTitles: ["All", "With prompt", "Without prompt"])
     marked.target = self
     marked.action = #selector(changeMark)
     window.appearance = NSAppearance(named: .darkAqua)
@@ -216,10 +216,10 @@ final class ProGallery: NSObject, NSWindowDelegate, NSSearchFieldDelegate {
     guard let like = like, !entries.isEmpty else { return }
     let mine = serial, all = entries, count = all.count
     var done = 0, sorted = Date.distantPast
-    state.stringValue = "Ähnliche werden gesucht …"
+    state.stringValue = "Looking for similar ones …"
     prints.addOperation { [weak self] in
       guard let own = ProPrint.of(like) else {
-        DispatchQueue.main.async { if mine == self?.serial { self?.state.stringValue = "Dieses lässt sich nicht vergleichen" } }
+        DispatchQueue.main.async { if mine == self?.serial { self?.state.stringValue = "This one can’t be compared" } }
         return
       }
       for entry in all {
@@ -229,7 +229,7 @@ final class ProGallery: NSObject, NSWindowDelegate, NSSearchFieldDelegate {
             guard let self = self, mine == self.serial, Self.active === self else { return }
             self.far[ObjectIdentifier(entry)] = gap ?? 1000
             done += 1
-            self.state.stringValue = done < count ? "Ähnliche \(done) von \(count)" : ""
+            self.state.stringValue = done < count ? "Similar ones \(done) of \(count)" : ""
             guard done == count || Date().timeIntervalSince(sorted) > 1.2 else { return }
             sorted = Date()
             self.filter()
@@ -290,8 +290,8 @@ final class ProGallery: NSObject, NSWindowDelegate, NSSearchFieldDelegate {
       // Whatever has not been looked at yet keeps its place behind the others.
       shown = shown.enumerated().map { (far[ObjectIdentifier($0.element)] ?? 999, $0.offset, $0.element) }.sorted { ($0.0, $0.1) < ($1.0, $1.1) }.map { $0.2 }
     }
-    nothing.stringValue = !shown.isEmpty ? "" : !entries.isEmpty ? "Nichts gefunden"
-      : "In diesem Ordner sind keine " + (kind == .video ? "Videos." : kind == .image ? "Bilder." : "Töne.")
+    nothing.stringValue = !shown.isEmpty ? "" : !entries.isEmpty ? "Nothing found"
+      : "This folder has no " + (kind == .video ? "videos." : kind == .image ? "images." : "sounds.")
     layout()
   }
 
@@ -361,7 +361,7 @@ final class ProGallery: NSObject, NSWindowDelegate, NSSearchFieldDelegate {
       ProStrip.Item(title: "\(index + 1) · " + entry.url.lastPathComponent, image: ProTile.image(entry.url), tip: entry.url.path)
     }
     let films = picked.allSatisfy { ProKind.of($0.url) == .video }
-    info.stringValue = picked.count < 2 ? "Mindestens zwei" : films ? "\(picked.count) Clips" : "\(picked.count) ausgewählt"
+    info.stringValue = picked.count < 2 ? "At least two" : films ? "\(picked.count) clips" : "\(picked.count) selected"
     // Pictures have no length of their own, only the beat gives them one.
     previewButton.isEnabled = picked.count > 1 && films
     joinButton.isEnabled = picked.count > 1 && films
@@ -399,7 +399,7 @@ final class ProGallery: NSObject, NSWindowDelegate, NSSearchFieldDelegate {
       let window = ProViewer(contentRect: NSRect(x: 0, y: 0, width: max(360, size.width * scale), height: max(240, size.height * scale)),
                              styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
       window.isReleasedWhenClosed = false
-      window.title = "Vorschau"
+      window.title = "Preview"
       window.contentView = view
       window.center()
       window.makeKeyAndOrderFront(nil)
@@ -417,8 +417,8 @@ final class ProGallery: NSObject, NSWindowDelegate, NSSearchFieldDelegate {
     let urls = picked.map { $0.url }
     guard urls.count > 1 else { return }
     do {
-      let stem = urls[0].deletingPathExtension().lastPathComponent + " – verbunden"
-      ProProgress.run("Clips verbinden", ProMerge(urls, stem: stem, folder: try ProProgress.desktop()))
+      let stem = urls[0].deletingPathExtension().lastPathComponent + " – joined"
+      ProProgress.run("Join Clips", ProMerge(urls, stem: stem, folder: try ProProgress.desktop()))
     } catch { ProMedia.notify(error.localizedDescription) }
   }
 }
@@ -437,25 +437,25 @@ extension ProMerge {
     let all = videos(player), name = ProMerge.name()
     guard all.count > 1 else { NSSound.beep(); return }
     // A single video brings its whole folder into the list. Nobody wants hundreds of them in one movie by accident.
-    guard all.count <= 20 || ProSessions.shared.confirm("Alle \(all.count) Videos der Liste zu einem Video zusammenfügen?") else { return }
+    guard all.count <= 20 || ProSessions.shared.confirm("Join all \(all.count) videos of the list into one video?") else { return }
     DispatchQueue.global(qos: .userInitiated).async {
       let good = all.filter { (try? ProMovie.Clip($0)) != nil || ProCopy.possible($0) }, bad = all.filter { !good.contains($0) }
       DispatchQueue.main.async {
         do {
           guard bad.isEmpty || ask(bad, good.count) else { return }
-          ProProgress.run("Zusammenfügen", ProMerge(good, stem: name, folder: try ProProgress.desktop()))
+          ProProgress.run("Join", ProMerge(good, stem: name, folder: try ProProgress.desktop()))
         } catch { ProMedia.notify(error.localizedDescription) }
       }
     }
   }
 
   private static func ask(_ bad: [URL], _ good: Int) -> Bool {
-    let alert = NSAlert(), names = bad.prefix(6).map { "• " + $0.lastPathComponent } + (bad.count > 6 ? ["… und \(bad.count - 6) weitere"] : [])
-    alert.messageText = bad.count == 1 ? "Eine Datei lässt sich nicht zusammenfügen" : "\(bad.count) Dateien lassen sich nicht zusammenfügen"
-    alert.informativeText = names.joined(separator: "\n") + "\n\nDas Bild darin kann macOS nicht lesen."
+    let alert = NSAlert(), names = bad.prefix(6).map { "• " + $0.lastPathComponent } + (bad.count > 6 ? ["… and \(bad.count - 6) more"] : [])
+    alert.messageText = bad.count == 1 ? "One file can’t be joined" : "\(bad.count) files can’t be joined"
+    alert.informativeText = names.joined(separator: "\n") + "\n\nmacOS can’t read the picture in it."
     guard good > 1 else { alert.runModal(); return false }
-    alert.addButton(withTitle: "Ohne sie zusammenfügen")
-    alert.addButton(withTitle: "Abbrechen")
+    alert.addButton(withTitle: "Join without them")
+    alert.addButton(withTitle: "Cancel")
     return alert.runModal() == .alertFirstButtonReturn
   }
 }
@@ -512,9 +512,9 @@ final class ProTile: NSView {
     caption.stringValue = file.lastPathComponent
     caption.lineBreakMode = .byTruncatingMiddle
     poster.imageScaling = .scaleProportionallyUpOrDown
-    mark.image = NSImage(systemSymbolName: "text.bubble.fill", accessibilityDescription: "Prompt vorhanden")
+    mark.image = NSImage(systemSymbolName: "text.bubble.fill", accessibilityDescription: "Has a prompt")
     mark.contentTintColor = .controlAccentColor
-    mark.toolTip = "Prompt vorhanden"
+    mark.toolTip = "Has a prompt"
     registerForDraggedTypes([.fileURL])
     mark.isHidden = true
     badge.wantsLayer = true
@@ -548,13 +548,13 @@ final class ProTile: NSView {
     let menu = NSMenu()
     ProPrompts.shared.fill(menu, url)
     menu.addItem(.separator())
-    menu.addItem(withTitle: "Im Finder zeigen", action: #selector(reveal), keyEquivalent: "").target = self
+    menu.addItem(withTitle: "Show in Finder", action: #selector(reveal), keyEquivalent: "").target = self
     return menu
   }
 
   override func draggingEntered(_ sender: NSDraggingInfo) -> NSDragOperation {
     guard ProDrop.pages(sender) != nil else { return [] }
-    ProDropHint.show(self, "Prompt zuweisen")
+    ProDropHint.show(self, "Assign Prompt")
     return .copy
   }
   override func draggingExited(_ sender: NSDraggingInfo?) { ProDropHint.hide(self) }

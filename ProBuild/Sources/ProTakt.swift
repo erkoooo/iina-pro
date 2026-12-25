@@ -283,7 +283,7 @@ final class ProTakt: NSObject, NSWindowDelegate {
     let picture = ProImageWindow.active?.current
     guard let url = picture ?? p.info.currentURL, url.isFileURL else { NSSound.beep(); return }
     ProGallery.open(url.deletingLastPathComponent(), player: p, kind: picture == nil ? .video : .image, picking: true)
-    ProToast.show("Clips der Reihe nach anklicken, dann „Im Takt …“", time: 3)
+    ProToast.show("Click the clips in order, then “On the Beat …”", time: 3)
   }
 
   static func begin(_ files: [URL]) {
@@ -294,11 +294,11 @@ final class ProTakt: NSObject, NSWindowDelegate {
 
   private static func choose() -> URL? {
     let panel = NSOpenPanel()
-    panel.message = "Welches Lied gibt den Takt an?"
-    panel.prompt = "Nehmen"
+    panel.message = "Which song sets the beat?"
+    panel.prompt = "Use"
     panel.canChooseDirectories = false
     guard panel.runModal() == .OK, let url = panel.url else { return nil }
-    guard !AVURLAsset(url: url).tracks(withMediaType: .audio).isEmpty else { ProMedia.notify("In „\(url.lastPathComponent)“ ist kein Ton."); return nil }
+    guard !AVURLAsset(url: url).tracks(withMediaType: .audio).isEmpty else { ProMedia.notify("There is no sound in “\(url.lastPathComponent)”."); return nil }
     return url
   }
 
@@ -313,35 +313,35 @@ final class ProTakt: NSObject, NSWindowDelegate {
   private var song: URL, window: ProToolWindow!, rhythm: ProRhythm?, clips = [ProMovie.Clip](), still = [Bool](), temps = [URL](), length = 0.0
   private let screen = AVPlayerView(), name = ProLook.label("", 13, bold: true), info = ProLook.label("", 12, dim: true)
   private let every = NSSegmentedControl(labels: ["1", "2", "4", "8"], trackingMode: .selectOne, target: nil, action: nil)
-  private let whole = NSSegmentedControl(labels: ["Jeder Clip einmal", "Bis zum Ende des Lieds"], trackingMode: .selectOne, target: nil, action: nil)
+  private let whole = NSSegmentedControl(labels: ["Every clip once", "Until the end of the song"], trackingMode: .selectOne, target: nil, action: nil)
   private var film: (AVMutableComposition, AVMutableVideoComposition)?, save: ProButton!, round = 0
 
   private init(_ files: [URL], _ song: URL) {
     (self.files, self.song) = (files, song)
     super.init()
-    window = ProLook.window(NSSize(width: 860, height: 640), "Im Takt", delegate: self, min: NSSize(width: 640, height: 480))
+    window = ProLook.window(NSSize(width: 860, height: 640), "On the Beat", delegate: self, min: NSSize(width: 640, height: 480))
     window.isMovableByWindowBackground = false
     let stack = ProLook.fill(window), d = UserDefaults.standard
     every.selectedSegment = d.object(forKey: Self.everyKey) as? Int ?? 2
     whole.selectedSegment = d.integer(forKey: Self.wholeKey)
     for one in [every, whole] { one.target = self; one.action = #selector(changed) }
-    save = ProButton("Speichern", strong: true, self, #selector(store))
+    save = ProButton("Save", strong: true, self, #selector(store))
     save.isEnabled = false
     screen.controlsStyle = .inline
     screen.wantsLayer = true
     screen.layer?.cornerRadius = 10
     screen.layer?.masksToBounds = true
     screen.setContentHuggingPriority(.init(1), for: .vertical)
-    ProLook.add(stack, ProLook.row([name, ProLook.space(), ProButton("Anderes Lied …", self, #selector(other))]), gap: 8)
+    ProLook.add(stack, ProLook.row([name, ProLook.space(), ProButton("Another Song …", self, #selector(other))]), gap: 8)
     ProLook.add(stack, screen, gap: 10)
-    ProLook.add(stack, ProLook.row([ProLook.label("Wechsel alle", 12, dim: true), every, ProLook.label("Schläge", 12, dim: true), ProLook.space(), whole]), gap: 10)
+    ProLook.add(stack, ProLook.row([ProLook.label("Cut every", 12, dim: true), every, ProLook.label("beats", 12, dim: true), ProLook.space(), whole]), gap: 10)
     ProLook.add(stack, ProLook.row([info, ProLook.space(), save]))
     window.makeKeyAndOrderFront(nil)
   }
 
   private func prepare() {
-    name.stringValue = "Lied: " + song.deletingPathExtension().lastPathComponent
-    info.stringValue = "Der Takt wird gesucht …"
+    name.stringValue = "Song: " + song.deletingPathExtension().lastPathComponent
+    info.stringValue = "Finding the beat …"
     save.isEnabled = false
     round += 1
     let mine = round, song = self.song, files = self.files, ready = clips
@@ -375,7 +375,7 @@ final class ProTakt: NSObject, NSWindowDelegate {
   }
 
   private func build() {
-    guard let rhythm = rhythm, !clips.isEmpty else { info.stringValue = clips.isEmpty ? "Keiner der Clips lässt sich benutzen" : "Der Takt wird gesucht …"; return }
+    guard let rhythm = rhythm, !clips.isEmpty else { info.stringValue = clips.isEmpty ? "None of the clips can be used" : "Finding the beat …"; return }
     let beats = [1, 2, 4, 8][max(0, every.selectedSegment)]
     let shots = ProTaktFilm.plan(clips.indices.map { still[$0] ? nil : clips[$0].range.duration.seconds }, rhythm, every: beats, song: length, whole: whole.selectedSegment == 1)
     do {
@@ -387,7 +387,7 @@ final class ProTakt: NSObject, NSWindowDelegate {
       screen.player = AVPlayer(playerItem: item)
       screen.player?.play()
       let there = Set(shots.map { $0.clip }).count
-      info.stringValue = there < clips.count ? "Das Lied reicht nur für \(there) von \(clips.count)" : (rhythm.beats.count > 7 ? "\(Int(rhythm.speed.rounded())) Schläge in der Minute" : "Kein klarer Takt, Wechsel alle 2 Sekunden") + " · \(shots.count) Wechsel · \(ProGlass.time(made.0.duration.seconds))"
+      info.stringValue = there < clips.count ? "The song is only long enough for \(there) of \(clips.count)" : (rhythm.beats.count > 7 ? "\(Int(rhythm.speed.rounded())) beats per minute" : "No clear beat, a cut every 2 seconds") + " · \(shots.count) cuts · \(ProGlass.time(made.0.duration.seconds))"
       save.isEnabled = true
     } catch { info.stringValue = error.localizedDescription }
   }
@@ -407,8 +407,8 @@ final class ProTakt: NSObject, NSWindowDelegate {
     do {
       let hold = temps
       temps = []
-      let job = try ProJob(movie.copy() as! AVComposition, edit: edit, stem: "Im Takt – " + song.deletingPathExtension().lastPathComponent, folder: try ProProgress.desktop())
-      ProProgress.run("Im Takt", job) { [weak self] _ in
+      let job = try ProJob(movie.copy() as! AVComposition, edit: edit, stem: "On the beat – " + song.deletingPathExtension().lastPathComponent, folder: try ProProgress.desktop())
+      ProProgress.run("On the Beat", job) { [weak self] _ in
         // The window may still show the pictures.
         if let self = self, Self.current === self { self.temps += hold } else { hold.forEach { try? FileManager.default.removeItem(at: $0) } }
       }

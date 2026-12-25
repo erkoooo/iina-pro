@@ -50,7 +50,7 @@ enum ProSeam {
   static func find(_ p: PlayerCore) {
     guard p.info.state.loaded, let url = p.info.currentURL, url.isFileURL else { NSSound.beep(); return }
     let now = p.mpv.getDouble(MPVProperty.timePos)
-    p.magic.tell("Suche die beste Stelle …")
+    p.magic.tell("Looking for the best place …")
     ProRender.open(p, url) { file, copy in
       DispatchQueue.global(qos: .userInitiated).async {
         let asset = AVURLAsset(url: file), length = asset.duration.seconds
@@ -67,13 +67,13 @@ enum ProSeam {
         withExtendedLifetime(copy) {}
         DispatchQueue.main.async {
           guard p.info.state.loaded, p.info.currentURL == url else { return }
-          guard let loop = loop else { p.magic.tell("Das Video ist zu kurz für eine Schleife"); return }
+          guard let loop = loop else { p.magic.tell("The video is too short for a loop"); return }
           // Zero would mean that no point is set.
           p.proLoop(max(0.001, loop.from), loop.to)
           p.seek(absoluteSecond: max(0.001, loop.from))
           p.resume()
-          let part = ProGlass.time(loop.from) + " bis " + ProGlass.time(loop.to)
-          p.magic.tell(loop.jump < 2.2 ? "Nahtlose Schleife: " + part : loop.jump < 5 ? "Fast nahtlos: " + part : "Hier geht es nicht ganz nahtlos. Beste Stelle: " + part)
+          let part = ProGlass.time(loop.from) + " to " + ProGlass.time(loop.to)
+          p.magic.tell(loop.jump < 2.2 ? "Seamless loop: " + part : loop.jump < 5 ? "Almost seamless: " + part : "It can’t be fully seamless here. Best place: " + part)
         }
       }
     }
@@ -84,10 +84,10 @@ enum ProSeam {
 
 enum ProFollow {
   static func toggle(_ p: PlayerCore) {
-    if p.magic.wish.trail != nil { p.magic.change { $0.trail = nil }; p.magic.tell("Folgen aus"); return }
-    guard let film = p.engine.film, film.hasPicture, let url = p.info.currentURL else { p.magic.tell("Folgen geht mit MP4 und MOV"); return }
+    if p.magic.wish.trail != nil { p.magic.change { $0.trail = nil }; p.magic.tell("Follow off"); return }
+    guard let film = p.engine.film, film.hasPicture, let url = p.info.currentURL else { p.magic.tell("Follow works with MP4 and MOV"); return }
     let side = film.turn % 180 != 0, ratio = side ? film.size.height / max(1, film.size.width) : film.size.width / max(1, film.size.height)
-    guard ratio > 0.7 else { p.magic.tell("Das Video ist schon hochkant"); return }
+    guard ratio > 0.7 else { p.magic.tell("The video is upright already"); return }
     let step = film.length > 1200 ? 0.2 : 0.1
     var seen = [ProTracker.Moment](), people = [ProTracker.Person]()
     let search = ProSearch { progress in
@@ -95,9 +95,9 @@ enum ProFollow {
       seen = try ProTracker.look(film.asset, track, turn: film.turn, step: step, progress)
       people = ProTracker.people(seen)
     }
-    ProProgress.run("Folgen: Menschen suchen", search, quiet: true) { done in
+    ProProgress.run("Follow: looking for people", search, quiet: true) { done in
       guard done != nil, p.info.state.loaded, p.info.currentURL == url else { return }
-      guard let best = people.first, best.weight > 0.01 else { p.magic.tell("Ich habe in dem Video niemanden gefunden"); return }
+      guard let best = people.first, best.weight > 0.01 else { p.magic.tell("No person was found in this video"); return }
       let now = Int((p.mpv.getDouble(MPVProperty.timePos) / step).rounded())
       // Only people that matter, and only if they can be seen right now.
       let here = people.prefix(6).filter { $0.weight > best.weight * 0.3 && $0.boxes.keys.contains { abs($0 - now) <= 3 } }
@@ -105,7 +105,7 @@ enum ProFollow {
         var trail = ProTrail(step: step)
         trail.places = ProTracker.way(seen, person, people.filter { $0.boxes != person.boxes }, step: step, width: min(1, trail.shape / Double(ratio)))
         p.magic.change { $0.trail = trail }
-        p.magic.tell("Folgen: ⌘E speichert hochkant")
+        p.magic.tell("Follow: ⌘E saves it upright")
       }
       if here.count < 2 { take(best); return }
       p.pause()
@@ -205,7 +205,7 @@ private final class ProChooser: NSView {
       ring.windingRule = .evenOdd
       ProGlass.gradient([(NSColor(pro: 0x4FD5F3), 0), (NSColor(pro: 0xA98BFF), 1)], ring, 90)
     }
-    let text = "Klicke auf die Person, der das Bild folgen soll", font = NSFont.systemFont(ofSize: 15, weight: .semibold)
+    let text = "Click the person the picture should follow", font = NSFont.systemFont(ofSize: 15, weight: .semibold)
     let w = min(bounds.width - 20, ceil((text as NSString).size(withAttributes: [.font: font]).width) + 40), pill = NSRect(x: bounds.midX - w / 2, y: 18, width: w, height: 38)
     ProGlass.gradient([(NSColor(pro: 0x141A3C, 0.92), 0), (NSColor(pro: 0x0B1748, 0.92), 1)], NSBezierPath(roundedRect: pill, xRadius: 19, yRadius: 19), 90)
     ProGlass.text(text, pill.insetBy(dx: 14, dy: 0), font, .white, .center)
@@ -329,7 +329,7 @@ enum ProSkip {
     ticket.done = true
     p.log("Intro ends at \(end)")
     p.seek(absoluteSecond: end + 0.0005)
-    p.magic.tell("Intro übersprungen · " + ProGlass.time(end))
+    p.magic.tell("Intro skipped · " + ProGlass.time(end))
   }
 
   /// Where a new round of the whole film begins.

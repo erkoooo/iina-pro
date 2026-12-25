@@ -349,7 +349,7 @@ enum ProLast {
 
   static func save(_ p: PlayerCore) {
     guard p.info.state.loaded, p.info.vid != 0, let url = p.info.currentURL, url.isFileURL else {
-      p.sendOSD(.custom("Hier gibt es keinen Last Frame"))
+      p.sendOSD(.custom("There is no last frame here"))
       return
     }
     guard busy.insert(url).inserted else { return }
@@ -369,13 +369,13 @@ enum ProLast {
       DispatchQueue.main.async {
         busy.remove(url)
         guard case .success(let (file, picture)) = result else {
-          p.sendOSD(.custom("Der Last Frame ließ sich nicht speichern"))
+          p.sendOSD(.custom("The last frame could not be saved"))
           return
         }
-        guard Preference.bool(for: .screenshotShowPreview) else { p.sendOSD(.custom("Last Frame gespeichert")); return }
+        guard Preference.bool(for: .screenshotShowPreview) else { p.sendOSD(.custom("Last frame saved")); return }
         let small = NSImage(cgImage: picture, size: .zero), view = ScreenshootOSDView()
         view.setImage(small, size: small.size.shrink(toSize: NSSize(width: 300, height: 200)), fileURL: file)
-        p.sendOSD(.custom("Last Frame gespeichert"), forcedTimeout: 5, accessoryView: view.view, context: view)
+        p.sendOSD(.custom("Last frame saved"), forcedTimeout: 5, accessoryView: view.view, context: view)
       }
     }
   }

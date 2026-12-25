@@ -37,9 +37,9 @@ enum ProKind: String, Codable, CaseIterable {
 
   func count(_ n: Int) -> String {
     switch self {
-    case .image: return n == 1 ? "1 Bild" : "\(n) Bilder"
-    case .video: return n == 1 ? "1 Video" : "\(n) Videos"
-    case .audio: return n == 1 ? "1 Ton" : "\(n) Töne"
+    case .image: return n == 1 ? "1 image" : "\(n) images"
+    case .video: return n == 1 ? "1 video" : "\(n) videos"
+    case .audio: return n == 1 ? "1 sound" : "\(n) sounds"
     }
   }
 }
@@ -97,7 +97,7 @@ struct ProPage: Codable, Equatable {
     let n = (same.firstIndex { $0.id == item.id } ?? 0) + 1
     switch item.role {
     case .used: return item.kind.rawValue + String(n)
-    case .result: return same.count > 1 ? "Ergebnis \(n)" : "Ergebnis"
+    case .result: return same.count > 1 ? "Result \(n)" : "Result"
     case .other: return "\(item.kind.rawValue)-\(n)"
     }
   }
@@ -117,9 +117,9 @@ struct ProPage: Codable, Equatable {
   /// Plain text used for the comparison window.
   var summary: String {
     var head = [String]()
-    if !model.isEmpty { head.append("Modell: " + model) }
+    if !model.isEmpty { head.append("Model: " + model) }
     for p in params { head.append(p.label + ": " + p.text) }
-    if !used.isEmpty { head.append("Benutzt: " + used) }
+    if !used.isEmpty { head.append("Used: " + used) }
     var parts = head.isEmpty ? [] : [head.joined(separator: "\n")]
     for t in texts { parts.append(texts.count > 1 ? t.label + "\n" + t.text : t.text) }
     return parts.joined(separator: "\n\n")
@@ -130,9 +130,9 @@ enum ProStoreError: LocalizedError {
   case missingKey, damaged, notAPage
   var errorDescription: String? {
     switch self {
-    case .missingKey: return "Der Schlüssel für die gespeicherten Prompts fehlt. Die Daten bleiben unverändert."
-    case .damaged: return "Diese gespeicherte Datei ist beschädigt."
-    case .notAPage: return "In dieser HTML steckt kein Prompt und keine Datei."
+    case .missingKey: return "The key for the saved prompts is missing. The data stays as it is."
+    case .damaged: return "This saved file is damaged."
+    case .notAPage: return "There is no prompt and no file in this HTML."
     }
   }
 }
@@ -985,7 +985,7 @@ final class ProStore {
 
   func pageFile(_ page: ProPage) throws -> URL {
     let dir = temp.appendingPathComponent(page.id, isDirectory: true)
-    let target = dir.appendingPathComponent("Seite.html")
+    let target = dir.appendingPathComponent("Page.html")
     if fm.fileExists(atPath: target.path) { return target }
     try fm.createDirectory(at: dir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
     try self.page(page).write(to: target, options: .atomic)
@@ -1368,7 +1368,7 @@ enum ProTube: Int, CaseIterable {
 
   static func judge(_ stretch: Double) -> String {
     let s = abs(stretch)
-    return s < 0.004 ? "echtes 4:3" : s <= 0.062 ? "fällt kaum auf" : s <= 0.1 ? "leicht sichtbar" : "deutlich sichtbar"
+    return s < 0.004 ? "true 4:3" : s <= 0.062 ? "hardly noticeable" : s <= 0.1 ? "slightly visible" : "clearly visible"
   }
 }
 
@@ -1427,11 +1427,11 @@ enum ProMovieError: LocalizedError {
   case unsupported(String), cancelled, tooShort, space(String, Int64), broken(String, String)
   var errorDescription: String? {
     switch self {
-    case .unsupported(let name): return "„\(name)“ lässt sich mit macOS nicht exportieren. MP4, MOV, MP3 und WAV funktionieren."
-    case .space(let name, let bytes): return "Für „\(name)“ fehlen \(ByteCountFormatter.string(fromByteCount: max(1, bytes), countStyle: .file)) freier Platz auf dem Mac."
-    case .broken(let name, let why): return "„\(name)“ lässt sich nicht lesen (\(why))."
-    case .cancelled: return "Abgebrochen"
-    case .tooShort: return "A und B liegen zu nah beieinander. Setze B etwas später."
+    case .unsupported(let name): return "macOS can’t export “\(name)”. MP4, MOV, MP3 and WAV work."
+    case .space(let name, let bytes): return "“\(name)” needs \(ByteCountFormatter.string(fromByteCount: max(1, bytes), countStyle: .file)) more free space on this Mac."
+    case .broken(let name, let why): return "“\(name)” can’t be read (\(why))."
+    case .cancelled: return "Cancelled"
+    case .tooShort: return "A and B are too close together. Set B a little later."
     }
   }
 }

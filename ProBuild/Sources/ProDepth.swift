@@ -167,7 +167,7 @@ final class ProDepthView {
           guard let self = self else { return }
           self.busy = false
           guard self.timer != nil else { return }
-          if made == nil { self.magic.tell("3D-Blick geht auf diesem Mac nicht") }
+          if made == nil { self.magic.tell("3D view doesn’t work on this Mac") }
           // The depth stands upright like the picture on the screen.
           (self.sheet, self.frame, self.gaze) = (made, still, ProGaze())
         }

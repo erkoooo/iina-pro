@@ -168,7 +168,7 @@ final class ProEngine: NSObject {
       }
     }
     guard let url = file else { answer(.mpv("Internet"), []); return }
-    if UserDefaults.standard.bool(forKey: "ProOnlyMpv") { answer(.mpv("so eingestellt"), []); return }
+    if UserDefaults.standard.bool(forKey: "ProOnlyMpv") { answer(.mpv("set that way"), []); return }
     let format = mpv.real("file-format") ?? "", streams = readStreams()
     guard !ProCheck.isDirect(format) else { answer(.mpv("Format"), streams); return }
     // A wrong ending confuses Apple, so it is told what mpv has found.
@@ -262,22 +262,22 @@ final class ProEngine: NSObject {
 
   /// Settings that change how a file is opened and that Apple doesn't know.
   private func special(_ new: ProReel, _ found: [ProStream]) -> String? {
-    if mpv.real("vid") == "no" { return "Bild aus" }
-    if ["end", "length"].contains(where: { (mpv.real($0) ?? "none") != "none" }) { return "nur ein Teil" }
+    if mpv.real("vid") == "no" { return "picture off" }
+    if ["end", "length"].contains(where: { (mpv.real($0) ?? "none") != "none" }) { return "only a part" }
     let direct = (mpv.real("audio-spdif") ?? "").split(separator: ",").map { String($0.prefix(3)) }
-    if found.contains(where: { !$0.video && direct.contains(String($0.codec.prefix(3))) }) { return "Ton direkt zum Verstärker" }
+    if found.contains(where: { !$0.video && direct.contains(String($0.codec.prefix(3))) }) { return "sound straight to the amplifier" }
     if !new.hasPicture, (mpv.real("replaygain") ?? "no") != "no" { return "ReplayGain" }
     return nil
   }
 
   /// Functions that only mpv has. The picture of Apple's engine is never changed.
   private var need: String? {
-    for name in ["brightness", "contrast", "saturation", "gamma", "hue"] where (mpv.real(name).flatMap(Double.init) ?? 0) != 0 { return "Bildregler" }
-    if mpv.real("deinterlace") == "yes" { return "Zeilensprung" }
-    if abs(mpv.real("audio-delay").flatMap(Double.init) ?? 0) > 0.0005 { return "Tonversatz" }
-    if !(mpv.real("af") ?? "").isEmpty { return "Tonfilter" }
+    for name in ["brightness", "contrast", "saturation", "gamma", "hue"] where (mpv.real(name).flatMap(Double.init) ?? 0) != 0 { return "picture controls" }
+    if mpv.real("deinterlace") == "yes" { return "interlaced" }
+    if abs(mpv.real("audio-delay").flatMap(Double.init) ?? 0) > 0.0005 { return "audio delay" }
+    if !(mpv.real("af") ?? "").isEmpty { return "audio filter" }
     let own = [Constants.FilterName.crop, Constants.FilterName.flip, Constants.FilterName.mirror]
-    if mpv.getFilters(MPVProperty.vf).contains(where: { !own.contains($0.label ?? "") }) { return "Bildfilter" }
+    if mpv.getFilters(MPVProperty.vf).contains(where: { !own.contains($0.label ?? "") }) { return "video filter" }
     return nil
   }
 
@@ -313,12 +313,12 @@ final class ProEngine: NSObject {
         if let self = self, self.serial == id, self.item === (note.object as AnyObject?) { self.finish(byItself: true) }
       },
       center.addObserver(forName: Notification.Name("AVPlayerItemFailedToPlayToEndTimeNotification"), object: nil, queue: .main) { [weak self] note in
-        if let self = self, self.serial == id, self.item === (note.object as AnyObject?) { self.handOver("Lesefehler") }
+        if let self = self, self.serial == id, self.item === (note.object as AnyObject?) { self.handOver("read error") }
       }
     ]
     setSound()
     setDevice()
-    wait(8, "Apple antwortet nicht") { [weak self] in self?.shown == false }
+    wait(8, "Apple does not answer") { [weak self] in self?.shown == false }
   }
 
   private func observe(_ one: AVPlayerItem) -> NSKeyValueObservation {
@@ -355,7 +355,7 @@ final class ProEngine: NSObject {
   /// Goes on until the first picture is there.
   private func proceed() {
     guard active, loaded, let item = item, let reel = reel else { return }
-    if item.status == .failed || av?.status == .failed { handOver("Fehler \((item.error as NSError?)?.code ?? 0)"); return }
+    if item.status == .failed || av?.status == .failed { handOver("error \((item.error as NSError?)?.code ?? 0)"); return }
     guard item.status == .readyToPlay else { return }
     if shown {
       // A copy that was not ready yet when somebody wanted to jump.
@@ -370,7 +370,7 @@ final class ProEngine: NSObject {
     }
     guard !moving, goal == nil else { return }
     if reel.hasPicture, !screen.ready {
-      wait(2.5, "Bild bleibt schwarz") { [weak self] in self?.shown == false }
+      wait(2.5, "picture stays black") { [weak self] in self?.shown == false }
       return
     }
     reveal()
@@ -394,7 +394,7 @@ final class ProEngine: NSObject {
     mpv.seekEnded()
     noteChapter()
     if reel.hasPicture {
-      wait(1.5, "Bild bleibt schwarz") { [weak self] in
+      wait(1.5, "picture stays black") { [weak self] in
         guard let self = self else { return false }
         return !self.screen.ready && self.player.mainWindow.window?.occlusionState.contains(.visible) == true
       }
@@ -427,7 +427,7 @@ final class ProEngine: NSObject {
             let av = self.av, av.timeControlStatus == .paused else { return }
       let now = ProcessInfo.processInfo.systemUptime
       self.stalls = self.stalls.filter { now - $0 < 6 } + [now]
-      if self.stalls.count > 4 { self.handOver("Apple bleibt stehen") } else { self.run() }
+      if self.stalls.count > 4 { self.handOver("Apple stands still") } else { self.run() }
     }
   }
 
@@ -1047,7 +1047,7 @@ final class ProEngine: NSObject {
     case "aid", "audio": ProMain.now { self.select(value == "no" ? 0 : Int(value) ?? self.sound) }
     case "vid", "video":
       guard Int(value) != picture else { return true }
-      ProMain.now { self.handOver("Bildspur") }
+      ProMain.now { self.handOver("video track") }
       return false
     default: return false
     }
@@ -1112,7 +1112,7 @@ final class ProEngine: NSObject {
       RunLoop.main.perform(inModes: [.common]) { NSApp.terminate(nil) }
     case "sub-seek", "sub-step": break
     case "audio-add", "video-add":
-      ProMain.now { self.handOver("Datei von außen") }
+      ProMain.now { self.handOver("external file") }
       return nil
     case "set": return a.count > 1 && set(a[0], a[1]) ? true : nil
     case "add", "cycle":
@@ -1127,7 +1127,7 @@ final class ProEngine: NSObject {
         let i = list.firstIndex(of: sound) ?? 0
         ProMain.now { self.select(list[(i + (down || number < 0 ? list.count - 1 : 1)) % list.count]) }
       case "vid", "video":
-        ProMain.now { self.handOver("Bildspur") }
+        ProMain.now { self.handOver("video track") }
         return nil
       default: return nil
       }

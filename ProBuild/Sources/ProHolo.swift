@@ -185,10 +185,10 @@ final class ProHolo: NSObject {
     case pure, shadow, edge, holo
     var title: String {
       switch self {
-      case .pure: return "Pur"
-      case .shadow: return "Schatten"
-      case .edge: return "Lichtkante"
-      case .holo: return "Hologramm"
+      case .pure: return "Plain"
+      case .shadow: return "Shadow"
+      case .edge: return "Light Edge"
+      case .holo: return "Hologram"
       }
     }
   }
@@ -198,14 +198,14 @@ final class ProHolo: NSObject {
 
   static func show(_ p: PlayerCore, _ kind: Kind) {
     if let now = of(p) { now.kind = kind; return }
-    guard p.engine.film?.hasPicture == true else { p.magic.tell("Hologramm geht mit MP4 und MOV"); return }
+    guard p.engine.film?.hasPicture == true else { p.magic.tell("Hologram works with MP4 and MOV"); return }
     if p.mainWindow.fsState.isFullscreen { p.mainWindow.toggleWindowFullScreen() }
-    p.magic.tell("Hologramm wird vorbereitet")
+    p.magic.tell("Preparing the hologram")
     ProGPU.warm(["FIT", "KEY", "HALO0", "HALOH", "HALO", "HOLO"])
     DispatchQueue.global(qos: .userInitiated).async {
       let gpu = ProGPU.shared, matte = gpu.flatMap { ProMatte($0) }
       DispatchQueue.main.async {
-        guard let gpu = gpu, let matte = matte else { p.magic.tell("Dieser Mac kann kein Hologramm zeigen"); return }
+        guard let gpu = gpu, let matte = matte else { p.magic.tell("This Mac can’t show a hologram"); return }
         guard of(p) == nil, p.engine.film?.hasPicture == true, !p.mainWindow.fsState.isFullscreen else { return }
         let holo = ProHolo(p, gpu, matte, kind)
         open.append(holo)
@@ -262,7 +262,7 @@ final class ProHolo: NSObject {
     view.wantsLayer = true
     view.setAccessibilityElement(true)
     view.setAccessibilityRole(.image)
-    view.setAccessibilityLabel("Hologramm")
+    view.setAccessibilityLabel("Hologram")
     window.contentView = view
 
     let home = player.mainWindow.window?.frame ?? NSRect(x: 200, y: 200, width: 800, height: 450)

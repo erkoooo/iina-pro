@@ -290,7 +290,7 @@ enum ProRender {
     let asset = AVURLAsset(url: url)
     if let track = asset.tracks(withMediaType: .video).first, track.isDecodable, asset.duration.seconds > 0 { then(url, nil); return }
     let film = ProOpening(url, sound: p.mpv.real("current-tracks/audio/ff-index").flatMap { Int($0) } ?? -1)
-    ProProgress.run("Video wird vorbereitet", film, quiet: true) { file in
+    ProProgress.run("Preparing the video", film, quiet: true) { file in
       if let file = file { then(file, film.copy) }
     }
   }
@@ -304,10 +304,10 @@ enum ProRender {
     let minutes: Double = pictures * Double(pieces) * ProFine.pace / 60
     guard minutes > 4 else { run(plan, copy, url); return }
     let alert = NSAlert()
-    alert.messageText = "Beste Qualität dauert ungefähr \(Int(minutes.rounded())) Minuten"
-    alert.informativeText = "Dabei malt ein Netz jedes Bild neu. Ohne das Netz geht es viel schneller, das Bild wird dann nur geschärft."
-    alert.addButton(withTitle: "Beste Qualität")
-    alert.addButton(withTitle: "Schnell")
+    alert.messageText = "Best quality takes about \(Int(minutes.rounded())) minutes"
+    alert.informativeText = "A network paints every frame anew. Without it, it is much faster, and the picture is only sharpened."
+    alert.addButton(withTitle: "Best Quality")
+    alert.addButton(withTitle: "Fast")
     alert.proCancel()
     switch alert.runModal() {
     case .alertFirstButtonReturn: run(plan, copy, url)
@@ -321,7 +321,7 @@ enum ProRender {
 
   private static func run(_ plan: ProFilmJob.Plan, _ copy: ProCopy?, _ url: URL) {
     ProGPU.warm { good in
-      guard good, let gpu = ProGPU.shared else { ProMedia.notify("Dieser Mac kann die Effekte nicht zeichnen."); return }
+      guard good, let gpu = ProGPU.shared else { ProMedia.notify("This Mac can’t draw the effects."); return }
       do {
         let name = url.deletingPathExtension().lastPathComponent + " – " + title(plan)
         let job = try ProFilmJob(plan, gpu, stem: name, folder: try ProProgress.desktop())
@@ -333,10 +333,10 @@ enum ProRender {
 
   static func title(_ plan: ProFilmJob.Plan) -> String {
     var parts = [String]()
-    if plan.trail != nil { parts.append("Folgen") }
+    if plan.trail != nil { parts.append("Follow") }
     if let style = plan.style, style != .sharp { parts.append(style.title) }
-    if plan.smooth { parts.append("Butterweich") }
+    if plan.smooth { parts.append("Smooth Playback") }
     if plan.four { parts.append("4K") }
-    return parts.isEmpty ? "Kopie" : parts.joined(separator: " ")
+    return parts.isEmpty ? "copy" : parts.joined(separator: " ")
   }
 }

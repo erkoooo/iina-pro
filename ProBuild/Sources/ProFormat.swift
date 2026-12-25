@@ -74,7 +74,7 @@ final class ProCheck {
     queue.async { [self] in
       guard ready.wait(timeout: .now() + limit) == .success else {
         asset.cancelLoading()
-        done(.mpv("Lesen dauert zu lange"))
+        done(.mpv("reading takes too long"))
         return
       }
       done(verdict(format, length, streams))
@@ -103,17 +103,17 @@ final class ProCheck {
 
   private func verdict(_ format: String, _ length: Double, _ streams: [ProStream]) -> ProVerdict {
     if Self.isDirect(format) { return .mpv("Format") }
-    guard asset.statusOfValue(forKey: "tracks", error: nil) == .loaded else { return .mpv("Apple kann das Format nicht") }
+    guard asset.statusOfValue(forKey: "tracks", error: nil) == .loaded else { return .mpv("Apple can’t play this format") }
     let pictures = asset.tracks(withMediaType: .video), sounds = asset.tracks(withMediaType: .audio)
-    guard !pictures.isEmpty || !sounds.isEmpty else { return .mpv("Apple findet nichts darin") }
-    if pictures.isEmpty, streams.contains(where: { $0.video }) { return .mpv("Apple findet kein Bild") }
+    guard !pictures.isEmpty || !sounds.isEmpty else { return .mpv("Apple finds nothing in it") }
+    if pictures.isEmpty, streams.contains(where: { $0.video }) { return .mpv("Apple finds no picture") }
 
     for track in pictures {
       let codes = Self.codes(track)
-      if codes.contains(where: { $0 == "hev1" || $0 == "dvhe" }) { return .mpv("HEVC mit Kennung " + codes[0]) }
-      if codes.isEmpty || !track.isPlayable || !track.isDecodable { return .mpv("Bild " + Self.name(codes.first ?? "?")) }
+      if codes.contains(where: { $0 == "hev1" || $0 == "dvhe" }) { return .mpv("HEVC with the tag " + codes[0]) }
+      if codes.isEmpty || !track.isPlayable || !track.isDecodable { return .mpv("picture " + Self.name(codes.first ?? "?")) }
     }
-    guard asset.statusOfValue(forKey: "playable", error: nil) == .loaded, asset.isPlayable else { return .mpv("Apple kann das Format nicht") }
+    guard asset.statusOfValue(forKey: "playable", error: nil) == .loaded, asset.isPlayable else { return .mpv("Apple can’t play this format") }
 
     // Apple leaves out some sound tracks without a word and would play the file silently.
     // It also claims to know MPEG layer 1 and 2 and then stops with an error.
@@ -121,12 +121,12 @@ final class ProCheck {
     let good = sounds.filter { $0.isPlayable && $0.isDecodable && !Self.codes($0).contains { [".mp1", ".mp2"].contains($0) } }
     if good.count < heard.count {
       let bad = heard.first { stream in !good.contains { Int($0.trackID) == stream.source } } ?? heard[0]
-      return .mpv("Ton " + Self.name(bad.codec))
+      return .mpv("sound " + Self.name(bad.codec))
     }
 
     let seconds = asset.duration.seconds
-    guard seconds.isFinite, seconds > 0 else { return .mpv("Länge unbekannt") }
-    if length.isFinite, length - seconds > max(1, length * 0.02) { return .mpv("Apple liest nur einen Teil") }
+    guard seconds.isFinite, seconds > 0 else { return .mpv("unknown length") }
+    if length.isFinite, length - seconds > max(1, length * 0.02) { return .mpv("Apple reads only a part") }
 
     let picture = pictures.first { $0.isEnabled } ?? pictures.first
     let m = picture?.preferredTransform ?? .identity

@@ -74,24 +74,24 @@ final class ProMagic {
 
   func toggle(_ style: ProStyle) {
     change { $0.style = $0.style == style ? nil : style }
-    tell(wish.style == style ? style.title : style.title + " aus")
+    tell(wish.style == style ? style.title : style.title + " off")
   }
 
   func toggleSmooth() {
     if !wish.isSmooth, let why = cantSmooth { tell(why); return }
     change { $0.smooth = $0.isSmooth ? nil : true }
-    tell(!wish.isSmooth ? "Butterweich aus" : needsSmooth ? "Butterweich: \(Int((rate * player.info.playSpeed).rounded())) → \(Int(beat.rounded())) Bilder" : "Butterweich: Das Video hat schon \(Int(rate.rounded())) Bilder, mehr zeigt dein Bildschirm nicht")
+    tell(!wish.isSmooth ? "Smooth Playback off" : needsSmooth ? "Smooth Playback: \(Int((rate * player.info.playSpeed).rounded())) → \(Int(beat.rounded())) fps" : "Smooth Playback: the video already has \(Int(rate.rounded())) fps, your screen can’t show more")
   }
 
   func toggleView() {
-    if !wish.isView, !engine.active || engine.film?.hasPicture != true { tell("3D-Blick geht mit MP4 und MOV"); return }
+    if !wish.isView, !engine.active || engine.film?.hasPicture != true { tell("3D view works with MP4 and MOV"); return }
     change { $0.view = $0.isView ? nil : true }
-    tell(!wish.isView ? "3D-Blick aus" : player.info.state == .playing ? "3D-Blick: Halte das Video an und bewege die Maus" : "3D-Blick: Bewege die Maus")
+    tell(!wish.isView ? "3D view off" : player.info.state == .playing ? "3D view: pause the video and move the mouse" : "3D view: move the mouse")
   }
 
   func clear() {
     change { $0 = ProWish() }
-    tell("Alle Effekte aus")
+    tell("All Effects Off")
   }
 
   func tell(_ text: String) { player.sendOSD(.custom(text)) }
@@ -99,13 +99,13 @@ final class ProMagic {
   /// The same film twice: without its effects left of a line, with them right of it.
   var isHalved: Bool { halves != nil }
   func toggleHalves() {
-    if halves != nil { closeHalves(); tell("Vorher-Nachher aus"); return }
+    if halves != nil { closeHalves(); tell("Before – After off"); return }
     guard let pane = pane, wish.style != nil || wish.isSmooth, let content = player.mainWindow.window?.contentView else {
-      tell(engine.active ? "Schalte zuerst einen Effekt ein" : "Vorher-Nachher geht mit MP4 und MOV")
+      tell(engine.active ? "Turn on an effect first" : "Before – After works with MP4 and MOV")
       return
     }
     halves = ProBefore(player, pane, content)
-    tell("Links ohne, rechts mit")
+    tell("Left without, right with")
   }
   private func closeHalves() {
     halves?.close()
@@ -123,7 +123,7 @@ final class ProMagic {
   }
 
   private var cantSmooth: String? {
-    if !engine.active || engine.film?.hasPicture != true { return "Butterweich geht mit MP4 und MOV" }
+    if !engine.active || engine.film?.hasPicture != true { return "Smooth Playback works with MP4 and MOV" }
     return nil
   }
 
@@ -208,7 +208,7 @@ final class ProMagic {
     ProGPU.warm(steps) { [weak self] good in
       guard let self = self else { return }
       self.waiting = false
-      if !good { self.player.log("Graphics: \(ProGPU.trouble)"); self.tell("Dieser Mac kann die Effekte nicht zeichnen") }
+      if !good { self.player.log("Graphics: \(ProGPU.trouble)"); self.tell("This Mac can’t draw the effects") }
       self.update()
     }
     return nil
@@ -372,8 +372,8 @@ final class ProMagic {
   /// For trying things out: how fast this Mac is, measured for five seconds.
   func measure() {
     let holo = ProHolo.of(player), a = pane?.tally ?? ProPane.Tally(), h = holo?.tally ?? (0, 0), began = ProcessInfo.processInfo.systemUptime
-    guard pane != nil || holo != nil else { tell("Schalte zuerst einen Effekt ein"); return }
-    tell("Messung läuft 5 Sekunden")
+    guard pane != nil || holo != nil else { tell("Turn on an effect first"); return }
+    tell("Measuring for 5 seconds")
     ProMain.later(5) { [weak self] in
       guard let self = self else { return }
       let b = self.pane?.tally ?? ProPane.Tally(), i = holo?.tally ?? (0, 0), long = ProcessInfo.processInfo.systemUptime - began
@@ -387,23 +387,23 @@ final class ProMagic {
       func ms(_ v: Double) -> String { String(format: "%.1f ms", v * 1000) }
       let film = self.engine.film, area = self.player.mainWindow.videoView.convertToBacking(self.player.mainWindow.videoView.bounds).size, all = max(1, b.all - a.all)
       var rows = ["\(text("hw.model")) · \(text("machdep.cpu.brand_string")) · macOS \(ProcessInfo.processInfo.operatingSystemVersionString)",
-                  "Bildschirm \(String(format: "%.2f", self.beat)) Hz, Fenster \(Int(area.width)) × \(Int(area.height)) Pixel",
-                  "Video \(Int(film?.size.width ?? 0)) × \(Int(film?.size.height ?? 0)), \(String(format: "%.3f", film?.rate ?? 0)) Bilder, Tempo \(self.player.info.playSpeed)",
-                  "Effekte: " + ([self.wish.isSmooth ? "Butterweich" : nil, self.wish.style?.title, self.wish.isView ? "3D-Blick" : nil, self.wish.trail == nil ? nil : "Folgen"].compactMap { $0 }.joined(separator: ", "))]
+                  "Screen \(String(format: "%.2f", self.beat)) Hz, window \(Int(area.width)) × \(Int(area.height)) pixels",
+                  "Video \(Int(film?.size.width ?? 0)) × \(Int(film?.size.height ?? 0)), \(String(format: "%.3f", film?.rate ?? 0)) fps, speed \(self.player.info.playSpeed)",
+                  "Effects: " + ([self.wish.isSmooth ? "Smooth Playback" : nil, self.wish.style?.title, self.wish.isView ? "3D View" : nil, self.wish.trail == nil ? nil : "Follow"].compactMap { $0 }.joined(separator: ", "))]
       if self.pane != nil {
-        rows.append("Gezeigt \(String(format: "%.1f", Double(b.all - a.all) / long)) Bilder je Sekunde, davon gerechnet \(String(format: "%.1f", Double(b.made - a.made) / long)), verpasst \(b.late - a.late)")
-        rows.append((self.pane?.clock ?? "") + String(format: ", Player bei %.3f", self.engine.time))
-        rows.append("Grafikchip \(ms((b.chip - a.chip) / Double(all))) je Bild, längstes \(ms(b.longest))")
+        rows.append("Shown \(String(format: "%.1f", Double(b.all - a.all) / long)) fps, of these calculated \(String(format: "%.1f", Double(b.made - a.made) / long)), missed \(b.late - a.late)")
+        rows.append((self.pane?.clock ?? "") + String(format: ", player at %.3f", self.engine.time))
+        rows.append("Graphics chip \(ms((b.chip - a.chip) / Double(all))) per frame, longest \(ms(b.longest))")
       }
-      if let smooth = self.smooth { rows.append("Bewegung \(ms(smooth.effort)) je Bildpaar, Vorrat \(smooth.stock), \(smooth.trace)") }
-      if holo != nil { rows.append("Hologramm \(String(format: "%.1f", Double(i.0 - h.0) / long)) Bilder je Sekunde, \(ms((i.1 - h.1) / Double(max(1, i.0 - h.0)))) je Bild") }
+      if let smooth = self.smooth { rows.append("Motion \(ms(smooth.effort)) per pair of frames, stock \(smooth.stock), \(smooth.trace)") }
+      if holo != nil { rows.append("Hologram \(String(format: "%.1f", Double(i.0 - h.0) / long)) fps, \(ms((i.1 - h.1) / Double(max(1, i.0 - h.0)))) per frame") }
       let result = rows.joined(separator: "\n")
-      self.player.log("Messwerte: " + rows.joined(separator: " | "))
+      self.player.log("Measurements: " + rows.joined(separator: " | "))
       let alert = NSAlert()
-      alert.messageText = "Messwerte"
+      alert.messageText = "Measurements"
       alert.informativeText = result
-      alert.addButton(withTitle: "Kopieren")
-      alert.addButton(withTitle: "Schließen").keyEquivalent = "\u{1b}"
+      alert.addButton(withTitle: "Copy")
+      alert.addButton(withTitle: "Close").keyEquivalent = "\u{1b}"
       if alert.runModal() == .alertFirstButtonReturn {
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(result, forType: .string)
@@ -429,7 +429,7 @@ final class ProMagic {
 final class ProMagicMenu: NSObject, NSMenuDelegate {
   static let shared = ProMagicMenu()
 
-  enum Group: String, CaseIterable { case picture = "Bild", window = "Fenster", clips = "Clips" }
+  enum Group: String, CaseIterable { case picture = "Picture", window = "Window", clips = "Clips" }
 
   static func install(_ root: NSMenu) {
     for group in Group.allCases {
@@ -462,34 +462,34 @@ final class ProMagicMenu: NSObject, NSMenuDelegate {
     let picture = ProImageWindow.active, film = picture == nil && p.info.state.loaded && p.info.vid != 0, wish = p.magic.wish
     switch group {
     case .picture:
-      add(menu, "Butterweich", on: film && wish.isSmooth, enabled: film) { p.magic.toggleSmooth() }
+      add(menu, "Smooth Playback", on: film && wish.isSmooth, enabled: film) { p.magic.toggleSmooth() }
       menu.addItem(.separator())
       for style in ProStyle.allCases { add(menu, style.title, on: film && wish.style == style, enabled: film) { p.magic.toggle(style) } }
       menu.addItem(.separator())
-      if let picture = picture { add(menu, "3D-Blick", on: picture.hasView) { picture.toggleView() } } else {
-        add(menu, "3D-Blick", on: film && wish.isView, enabled: film) { p.magic.toggleView() }
+      if let picture = picture { add(menu, "3D View", on: picture.hasView) { picture.toggleView() } } else {
+        add(menu, "3D View", on: film && wish.isView, enabled: film) { p.magic.toggleView() }
       }
       menu.addItem(.separator())
-      add(menu, "Vorher – Nachher", on: p.magic.isHalved, enabled: film && (wish.style != nil || wish.isSmooth)) { p.magic.toggleHalves() }
-      add(menu, "Als 4K speichern", enabled: film) { ProRender.save(p, four: true) }
-      add(menu, "Alle Effekte aus", enabled: film && !wish.plain) { p.magic.clear() }
+      add(menu, "Before – After", on: p.magic.isHalved, enabled: film && (wish.style != nil || wish.isSmooth)) { p.magic.toggleHalves() }
+      add(menu, "Save as 4K", enabled: film) { ProRender.save(p, four: true) }
+      add(menu, "All Effects Off", enabled: film && !wish.plain) { p.magic.clear() }
       // With the option key held down the numbers are there in every version.
       if ProMagic.test || NSEvent.modifierFlags.contains(.option) {
         menu.addItem(.separator())
-        add(menu, "Messwerte …", enabled: film) { p.magic.measure() }
+        add(menu, "Measurements …", enabled: film) { p.magic.measure() }
       }
     case .window:
-      let holo = NSMenuItem(title: "Hologramm", action: nil, keyEquivalent: ""), kinds = NSMenu(title: "Hologramm")
+      let holo = NSMenuItem(title: "Hologram", action: nil, keyEquivalent: ""), kinds = NSMenu(title: "Hologram")
       kinds.autoenablesItems = false
       let now = ProHolo.of(p)
       for kind in ProHolo.Kind.allCases { add(kinds, kind.title, on: now?.kind == kind, enabled: film) { ProHolo.show(p, kind) } }
       kinds.addItem(.separator())
-      add(kinds, "Normales Fenster", enabled: now != nil) { now?.close() }
+      add(kinds, "Normal Window", enabled: now != nil) { now?.close() }
       holo.submenu = kinds
       holo.isEnabled = film
       holo.state = now != nil ? .on : .off
       menu.addItem(holo)
-      let wipe = NSMenuItem(title: "Wisch-Vergleich", action: nil, keyEquivalent: ""), others = NSMenu(title: "Wisch-Vergleich")
+      let wipe = NSMenuItem(title: "Swipe Compare", action: nil, keyEquivalent: ""), others = NSMenu(title: "Swipe Compare")
       others.autoenablesItems = false
       ProWipe.fill(others, p)
       wipe.submenu = others
@@ -497,11 +497,11 @@ final class ProMagicMenu: NSObject, NSMenuDelegate {
       wipe.state = ProWipe.of(p) != nil ? .on : .off
       menu.addItem(wipe)
     case .clips:
-      add(menu, "Nahtlose Schleife", enabled: film) { ProSeam.find(p) }
-      add(menu, "Folgen", on: film && wish.trail != nil, enabled: film) { ProFollow.toggle(p) }
-      add(menu, "Last Frame speichern   ⇧S", enabled: film) { ProLast.save(p) }
-      add(menu, "Im Takt …", enabled: film || picture != nil) { ProTakt.open(p) }
-      add(menu, "Mehr davon", enabled: film || picture != nil) { ProKin.open(p) }
+      add(menu, "Seamless Loop", enabled: film) { ProSeam.find(p) }
+      add(menu, "Follow", on: film && wish.trail != nil, enabled: film) { ProFollow.toggle(p) }
+      add(menu, "Save Last Frame   ⇧S", enabled: film) { ProLast.save(p) }
+      add(menu, "On the Beat …", enabled: film || picture != nil) { ProTakt.open(p) }
+      add(menu, "More Like This", enabled: film || picture != nil) { ProKin.open(p) }
     }
   }
 }

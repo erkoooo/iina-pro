@@ -8,32 +8,40 @@ Die Nummer steht nur in `build.sh`. Große Neuerungen: 1.3 → 1.4. Kleine Ände
 
 Alles steht im Menü „IINA Pro“ und im Rechtsklick auf die Leiste. Jeder Eintrag hat einen Haken und lässt sich einzeln schalten. Die Datei selbst wird nie verändert. Effekte gehören zu einem Video: Das nächste fängt bei null an oder bekommt zurück, was bei ihm zuletzt an war.
 
-**Bild**
+**Picture**
 
-- **Butterweich** rechnet für jeden Moment des Bildschirms ein eigenes Bild aus den beiden Bildern daneben. Das geht mit jeder Bildrate, auch mit einer wechselnden, und bei jedem Tempo. Bei einem Szenenwechsel wird nichts vermischt. Nur mit Apples Engine (MP4, MOV).
-- **Schärfer in 4K**, **Digicam Look**, **Blur** und **Fernseher Look**: immer nur einer davon. Apples Engine bekommt sie über Metal (`ProLens.swift`), mpv über eigene Shader. Beide entstehen aus demselben Text (`ProShader.swift`). HDR-Filme werden dafür in normale Farben umgerechnet.
-- **3D-Blick** schätzt bei einem angehaltenen Video oder einem Bild, was vorne und was hinten ist. Das Bild folgt dann ein wenig der Maus.
-- **Als 4K speichern** malt jedes Bild mit einem Netz neu (Real-ESRGAN, `ProFine.swift`, ab macOS 13). Dasselbe Netz arbeitet bei „Schärfer in 4K“, sobald das Video angehalten ist. Bei langen Videos fragt die App, ob es schneller ohne Netz gehen soll.
-- **Vorher – Nachher** zieht eine Linie durch das Bild: links ohne Effekte, rechts mit.
+- **Smooth Playback** rechnet für jeden Moment des Bildschirms ein eigenes Bild aus den beiden Bildern daneben. Das geht mit jeder Bildrate, auch mit einer wechselnden, und bei jedem Tempo. Bei einem Szenenwechsel wird nichts vermischt. Nur mit Apples Engine (MP4, MOV).
+- **Sharper 4K**, **Digicam Look**, **Blur** und **TV Look**: immer nur einer davon. Apples Engine bekommt sie über Metal (`ProLens.swift`), mpv über eigene Shader. Beide entstehen aus demselben Text (`ProShader.swift`). HDR-Filme werden dafür in normale Farben umgerechnet.
+- **3D View** schätzt bei einem angehaltenen Video oder einem Bild, was vorne und was hinten ist. Das Bild folgt dann ein wenig der Maus.
+- **Save as 4K** malt jedes Bild mit einem Netz neu (Real-ESRGAN, `ProFine.swift`, ab macOS 13). Dasselbe Netz arbeitet bei „Sharper 4K“, sobald das Video angehalten ist. Bei langen Videos fragt die App, ob es schneller ohne Netz gehen soll.
+- **Before – After** zieht eine Linie durch das Bild: links ohne Effekte, rechts mit.
 - ⌘E speichert, was man sieht: Look, Butterweich, Folgen, Zuschnitt, Spiegelung und Drehung. Ohne A und B das ganze Video. Bis 2560 Pixel als H.264, darüber als HEVC.
 
-**Fenster**
+**Window**
 
-- **Hologramm** stellt die Person ohne Hintergrund vor alle Fenster, auch mehrere zugleich: Pur, Schatten, Lichtkante oder Hologramm. Ziehen verschiebt, Mausrad oder zwei Finger ändern die Größe, Rechtsklick hält an, Doppelklick macht wieder ein normales Fenster daraus. Klicks daneben gehen an das Fenster dahinter. Ist niemand im Bild, wird ab macOS 14 der Gegenstand im Vordergrund ausgeschnitten.
-- **Wisch-Vergleich** legt ein zweites Video über das erste, links von einer Linie zum Ziehen. Beide laufen gleich. Das zweite Video steht im Untermenü: gespeicherte Referenzvideos, Videos in anderen Fenstern oder eine Datei.
+- **Hologram** stellt die Person ohne Hintergrund vor alle Fenster, auch mehrere zugleich: Pur, Schatten, Lichtkante oder Hologramm. Ziehen verschiebt, Mausrad oder zwei Finger ändern die Größe, Rechtsklick hält an, Doppelklick macht wieder ein normales Fenster daraus. Klicks daneben gehen an das Fenster dahinter. Ist niemand im Bild, wird ab macOS 14 der Gegenstand im Vordergrund ausgeschnitten.
+- **Swipe Compare** legt ein zweites Video über das erste, links von einer Linie zum Ziehen. Beide laufen gleich. Das zweite Video steht im Untermenü: gespeicherte Referenzvideos, Videos in anderen Fenstern oder eine Datei.
 
 **Clips**
 
-- **Nahtlose Schleife** sucht zwei Stellen, die gleich aussehen und sich gleich bewegen, und setzt dort A und B. Bei langen Videos rund um die aktuelle Stelle.
-- **Folgen** macht aus einem breiten Video ein hochkantes, das der Person folgt. Bei mehreren Personen wählt ein Klick.
-- **Im Takt** wechselt Clips und Bilder aus der Galerie auf die Schläge eines Liedes.
-- **Mehr davon** zeigt in der Galerie zuerst, was dem aktuellen Clip ähnlich sieht. Verglichen wird nur auf diesem Mac.
+- **Seamless Loop** sucht zwei Stellen, die gleich aussehen und sich gleich bewegen, und setzt dort A und B. Bei langen Videos rund um die aktuelle Stelle.
+- **Follow** macht aus einem breiten Video ein hochkantes, das der Person folgt. Bei mehreren Personen wählt ein Klick.
+- **On the Beat** wechselt Clips und Bilder aus der Galerie auf die Schläge eines Liedes.
+- **More Like This** zeigt in der Galerie zuerst, was dem aktuellen Clip ähnlich sieht. Verglichen wird nur auf diesem Mac.
 
-Mit gedrückter ⌥-Taste steht im Menü „Bild“ zusätzlich **Messwerte …**: fünf Sekunden messen, wie viele Bilder gezeigt und gerechnet werden und wie lange der Grafikchip braucht.
+Mit gedrückter ⌥-Taste steht im Menü „Picture“ zusätzlich **Measurements …**: fünf Sekunden messen, wie viele Bilder gezeigt und gerechnet werden und wie lange der Grafikchip braucht.
 
-Drei trainierte Netze liegen in der App und arbeiten ohne Internet: Robust Video Matting (GPL 3.0) für das Hologramm, Depth Anything V2 Small in der Fassung von Apple (Apache 2.0) für den 3D-Blick und „realesr-general-wdn-x4v3“ von Real-ESRGAN (BSD 3-Clause, `netz/LICENSE-Real-ESRGAN.txt`) für 4K. Die ersten beiden lädt `build.sh` und vergleicht ihre Prüfsummen, das dritte liegt fertig umgewandelt in `netz` (`netz.py`). „Schärfer in 4K“ rechnet nach AMD FidelityFX Super Resolution 1.0 (MIT). Die Testvideos `gehen`, `frau` und `laden` in `effekte` und die Bilder in `lab/bilder` stammen aus den „sample-videos“ von Intel (CC BY 4.0), gekürzt.
+Drei trainierte Netze liegen in der App und arbeiten ohne Internet: Robust Video Matting (GPL 3.0) für das Hologramm, Depth Anything V2 Small in der Fassung von Apple (Apache 2.0) für den 3D-Blick und „realesr-general-wdn-x4v3“ von Real-ESRGAN (BSD 3-Clause, `netz/LICENSE-Real-ESRGAN.txt`) für 4K. Die ersten beiden lädt `build.sh` und vergleicht ihre Prüfsummen, das dritte liegt fertig umgewandelt in `netz` (`netz.py`). „Sharper 4K“ rechnet nach AMD FidelityFX Super Resolution 1.0 (MIT). Die Testvideos `gehen`, `frau` und `laden` in `effekte` und die Bilder in `lab/bilder` stammen aus den „sample-videos“ von Intel (CC BY 4.0), gekürzt.
 
-**Intro überspringen** (IINA Pro → Einstellungen)
+**Quick Sort** (IINA Pro → Quick Sort, `ProSort.swift`)
+
+- Eingeschaltet legt eine Zahl von 1 bis 9 das laufende Video in den Ordner, der für sie gewählt ist, und das nächste Video des alten Ordners spielt sofort. Ausgeschaltet tun die Zahlen nichts.
+- „Choose Folders …“ zeigt die neun Ordner. Ein Klick wählt einen, das Kreuz leert ihn. Oben steht, ob verschoben oder kopiert wird. Alles bleibt gespeichert, auch wenn ein Ordner später anders heißt.
+- Nichts wird ersetzt: Gibt es den Namen schon, bekommt die Datei eine Zahl dahinter. ⌘Z holt das letzte Video zurück und spielt es. Für Bilder gilt dasselbe.
+
+**Sprache:** Die App ist auf jedem Mac englisch, `build.sh` nimmt alle anderen Sprachen heraus. Nur die Farben der Tags heißen so wie im Finder.
+
+**Skip Intro** (IINA Pro → Settings)
 
 - Ein Video, das mit Schwarz, einem Logo oder einer Schrifttafel anfängt, beginnt gleich dahinter. Die Datei bleibt, wie sie ist, und wer an den Anfang zurückgeht, sieht alles.
 - Gesucht wird nur am Anfang, höchstens 45 Sekunden weit, und nur in Videos ab 12 Sekunden (`ProIntro.swift`). Ein Bild zählt als Tafel, wenn mindestens 60 % davon genau eine Farbe haben. Vision liest, ob dort Schrift steht, und schaut, ob ein Mensch zu sehen ist: dann ist es kein Intro.
@@ -41,13 +49,13 @@ Drei trainierte Netze liegen in der App und arbeiten ohne Internet: Robust Video
 - Läuft ein Video in der Schleife, beginnt auch jede weitere Runde gleich hinter dem Intro.
 - Im Zweifel beginnt das Video bei 0. Eine gemerkte Stelle und A/B haben Vorrang. Nichts davon wird gespeichert.
 
-**Links**
+**Left**
 
 - „IINA Pro → yt-dlp: kopierten Link abspielen“ öffnet mit einem Klick die Adresse, die zuletzt kopiert wurde. ⌘⇧O geht weiterhin.
 - yt-dlp und Deno (ohne das liest yt-dlp YouTube nicht mehr) liegen in `~/Library/Application Support/local.iinapro.player/yt-dlp`. Die App schaut jeden Tag nach einer neuen Fassung, prüft sie mit der Prüfsumme des Herstellers, startet sie einmal zur Probe und nimmt sie erst dann (`ProLinks.swift`).
 - Öffnet sich ein Link nicht, sucht die App erst eine neuere Fassung und versucht es noch einmal. Hilft das nicht, sagt sie den Grund.
 
-**Diashow**
+**Slide Show**
 
 - Zwölf Übergänge, wie sie der Windows Movie Maker in den 2000ern hatte: Überblenden, Umblättern, Zersplittern, Verpixeln, Auflösen, Drehen, Umdrehen, Herz, Stern, Kreis, Schachbrett und Jalousie. Gleichmäßig, mit harten Kanten und ohne Schnickschnack.
 
@@ -77,7 +85,7 @@ Drei trainierte Netze liegen in der App und arbeiten ohne Internet: Robust Video
 - Im Vollbild liegt sie im schwarzen Rand. Gibt es keinen, wird das Bild kurz etwas kleiner.
 - Die Balken für Lautstärke und Zeit sind immer genau gleich lang (`ProBarPlan`). In kleinen Fenstern werden die Knöpfe kleiner, in den kleinsten entfällt die Restzeit.
 - Der Glastropfen erscheint nur unter der Maus, bei der Zeit oder bei der Lautstärke. A und B lassen sich verschieben. Mausrad über dem Ton ändert die Lautstärke.
-- Skins: „IINA Pro Hell“, „IINA Pro Dunkel“, „IINA Original“. Rechtsklick auf die Leiste, Menü „IINA Pro → Leiste“ oder Einstellungen → IINA Pro.
+- Skins: „IINA Pro Light“, „IINA Pro Dark“, „IINA Original“. Rechtsklick auf die Leiste, Menü „IINA Pro → Leiste“ oder Einstellungen → IINA Pro.
 - Name und Fensterknöpfe erscheinen mit der Maus ganz oben. Die Dateileiste (Finder, Tags, Verschieben, Kopieren, Papierkorb) kommt erst, wenn das Bild einmal angeklickt wurde, und gilt bis zum nächsten Video.
 - Rechtsklick auf das Video hält an und spielt weiter. Das Menü liegt auf der Leiste.
 
@@ -90,19 +98,19 @@ Drei trainierte Netze liegen in der App und arbeiten ohne Internet: Robust Video
 
 ## Crop & Cut (⌘⇧C)
 
-- „Frei zuschneiden“: Ausschnitt und A/B als neues Video auf den Schreibtisch.
-- „4:3 für Röhre“: links die Schnittkanten, rechts das Video, wie es auf dem Fernseher ankommt. Was nicht weggeschnitten wird, wird auf genau 4:3 gestreckt, die Anzeige sagt um wie viel. „Kompromiss“ lässt höchstens etwa 6 % stehen (200 Pixel bei Full HD), „Echtes 4:3“ streckt gar nicht (240 Pixel).
+- „Free crop“: Ausschnitt und A/B als neues Video auf den Schreibtisch.
+- „4:3 for tube TV“: links die Schnittkanten, rechts das Video, wie es auf dem Fernseher ankommt. Was nicht weggeschnitten wird, wird auf genau 4:3 gestreckt, die Anzeige sagt um wie viel. „Compromise“ lässt höchstens etwa 6 % stehen (200 Pixel bei Full HD), „True 4:3“ streckt gar nicht (240 Pixel).
 - Das neue Video hat 720 × 576 (PAL) oder 720 × 480 Zeilen (NTSC) mit den Pixeln des Fernsehers (16:15 oder 8:9), H.264 und AAC. Movian auf der PS3 liest nur die Größe und die Pixelform, keine Schnittkanten links und oben, darum wird wirklich zugeschnitten. Die Werte für HandBrake stehen darunter.
 - Die Datei heißt wie das Original mit „-PAL“ (oder „-NTSC“) am Ende. Eine Auflösung im Namen wird zu FS (Fullscreen): `titanic.german.1997.1080p.mp4` → `titanic.german.1997.FS.-PAL.mp4`.
-- „Kopieren“ legt die Werte für HandBrake in die Zwischenablage. „Speichern“ schreibt eine neue Datei auf den Schreibtisch, die Quelle bleibt unverändert. Es bleibt der Ton, der im Player zu hören ist.
-- A und B kommen aus dem Player oder werden im Fenster gesetzt. „Auswahl behalten“ oder „Auswahl entfernen“, die übrigen Teile schließen direkt aneinander an.
-- Filme, die macOS nicht selbst öffnet (MKV, TS, AVI …), werden vorher mit FFmpeg umgepackt (`ProRemux.c`), ohne das Bild neu zu kodieren. Die Zwischendatei verschwindet danach. Dasselbe gilt für „Liste zusammenfügen“.
+- „Copy“ legt die Werte für HandBrake in die Zwischenablage. „Save“ schreibt eine neue Datei auf den Schreibtisch, die Quelle bleibt unverändert. Es bleibt der Ton, der im Player zu hören ist.
+- A und B kommen aus dem Player oder werden im Fenster gesetzt. „Keep Selection“ oder „Remove Selection“, die übrigen Teile schließen direkt aneinander an.
+- Filme, die macOS nicht selbst öffnet (MKV, TS, AVI …), werden vorher mit FFmpeg umgepackt (`ProRemux.c`), ohne das Bild neu zu kodieren. Die Zwischendatei verschwindet danach. Dasselbe gilt für „Join List“.
 
 ## Liste zusammenfügen
 
 - Knopf unter der Wiedergabeliste: alle Videos in dieser Reihenfolge als `merged-24.12.26-05.06h.mp4` auf den Schreibtisch.
 - Sind alle Videos gleich aufgebaut, werden sie nur aneinandergehängt, das dauert Sekunden und verliert nichts. Sonst bestimmt das breiteste die Form und das höchste die Höhe, die anderen bekommen schwarze Balken. Nichts wird abgeschnitten.
-- Eine Frage kommt nur bei mehr als 20 Videos oder wenn eine Datei nicht lesbar ist. „Clips verbinden“ in der Galerie arbeitet nach derselben Regel.
+- Eine Frage kommt nur bei mehr als 20 Videos oder wenn eine Datei nicht lesbar ist. „Join Clips“ in der Galerie arbeitet nach derselben Regel.
 - Solange ein Video gespeichert wird, schläft der Mac nicht ein, und die App fragt vor dem Beenden nach.
 
 ## Prompts und Referenzen
@@ -111,15 +119,15 @@ Drei trainierte Netze liegen in der App und arbeiten ohne Internet: Robust Video
 - Mehrere HTMLs und Dateien zusammen werden am Inhalt gepaart. Was nicht eindeutig passt, bleibt liegen.
 - Gelesen werden Prompt, Einstellungen, benutzte Dateien, Ergebnis und übrige Medien der Seite. Name, Mail und Bild des Kontos werden entfernt.
 - Gespeichert wird verschlüsselt (AES-GCM) in `~/Library/Application Support/local.iinapro.player/Seiten`. Der Schlüssel `key` liegt daneben. Für eine Sicherung den ganzen Ordner kopieren. Die HTML kommt erst in den Papierkorb, wenn alles zurückgelesen und verglichen wurde.
-- Die Originalseite öffnet sich ohne Netz und ohne JavaScript. „Exportieren“ legt sie als HTML mit dem Namen der Datei auf den Schreibtisch.
+- Die Originalseite öffnet sich ohne Netz und ohne JavaScript. „Export“ legt sie als HTML mit dem Namen der Datei auf den Schreibtisch.
 - Die Marke hängt als erweitertes Attribut an der Datei und folgt ihr. Geht sie verloren, wird die Datei am Inhalt des Ergebnisses erkannt.
 
 ## Bilder
 
 - Alle Formate, die macOS lesen kann, dazu bewegte GIF und WebP. Ein Bild bringt seinen Ordner mit, mehrere markierte Bilder bleiben unter sich.
 - ← → blättern, Mausrad zoomt, Ziehen verschiebt, Doppelklick setzt zurück oder schaltet Vollbild. Leertaste startet die Diashow.
-- Einstellungen → IINA Pro → „Alle Bilder mit IINA Pro öffnen“ macht die App zum Standard. Ab macOS 26.4 fragt das System bei jedem Format nach, darum kommen dort erst JPG, PNG, WebP, HEIC und GIF und die seltenen nur auf Wunsch.
-- 12 Übergänge, Dauer oder „So lang wie das Lied“, mehrere Lieder nacheinander.
+- Einstellungen → IINA Pro → „Open all images with IINA Pro“ macht die App zum Standard. Ab macOS 26.4 fragt das System bei jedem Format nach, darum kommen dort erst JPG, PNG, WebP, HEIC und GIF und die seltenen nur auf Wunsch.
+- 12 Übergänge, Dauer oder „As long as the song“, mehrere Lieder nacheinander.
 
 ## Mehrere Dateien zusammen öffnen
 
@@ -133,7 +141,7 @@ Prompt-Kasten aus 1.1 (alte Einträge werden beim ersten Start gelöscht), Stand
 
 ## Weiter aus 1.1
 
-⌘E sichert den A/B-Bereich (auch bei Tondateien), ⌘G öffnet die Galerie mit Suche, Filter und „Clips verbinden“.
+⌘E sichert den A/B-Bereich (auch bei Tondateien), ⌘G öffnet die Galerie mit Suche, Filter und „Join Clips“.
 
 # Funktionen aus 1.0
 
@@ -150,15 +158,15 @@ Prompt-Kasten aus 1.1 (alte Einträge werden beim ersten Start gelöscht), Stand
 | ⌘A im Videofenster | Wenn mindestens ein Video läuft, alle pausieren. Sind alle pausiert, alle starten. Die Auswahl in Textfeldern bleibt erhalten. |
 | ⌘Ä | Alle Videos ab null starten. Aktive A/B-Punkte werden ausgesetzt und lassen sich über das Menü wieder aktivieren. Der Start erfolgt nacheinander, ohne Garantie auf Bildsynchronität. |
 | ⌘⌫ | Aktive lokale Videodatei ohne Nachfrage in den Papierkorb legen. Funktioniert auch bei pausierter Wiedergabe. |
-| 1 bis 7 im optionalen Sortiermodus | Der Datei Rot, Orange, Gelb, Grün, Blau, Violett oder Grau geben, mit dem Namen und der Farbe aus dem Finder. |
-| 0 im Sortiermodus | Alle Tags der aktuellen Datei entfernen. |
+| 1 bis 9, wenn **Quick Sort** an ist | Das Video in den Ordner dieser Zahl legen, das nächste spielt sofort. |
+| ⌘R | Dem laufenden Video einen neuen Namen geben. |
 
 **Wie im Original** bleiben die Pfeiltasten zum Spulen und Doppelklick für Vollbild. Der ursprüngliche A/B-Befehl ⌘L bleibt zusätzlich verfügbar. Die Lautstärke bleibt pro Fenster unabhängig.
 
 ## App und Oberfläche
 
 - Der Player behält das IINA-Design. Eigenständiger Name, eigene App-Kennung, eigene Einstellungen, separates Datenverzeichnis und das ausgewählte dunkelblaue Glas-Icon sind vorgesehen. IINA Pro verwendet das URL-Schema iinapro und bezieht keine automatischen Original-IINA-Updates.
-- Neue Menüs heißen **IINA Pro**, **Sitzungen** und **Dateiverwaltung**. Eine ausblendbare Dateileiste erscheint oben im aktiven Videofenster, sofern genug Platz vorhanden ist.
+- Neue Menüs heißen **IINA Pro**, **Sessions** und **Files**. Eine ausblendbare Dateileiste erscheint oben im aktiven Videofenster, sofern genug Platz vorhanden ist.
 - Die Original-App kann installiert bleiben. Die parallele Installation muss noch auf beiden Macs geprüft werden.
 
 ## Sitzungen und einzelne Videos
@@ -185,34 +193,33 @@ Prompt-Kasten aus 1.1 (alte Einträge werden beim ersten Start gelöscht), Stand
 - Die Dateileiste bietet Finder, Tags, Verschieben, Kopieren und Papierkorb. Im Menü stehen zusätzlich Umbenennen, Pfad kopieren und Dateiinformationen. „Tags“ öffnet eine Liste unter dem Knopf: oben die sieben Farben des Finders, darunter alle anderen Tags, die der Finder kennt oder die an Dateien hängen. Ein Klick setzt den Tag oder nimmt ihn weg. Ganz unten schreibt man einen neuen, der Punkt daneben wählt seine Farbe, Enter hängt ihn sofort an die Datei (`ProTags.swift`).
 - Kopieren und Verschieben teilen sich zehn zuletzt erfolgreich genutzte Zielordner. Die Liste beginnt leer. Erneute Nutzung setzt einen Ordner nach oben. Beim elften verschiedenen Ziel entfällt der älteste Eintrag. Der Verlauf lässt sich leeren.
 - Dauerhaft angeheftete **Zielordner** sind separat. Sie haben keine Tastenkürzel. Es gibt keine Herz-Favoriten für Videos. Nicht erreichbare Ziele sind deaktiviert. Namenskonflikte sollen ohne Überschreiben abbrechen.
-- Nach Verschieben oder Papierkorb wird standardmäßig weitergeschaltet. Kopieren und Tags lassen das Video weiterlaufen. Diese vier Verhaltensweisen sind einzeln einstellbar. Bei deaktiviertem Weiterschalten nach Papierkorb schließt das Fenster.
+- Nach Verschieben oder Papierkorb wird standardmäßig weitergeschaltet. Kopieren lässt das Video weiterlaufen. Diese drei Verhaltensweisen sind einzeln einstellbar. Bei deaktiviertem Weiterschalten nach Papierkorb schließt das Fenster.
 - Für den Papierkorb prüft der Code unter anderem Fokus, Dialoge, Textfelder, Datei-Identität, Wiederholung und laufende Dateiaktionen. Der bisherige Befehl zum endgültigen Löschen der aktuellen Videodatei wird ebenfalls zum Papierkorb umgeleitet.
 - Rückgängig über das Fenster und bis zu 20 wiederherstellbare Einträge im Dateimenü während eines App-Laufs, sofern macOS die nötigen Dateiinformationen liefert. Zielname und Ursprungsordner werden geprüft. Diese Zahl bezieht sich auf die Rückholfunktion, nicht auf die Größe des Mac-Papierkorbs.
 
-## Alle 20 Schalter unter IINA Pro → Einstellungen
+## Alle 19 Schalter unter IINA Pro → Settings
 
 | Einstellung | Vorgabe |
 |---|---|
-| Letzte Sitzung pausiert öffnen | Ein |
-| Dateieinstellungen lokal merken | Ein |
-| Bild, Zoom und Drehung merken | Ein |
-| Lautstärke und Tempo merken | Ein |
-| Tonspur und Tonversatz merken | Ein |
-| Zeit und A/B-Punkte merken | Ein |
-| Am Ordnerende von vorn beginnen | Ein |
-| Unterordner beim Öffnen einbeziehen | Aus |
-| Ordneränderungen verfolgen | Ein |
-| Nummer in der Titelleiste | Aus |
-| Nach Verschieben weiter | Ein |
-| Nach Kopieren weiter | Aus |
-| Nach Papierkorb weiter | Ein |
-| Nach Tag-Auswahl weiter | Aus |
-| Abstand im Fensterraster | Ein |
-| Gemeinsame Tasten ⌘A und ⌘Ä | Ein |
-| Fensterdiagonale beim Wechsel beibehalten | Ein |
-| Dateileiste ausblenden | Aus |
-| Reihenfolge in benannten Sitzungen sichern | Ein |
-| Intro überspringen | Ein |
+| Open the Last Session Paused | Ein |
+| Remember Settings of Each File | Ein |
+| Remember Picture, Zoom and Rotation | Ein |
+| Remember Volume and Speed | Ein |
+| Remember Audio Track and Delay | Ein |
+| Remember Time and A/B Points | Ein |
+| Start Over at the End of the Folder | Ein |
+| Include Subfolders When Opening | Aus |
+| Watch the Folder for Changes | Ein |
+| Number in the Title Bar | Aus |
+| Next Video after Moving | Ein |
+| Next Video after Copying | Aus |
+| Next Video after Moving to Trash | Ein |
+| Gaps in the Window Grid | Ein |
+| Shared Keys ⌘A and ⌘Ä | Ein |
+| Keep the Window Diagonal for the Next Video | Ein |
+| Hide the File Bar | Aus |
+| Save the Order in Named Sessions | Ein |
+| Skip Intro | Ein |
 
 ## Einfache Galerie · Modus B
 
@@ -224,7 +231,7 @@ Klick öffnet das Video im bisherigen Player, ⌘-Klick in einem neuen Fenster. 
 
 Wähle „IINA Pro → Duplikate und Ausschnitte suchen …“ und einen oder mehrere Ordner. Die Suche berücksichtigt direkt enthaltene Videos und überspringt Unterordner und versteckte Dateien. Sie löscht nichts.
 
-- „Dateiinhalt identisch“ bedeutet, dass die Dateiinhalte übereinstimmen.
+- „Identical file contents“ bedeutet, dass die Dateiinhalte übereinstimmen.
 - „Mögliche Übereinstimmung“ beruht auf einem Bildvergleich pro Sekunde. Die Liste zeigt beide Pfade, die geschätzte Länge und die Startzeiten. So kann auch ein kürzerer Ausschnitt mit anderer Auflösung oder Kompression auffallen. Eine direkte Gegenüberstellung mit zwei Playern steht noch aus.
 
 Der Vergleich braucht mindestens sechs passende Bildproben und erkennbare Bewegung. Kurze, nahezu statische oder zeitlich veränderte Szenen können fehlen. Ähnliche Bilder können falsche Treffer liefern. Große Ordner können lange dauern. Der Scan lässt sich abbrechen.

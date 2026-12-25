@@ -49,10 +49,10 @@ index 6a19a57..6cddabb 100644
 -SWIFT_OBJC_BRIDGING_HEADER = $(TARGET_NAME)/$(TARGET_NAME)-Bridging-Header.h
 +SWIFT_OBJC_BRIDGING_HEADER = $(TARGET_NAME)/ProBridge.h
 diff --git a/iina.xcodeproj/project.pbxproj b/iina.xcodeproj/project.pbxproj
-index 0172cd5..fb68c19 100644
+index 0172cd5..129ef6e 100644
 --- a/iina.xcodeproj/project.pbxproj
 +++ b/iina.xcodeproj/project.pbxproj
-@@ -213,6 +213,31 @@
+@@ -213,6 +213,32 @@
  		8418A2F5213F5791003166AC /* OpenURLWindowController.xib in Resources */ = {isa = PBXBuildFile; fileRef = 8418A2F7213F5791003166AC /* OpenURLWindowController.xib */; };
  		841A599D1E1FF5800079E177 /* SleepPreventer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 841A599C1E1FF5800079E177 /* SleepPreventer.swift */; };
  		841B14281E941DFF00744AB8 /* TimeLabelOverflowedStackView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 841B14271E941DFF00744AB8 /* TimeLabelOverflowedStackView.swift */; };
@@ -74,6 +74,7 @@ index 0172cd5..fb68c19 100644
 +		CB7A053A289C0D285FC1869A /* ProFine.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF85CECAEB3482C4AC725911 /* ProFine.swift */; };
 +		CB7A053A289C0D285FC1869B /* ProIntro.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF85CECAEB3482C4AC725912 /* ProIntro.swift */; };
 +		CB7A053A289C0D285FC1869C /* ProTags.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF85CECAEB3482C4AC725913 /* ProTags.swift */; };
++		CB7A053A289C0D285FC1869D /* ProSort.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF85CECAEB3482C4AC725914 /* ProSort.swift */; };
 +		CB7A053A289C0D285FC1869D /* ProLinks.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF85CECAEB3482C4AC725914 /* ProLinks.swift */; };
 +		CBBA39FBE8AD420DE3449297 /* ProMagic.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7DBD7F41D727F68B99F466EF /* ProMagic.swift */; };
 +		A9AC30C431931BDD3C335CB2 /* ProLens.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4621E1F4911CE70366D8E1A4 /* ProLens.swift */; };
@@ -84,7 +85,7 @@ index 0172cd5..fb68c19 100644
  		842904E21F0EC01600478376 /* AutoFileMatcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 842904E11F0EC01600478376 /* AutoFileMatcher.swift */; };
  		842F55A51EA17E7E0081D475 /* IINACommand.swift in Sources */ = {isa = PBXBuildFile; fileRef = 842F55A41EA17E7E0081D475 /* IINACommand.swift */; };
  		8434BAA71D5DF2DA003BECF2 /* Extensions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8434BAA61D5DF2DA003BECF2 /* Extensions.swift */; };
-@@ -296,6 +321,7 @@
+@@ -296,6 +322,7 @@
  		84E5221323FF3D080006FDA1 /* JavascriptAPIPlaylist.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84E5221223FF3D080006FDA1 /* JavascriptAPIPlaylist.swift */; };
  		84E745D61DFDD4FD00588DED /* KeyCodeHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84E745D51DFDD4FD00588DED /* KeyCodeHelper.swift */; };
  		84EB1EDA1D2F51D3004FA5A1 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84EB1ED91D2F51D3004FA5A1 /* AppDelegate.swift */; };
@@ -92,7 +93,7 @@ index 0172cd5..fb68c19 100644
  		84EB1EDC1D2F51D3004FA5A1 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 84EB1EDB1D2F51D3004FA5A1 /* Assets.xcassets */; };
  		84EB1F051D2F5C5B004FA5A1 /* AppData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84EB1F041D2F5C5B004FA5A1 /* AppData.swift */; };
  		84EB1F071D2F5E76004FA5A1 /* Utility.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84EB1F061D2F5E76004FA5A1 /* Utility.swift */; };
-@@ -1380,6 +1406,31 @@
+@@ -1380,6 +1407,32 @@
  		8418A2F8213F5794003166AC /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/OpenURLWindowController.strings"; sourceTree = "<group>"; };
  		841A599C1E1FF5800079E177 /* SleepPreventer.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SleepPreventer.swift; sourceTree = "<group>"; };
  		841B14271E941DFF00744AB8 /* TimeLabelOverflowedStackView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = TimeLabelOverflowedStackView.swift; sourceTree = "<group>"; };
@@ -114,6 +115,7 @@ index 0172cd5..fb68c19 100644
 +		CF85CECAEB3482C4AC725911 /* ProFine.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ProFine.swift; sourceTree = "<group>"; };
 +		CF85CECAEB3482C4AC725912 /* ProIntro.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ProIntro.swift; sourceTree = "<group>"; };
 +		CF85CECAEB3482C4AC725913 /* ProTags.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ProTags.swift; sourceTree = "<group>"; };
++		CF85CECAEB3482C4AC725914 /* ProSort.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ProSort.swift; sourceTree = "<group>"; };
 +		CF85CECAEB3482C4AC725914 /* ProLinks.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ProLinks.swift; sourceTree = "<group>"; };
 +		7DBD7F41D727F68B99F466EF /* ProMagic.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ProMagic.swift; sourceTree = "<group>"; };
 +		4621E1F4911CE70366D8E1A4 /* ProLens.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ProLens.swift; sourceTree = "<group>"; };
@@ -124,7 +126,7 @@ index 0172cd5..fb68c19 100644
  		842904E11F0EC01600478376 /* AutoFileMatcher.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = AutoFileMatcher.swift; sourceTree = "<group>"; };
  		842F55A41EA17E7E0081D475 /* IINACommand.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = IINACommand.swift; sourceTree = "<group>"; };
  		8434BAA61D5DF2DA003BECF2 /* Extensions.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = Extensions.swift; sourceTree = "<group>"; };
-@@ -1681,6 +1732,7 @@
+@@ -1681,6 +1734,7 @@
  		84EA52E22404E83C00F7617A /* ca */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ca; path = ca.lproj/KeyBinding.strings; sourceTree = "<group>"; };
  		84EB1ED61D2F51D3004FA5A1 /* IINA.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = IINA.app; sourceTree = BUILT_PRODUCTS_DIR; };
  		84EB1ED91D2F51D3004FA5A1 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
@@ -132,7 +134,7 @@ index 0172cd5..fb68c19 100644
  		84EB1EDB1D2F51D3004FA5A1 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
  		84EB1EE01D2F51D3004FA5A1 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
  		84EB1F041D2F5C5B004FA5A1 /* AppData.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = AppData.swift; sourceTree = "<group>"; };
-@@ -2366,6 +2418,7 @@
+@@ -2366,6 +2420,7 @@
  				6100FF2A1EDF9806002CF0FB /* dsa_pub.pem */,
  				C78987311E34EF170005769F /* InfoPlist.strings */,
  				84E745D71DFDE8C100588DED /* config */,
@@ -140,7 +142,7 @@ index 0172cd5..fb68c19 100644
  				84EB1EDB1D2F51D3004FA5A1 /* Assets.xcassets */,
  				84EB1EE01D2F51D3004FA5A1 /* Info.plist */,
  				845AC09E1E1AE6C10080B614 /* Localizable.strings */,
-@@ -2473,6 +2526,31 @@
+@@ -2473,6 +2528,32 @@
  				84C6D3611EAF8D63009BF721 /* HistoryController.swift */,
  				84FBCB361EEACDDD0076C77C /* FFmpegController.h */,
  				84FBCB371EEACDDD0076C77C /* FFmpegController.m */,
@@ -162,6 +164,7 @@ index 0172cd5..fb68c19 100644
 +				CF85CECAEB3482C4AC725911 /* ProFine.swift */,
 +				CF85CECAEB3482C4AC725912 /* ProIntro.swift */,
 +				CF85CECAEB3482C4AC725913 /* ProTags.swift */,
++				CF85CECAEB3482C4AC725914 /* ProSort.swift */,
 +				CF85CECAEB3482C4AC725914 /* ProLinks.swift */,
 +				7DBD7F41D727F68B99F466EF /* ProMagic.swift */,
 +				4621E1F4911CE70366D8E1A4 /* ProLens.swift */,
@@ -172,7 +175,7 @@ index 0172cd5..fb68c19 100644
  				842904E11F0EC01600478376 /* AutoFileMatcher.swift */,
  				846121BC1F35FCA500ABB39C /* DraggingDetect.swift */,
  				5114FA932DC704CE00D02435 /* NowPlayingInfoManager.swift */,
-@@ -2996,6 +3074,7 @@
+@@ -2996,6 +3077,7 @@
  				1326717E20852D0D000FA7E2 /* SubChooseViewController.xib in Resources */,
  				84C3AB8B1E7BF22300FEFB7A /* MPVCommandFormat.strings in Resources */,
  				8400D5C91E1AB2F9006785F5 /* QuickSettingViewController.xib in Resources */,
@@ -180,7 +183,7 @@ index 0172cd5..fb68c19 100644
  				84EB1EDC1D2F51D3004FA5A1 /* Assets.xcassets in Resources */,
  				E374161120F3C0AB00B4F7F9 /* PrefUtilsViewController.xib in Resources */,
  				8400D5E41E1AB333006785F5 /* PrefControlViewController.xib in Resources */,
-@@ -3160,6 +3239,31 @@
+@@ -3160,6 +3242,32 @@
  				E3383689202651CF00ABC812 /* PrefOSCToolbarDraggingItemViewController.swift in Sources */,
  				519872FF26879B9B00F84BCC /* AccessibilityPreferences.swift in Sources */,
  				511BF43E2E1305C800E9721E /* MiniPlaySlider.swift in Sources */,
@@ -202,6 +205,7 @@ index 0172cd5..fb68c19 100644
 +				CB7A053A289C0D285FC1869A /* ProFine.swift in Sources */,
 +				CB7A053A289C0D285FC1869B /* ProIntro.swift in Sources */,
 +				CB7A053A289C0D285FC1869C /* ProTags.swift in Sources */,
++				CB7A053A289C0D285FC1869D /* ProSort.swift in Sources */,
 +				CB7A053A289C0D285FC1869D /* ProLinks.swift in Sources */,
 +				CBBA39FBE8AD420DE3449297 /* ProMagic.swift in Sources */,
 +				A9AC30C431931BDD3C335CB2 /* ProLens.swift in Sources */,
@@ -226,7 +230,7 @@ index 46752d0..ecc3269 100644
    }
  
 diff --git a/iina/AppDelegate.swift b/iina/AppDelegate.swift
-index b391c1f..7c10c8e 100644
+index b391c1f..4440770 100644
 --- a/iina/AppDelegate.swift
 +++ b/iina/AppDelegate.swift
 @@ -1,3 +1,4 @@
@@ -393,7 +397,7 @@ index b391c1f..7c10c8e 100644
    }
  
    // MARK: - FFmpeg version parsing
-@@ -1328,3 +1351,929 @@ class RemoteCommandController {
+@@ -1328,3 +1351,933 @@ class RemoteCommandController {
        remoteCommand.togglePlayPauseCommand]
    }
  }
@@ -523,8 +527,7 @@ index b391c1f..7c10c8e 100644
 +  private var named = [String: [ProVideo]]()
 +  private var files = [String: ProVideo]()
 +  private var timer: Timer?
-+  private let menu = NSMenu(title: "Sitzungen")
-+  var quick = false
++  private let menu = NSMenu(title: "Sessions")
 +  weak var autoRow: NSMenuItem?
 +  private var markers = [String:[String:[Double]]]()
 +  private var ending = false
@@ -555,15 +558,15 @@ index b391c1f..7c10c8e 100644
 +
 +  private func rebuild() {
 +    menu.removeAllItems()
-+    menu.addItem(withTitle: "Sitzung sichern …", action: #selector(saveNamed), keyEquivalent: "").target = self
++    menu.addItem(withTitle: "Save Session …", action: #selector(saveNamed), keyEquivalent: "").target = self
 +    if !offline.isEmpty {
-+      _ = entry(menu,"Nicht verfügbare Videos erneut öffnen",#selector(retryUnavailable))
++      _ = entry(menu,"Reopen Unavailable Videos",#selector(retryUnavailable))
 +    }
 +    menu.addItem(.separator())
 +    for name in named.keys.sorted() {
 +      let sub = branch(menu,name)
-+      _ = entry(sub,"Pausiert öffnen",#selector(loadNamed(_:)),name)
-+      let windows = branch(sub,"Einzelne Fenster bearbeiten")
++      _ = entry(sub,"Open Paused",#selector(loadNamed(_:)),name)
++      let windows = branch(sub,"Edit Single Windows")
 +      for (index,video) in (named[name] ?? []).enumerated() {
 +        let file = URL(fileURLWithPath:video.path).lastPathComponent
 +        let label = String(index + 1) + " · " + file
@@ -571,15 +574,15 @@ index b391c1f..7c10c8e 100644
 +        row.tag = index
 +        row.toolTip = video.path
 +      }
-+      _ = entry(sub,"Mit offenen Fenstern aktualisieren …",#selector(updateNamed(_:)),name)
-+      _ = entry(sub,"Umbenennen …",#selector(renameNamed(_:)),name)
-+      _ = entry(sub,"Löschen …",#selector(deleteNamed(_:)),name)
++      _ = entry(sub,"Update with the Open Windows …",#selector(updateNamed(_:)),name)
++      _ = entry(sub,"Rename …",#selector(renameNamed(_:)),name)
++      _ = entry(sub,"Delete …",#selector(deleteNamed(_:)),name)
 +    }
 +  }
 +
 +  @objc private func renameNamed(_ row:NSMenuItem) {
 +    guard let old = row.representedObject as? String, let value = named[old],
-+          let new = ask("Sitzung umbenennen",initial:old), named[new] == nil else { return }
++          let new = ask("Rename session",initial:old), named[new] == nil else { return }
 +    named[new] = value
 +    named[old] = nil
 +    writeStore()
@@ -587,7 +590,7 @@ index b391c1f..7c10c8e 100644
 +  }
 +
 +  @objc private func updateNamed(_ row:NSMenuItem) {
-+    guard let key = row.representedObject as? String, confirm("Sitzung durch aktuelle Fenster ersetzen?") else { return }
++    guard let key = row.representedObject as? String, confirm("Replace the session with the current windows?") else { return }
 +    let value = snapshot(includeList:true)
 +    guard !value.isEmpty else { NSSound.beep(); return }
 +    named[key] = value
@@ -595,7 +598,7 @@ index b391c1f..7c10c8e 100644
 +  }
 +
 +  @objc private func deleteNamed(_ row:NSMenuItem) {
-+    guard let key = row.representedObject as? String, confirm("Gespeicherte Sitzung löschen? Die Videodateien bleiben erhalten.") else { return }
++    guard let key = row.representedObject as? String, confirm("Delete the saved session? The video files are kept.") else { return }
 +    named[key] = nil
 +    writeStore()
 +    rebuild()
@@ -685,14 +688,14 @@ index b391c1f..7c10c8e 100644
 +    let old = items[i]
 +    let alert = NSAlert()
 +    alert.messageText = URL(fileURLWithPath:old.path).lastPathComponent
-+    alert.informativeText = old.path + "\n\nDie Änderung gilt nur für diese Sitzung."
++    alert.informativeText = old.path + "\n\nThe change only applies to this session."
 +    let choice = NSPopUpButton(frame:NSRect(x:0,y:0,width:340,height:26))
-+    choice.addItems(withTitles:["Videodatei neu zuordnen …","Ab 00:00 starten","Als vorderstes Fenster öffnen",
-+                                "Als hinterstes Fenster öffnen","Aus Sitzung entfernen"])
++    choice.addItems(withTitles:["Choose the Video File Again …","Start at 00:00","Open as the Frontmost Window",
++                                "Open as the Rearmost Window","Remove from Session"])
 +    choice.item(at:4)?.isEnabled = items.count > 1
 +    choice.autoenablesItems = false
 +    alert.accessoryView = choice
-+    alert.addButton(withTitle:"Übernehmen")
++    alert.addButton(withTitle:"Apply")
 +    alert.proCancel()
 +    guard alert.runModal() == .alertFirstButtonReturn else { return }
 +    switch choice.indexOfSelectedItem {
@@ -701,7 +704,7 @@ index b391c1f..7c10c8e 100644
 +      panel.canChooseFiles = true
 +      panel.canChooseDirectories = false
 +      panel.allowsMultipleSelection = false
-+      panel.prompt = "Video zuordnen"
++      panel.prompt = "Assign Video"
 +      guard panel.runModal() == .OK, let url = panel.url else { return }
 +      guard ProKind.of(url) == ProKind.of(URL(fileURLWithPath:old.path)),
 +            ProFiles.identity(url) != nil else { NSSound.beep(); return }
@@ -754,8 +757,8 @@ index b391c1f..7c10c8e 100644
 +          try fm.moveItem(at:location,to:archive)
 +        }
 +        let alert = NSAlert()
-+        alert.messageText = "Letzte lesbare Sitzung wiederhergestellt"
-+        alert.informativeText = "Die aktuelle Sitzungsdatei war nicht lesbar. Die letzte Sicherung wurde geladen."
++        alert.messageText = "Last readable session restored"
++        alert.informativeText = "The current session file could not be read. The last backup was loaded."
 +        alert.runModal()
 +      } catch {
 +        writable = false
@@ -819,10 +822,10 @@ index b391c1f..7c10c8e 100644
 +    let videos = snapshot(includeList:true)
 +    guard writable, !videos.isEmpty else { NSSound.beep(); return }
 +    let alert = NSAlert()
-+    alert.messageText = "Sitzung unter neuem Namen sichern"
++    alert.messageText = "Save session under a new name"
 +    let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
 +    alert.accessoryView = field
-+    alert.addButton(withTitle: "Sichern")
++    alert.addButton(withTitle: "Save")
 +    alert.proCancel()
 +    alert.window.initialFirstResponder = field
 +    guard alert.runModal() == .alertFirstButtonReturn else { return }
@@ -883,7 +886,7 @@ index b391c1f..7c10c8e 100644
 +    if automatic { rebuild() }
 +    if !missing.isEmpty {
 +      let alert = NSAlert()
-+      alert.messageText = "Einige Videos sind nicht verfügbar"
++      alert.messageText = "Some videos are not available"
 +      alert.informativeText = missing.joined(separator: "\n")
 +      alert.runModal()
 +    }
@@ -893,35 +896,34 @@ index b391c1f..7c10c8e 100644
 +
 +enum ProOption: String, CaseIterable {
 +  case autoRestore, remember, rememberView, rememberSound, rememberTracks, resumeTime
-+  case wrap, recursive, monitor, position, advanceMove, advanceCopy, advanceTrash, quickTags, gap
++  case wrap, recursive, monitor, position, advanceMove, advanceCopy, advanceTrash, gap
 +  case groups, adapt, disableBar, rememberList, skipIntro
 +  var title: String {
 +    switch self {
-+    case .autoRestore: return "Letzte Sitzung pausiert öffnen"
-+    case .remember: return "Dateieinstellungen lokal merken"
-+    case .rememberView: return "Bild, Zoom und Drehung merken"
-+    case .rememberSound: return "Lautstärke und Tempo merken"
-+    case .rememberTracks: return "Tonspur und Tonversatz merken"
-+    case .resumeTime: return "Zeit und A/B-Punkte merken"
-+    case .wrap: return "Am Ordnerende von vorn beginnen"
-+    case .recursive: return "Unterordner beim Öffnen einbeziehen"
-+    case .monitor: return "Ordneränderungen verfolgen"
-+    case .position: return "Nummer in der Titelleiste"
-+    case .advanceMove: return "Nach Verschieben weiter"
-+    case .advanceCopy: return "Nach Kopieren weiter"
-+    case .advanceTrash: return "Nach Papierkorb weiter"
-+    case .quickTags: return "Nach Tag-Auswahl weiter"
-+    case .gap: return "Abstand im Fensterraster"
-+    case .groups: return "Gemeinsame Tasten ⌘A und ⌘Ä"
-+    case .adapt: return "Fensterdiagonale beim Wechsel beibehalten"
-+    case .disableBar: return "Dateileiste ausblenden"
-+    case .rememberList: return "Reihenfolge in benannten Sitzungen sichern"
-+    case .skipIntro: return "Intro überspringen"
++    case .autoRestore: return "Open the Last Session Paused"
++    case .remember: return "Remember Settings of Each File"
++    case .rememberView: return "Remember Picture, Zoom and Rotation"
++    case .rememberSound: return "Remember Volume and Speed"
++    case .rememberTracks: return "Remember Audio Track and Delay"
++    case .resumeTime: return "Remember Time and A/B Points"
++    case .wrap: return "Start Over at the End of the Folder"
++    case .recursive: return "Include Subfolders When Opening"
++    case .monitor: return "Watch the Folder for Changes"
++    case .position: return "Number in the Title Bar"
++    case .advanceMove: return "Next Video after Moving"
++    case .advanceCopy: return "Next Video after Copying"
++    case .advanceTrash: return "Next Video after Moving to Trash"
++    case .gap: return "Gaps in the Window Grid"
++    case .groups: return "Shared Keys ⌘A and ⌘Ä"
++    case .adapt: return "Keep the Window Diagonal for the Next Video"
++    case .disableBar: return "Hide the File Bar"
++    case .rememberList: return "Save the Order in Named Sessions"
++    case .skipIntro: return "Skip Intro"
 +    }
 +  }
 +  var key: String { self == .disableBar ? "ProHideFileBar" : "IINAPro." + rawValue }
 +  var enabled: Bool {
-+    let fallback = ![ProOption.recursive,.advanceCopy,.quickTags,.disableBar,.position].contains(self)
++    let fallback = ![ProOption.recursive,.advanceCopy,.disableBar,.position].contains(self)
 +    return UserDefaults.standard.object(forKey:key) as? Bool ?? fallback
 +  }
 +}
@@ -949,21 +951,26 @@ index b391c1f..7c10c8e 100644
 +    let cut = entry(root,"Crop & Cut …",#selector(openEdit))
 +    cut.keyEquivalent = "c"
 +    cut.keyEquivalentModifierMask = [.command,.shift]
-+    let export = entry(root,"A/B-Bereich exportieren",#selector(exportLoop))
++    let export = entry(root,"Export A/B Range",#selector(exportLoop))
 +    export.keyEquivalent = "e"
 +    export.keyEquivalentModifierMask = [.command]
-+    let skins = branch(root, "Leiste")
++    let skins = branch(root, "Bar")
 +    skins.delegate = ProSkinAction.shared
-+    _ = entry(root,"Prompts vergleichen …",#selector(comparePrompts))
-+    let gallery = entry(root,"Ordnergalerie …",#selector(openGallery))
++    _ = entry(root,"Compare Prompts …",#selector(comparePrompts))
++    let gallery = entry(root,"Folder Gallery …",#selector(openGallery))
 +    gallery.keyEquivalent = "g"
 +    gallery.keyEquivalentModifierMask = [.command]
-+    _ = entry(root,"Duplikate und Ausschnitte suchen …",#selector(findClips))
-+    let links = entry(root, "yt-dlp: kopierten Link abspielen", #selector(playLink))
-+    links.toolTip = "Kopiere die Adresse eines Videos im Browser und klicke hier"
-+    let options = branch(root, "Einstellungen")
-+    _ = entry(options,"Taste für A/B-Wiederholung …",#selector(changeLoopKey))
-+    _ = entry(options,"yt-dlp jetzt aktualisieren",#selector(renewLinks))
++    _ = entry(root,"Find Duplicates and Clips …",#selector(findClips))
++    let sort = branch(root, "Quick Sort")
++    let keys = entry(sort, "Sort with the Keys 1 to 9", #selector(toggleSort))
++    keys.state = ProSort.on ? .on : .off
++    ProSort.row = keys
++    _ = entry(sort, "Choose Folders …", #selector(openSort))
++    let links = entry(root, "yt-dlp: Play Copied Link", #selector(playLink))
++    links.toolTip = "Copy the address of a video in the browser and click here"
++    let options = branch(root, "Settings")
++    _ = entry(options,"Key for the A/B Loop …",#selector(changeLoopKey))
++    _ = entry(options,"Update yt-dlp Now",#selector(renewLinks))
 +    options.addItem(.separator())
 +    for option in ProOption.allCases {
 +      let row = entry(options, option.title, #selector(toggle(_:)), option.rawValue)
@@ -971,27 +978,26 @@ index b391c1f..7c10c8e 100644
 +      row.state = option.enabled ? .on : .off
 +    }
 +    options.addItem(.separator())
-+    _ = entry(options,"Gespeicherte Dateidaten löschen …",#selector(clearMemory))
-+    _ = entry(options,"Automatische Sitzung löschen …",#selector(clearLast))
-+    _ = entry(root,"Alle starten oder pausieren",#selector(group(_:)),"toggle")
-+    _ = entry(root,"Alle ab 00:00 starten",#selector(group(_:)),"restart")
-+    let layout = branch(root,"Fenster anordnen")
-+    for (name, cols) in [("Automatisch",0),("Untereinander",1),("Nebeneinander",-1),("Zwei Spalten",2),("Drei Spalten",3)] {
++    _ = entry(options,"Delete Saved File Data …",#selector(clearMemory))
++    _ = entry(options,"Delete Automatic Session …",#selector(clearLast))
++    _ = entry(root,"Play or Pause All",#selector(group(_:)),"toggle")
++    _ = entry(root,"Start All at 00:00",#selector(group(_:)),"restart")
++    let layout = branch(root,"Arrange Windows")
++    for (name, cols) in [("Automatic",0),("One Below the Other",1),("Side by Side",-1),("Two Columns",2),("Three Columns",3)] {
 +      _ = entry(layout,name,#selector(tile(_:)),String(cols))
 +    }
-+    _ = entry(layout,"Position und Größe sperren / freigeben",#selector(lockWindow))
-+    _ = entry(root,"A/B-Ausschnitt sichern …",#selector(saveSegment))
-+    _ = entry(root,"A/B-Ausschnitte verwalten …",#selector(segments))
-+    _ = entry(root,"Deaktivierte A/B-Schleife wiederholen",#selector(reenable))
-+    _ = entry(root,"Sortiermodus mit Zifferntasten",#selector(toggleQuick(_:)))
++    _ = entry(layout,"Lock / Unlock Position and Size",#selector(lockWindow))
++    _ = entry(root,"Save A/B Clip …",#selector(saveSegment))
++    _ = entry(root,"Manage A/B Clips …",#selector(segments))
++    _ = entry(root,"Use the A/B Loop That Was Turned Off",#selector(reenable))
 +  }
 +
 +  @objc private func changeLoopKey() {
 +    let old = UserDefaults.standard.string(forKey:"ProLoopKey") ?? "l"
-+    guard let value = ask("A/B-Wiederholung · einzelne Buchstabentaste",initial:old)?.lowercased(),
++    guard let value = ask("A/B loop · a single letter key",initial:old)?.lowercased(),
 +          value.count == 1, "abcdefghijklmnopqrstuvwxyz".contains(value) else { return }
 +    if let key = PlayerCore.keyBindings[value], key.rawAction != "ab-loop" {
-+      guard confirm("Taste " + value.uppercased() + " ist mit „" + key.rawAction + "“ belegt. Neu zuweisen?") else { return }
++      guard confirm("The key " + value.uppercased() + " is already used by “" + key.rawAction + "”. Assign it anew?") else { return }
 +    }
 +    UserDefaults.standard.set(value,forKey:"ProLoopKey")
 +    PlayerCore.loadKeyBindings()
@@ -1013,11 +1019,11 @@ index b391c1f..7c10c8e 100644
 +    let a = NSAlert()
 +    a.messageText = title
 +    a.proCancel()
-+    a.addButton(withTitle:"Bestätigen")
++    a.addButton(withTitle:"Confirm")
 +    return a.runModal() == .alertSecondButtonReturn
 +  }
 +  @objc private func clearMemory() {
-+    if confirm("Gespeicherte Dateidaten und A/B-Ausschnitte löschen? Benannte Sitzungen bleiben erhalten.") {
++    if confirm("Delete the saved file data and A/B clips? Named sessions are kept.") {
 +      files.removeAll()
 +      PlayerCore.playerCores.forEach { $0.proLastVideo = nil }
 +      markers.removeAll()
@@ -1025,7 +1031,7 @@ index b391c1f..7c10c8e 100644
 +    }
 +  }
 +  @objc private func clearLast() {
-+    if confirm("Automatische Sitzung löschen und die Wiederherstellung ausschalten?") {
++    if confirm("Delete the automatic session and turn off restoring?") {
 +      last.removeAll()
 +      offline.removeAll()
 +      UserDefaults.standard.set(false, forKey:ProOption.autoRestore.key)
@@ -1093,10 +1099,12 @@ index b391c1f..7c10c8e 100644
 +    guard p.info.state.loaded, !p.mainWindow.fsState.isFullscreen else { return }
 +    p.mainWindow.proLock(!p.mainWindow.proLocked)
 +  }
-+  @objc private func toggleQuick(_ sender: NSMenuItem) {
-+    quick = !quick
-+    sender.state = quick ? .on : .off
++  @objc private func toggleSort() {
++    ProSort.on.toggle()
++    // Without folders the keys have nothing to do yet.
++    if ProSort.on, !(1...9).contains(where: { ProSort.folder($0) != nil }) { ProSortBox.show() }
 +  }
++  @objc private func openSort() { ProSortBox.show() }
 +
 +  func ask(_ title:String, initial:String = "") -> String? {
 +    let alert = NSAlert()
@@ -1104,7 +1112,7 @@ index b391c1f..7c10c8e 100644
 +    let field = NSTextField(frame:NSRect(x:0,y:0,width:300,height:24))
 +    field.stringValue = initial
 +    alert.accessoryView = field
-+    alert.addButton(withTitle:"Sichern")
++    alert.addButton(withTitle:"Save")
 +    alert.proCancel()
 +    alert.window.initialFirstResponder = field
 +    guard alert.runModal() == .alertFirstButtonReturn else { return nil }
@@ -1116,7 +1124,7 @@ index b391c1f..7c10c8e 100644
 +    let p = PlayerCore.active
 +    guard let path = ProFiles.source(p)?.path, p.abLoopA > 0, p.abLoopB > 0 else { NSSound.beep(); return }
 +    let points = [p.abLoopA,p.abLoopB]
-+    guard let name = ask("A/B-Ausschnitt benennen"), markers[path]?[name] == nil else { return }
++    guard let name = ask("Name the A/B Clip"), markers[path]?[name] == nil else { return }
 +    markers[path,default:[:]][name] = points
 +    writeStore()
 +  }
@@ -1127,9 +1135,9 @@ index b391c1f..7c10c8e 100644
 +    let choices = NSPopUpButton(frame:NSRect(x:0,y:0,width:320,height:26))
 +    choices.addItems(withTitles:names)
 +    let alert = NSAlert()
-+    alert.messageText = "Gespeicherte Ausschnitte"
++    alert.messageText = "Saved Clips"
 +    alert.accessoryView = choices
-+    for text in ["Wiederholen","Umbenennen","Löschen"] { alert.addButton(withTitle:text) }
++    for text in ["Repeat","Rename","Delete"] { alert.addButton(withTitle:text) }
 +    alert.proCancel()
 +    let result = alert.runModal()
 +    guard ProFiles.source(p)?.path == path, names.indices.contains(choices.indexOfSelectedItem) else { return }
@@ -1141,11 +1149,11 @@ index b391c1f..7c10c8e 100644
 +      p.seek(absoluteSecond:pts[0])
 +      p.resume()
 +    case .alertSecondButtonReturn:
-+      guard let new = ask("Neuer Name", initial:name), list[new] == nil else { return }
++      guard let new = ask("New name", initial:name), list[new] == nil else { return }
 +      markers[path]?[new] = pts
 +      markers[path]?[name] = nil
 +    case .alertThirdButtonReturn:
-+      if confirm("Ausschnitt löschen?") { markers[path]?[name] = nil }
++      if confirm("Delete this clip?") { markers[path]?[name] = nil }
 +    default: return
 +    }
 +    writeStore()
@@ -1170,10 +1178,10 @@ index b391c1f..7c10c8e 100644
 +  @objc private func playLink() { ProLinks.play() }
 +
 +  @objc private func renewLinks() {
-+    ProToast.show("yt-dlp wird geprüft …", time: 0)
++    ProToast.show("Checking yt-dlp …", time: 0)
 +    ProLinks.shared.renew { trouble in
 +      ProToast.hide()
-+      ProToast.show(trouble?.localizedDescription ?? "yt-dlp ist aktuell: \(ProLinks.version ?? "")", good: trouble == nil, time: 3)
++      ProToast.show(trouble?.localizedDescription ?? "yt-dlp is up to date: \(ProLinks.version ?? "")", good: trouble == nil, time: 3)
 +    }
 +  }
 +
@@ -1262,12 +1270,12 @@ index b391c1f..7c10c8e 100644
 +    panel.canChooseDirectories=true
 +    panel.canChooseFiles=false
 +    panel.allowsMultipleSelection=true
-+    panel.prompt="Ordner durchsuchen"
++    panel.prompt="Search Folder"
 +    guard panel.runModal() == .OK else { return }
 +    let dirs=panel.urls
 +    let progress=NSAlert()
-+    progress.messageText="Videos lokal vergleichen"
-+    progress.informativeText="Ordner werden gelesen …"
++    progress.messageText="Compare videos on this Mac"
++    progress.informativeText="Reading folders …"
 +    progress.proCancel()
 +    let operation=BlockOperation()
 +    let queue=OperationQueue()
@@ -1290,21 +1298,21 @@ index b391c1f..7c10c8e 100644
 +              }
 +            }
 +            guard equal || match.hits>0 else { continue }
-+            let title=equal ? "Dateiinhalt identisch" : "Mögliche Übereinstimmung · \(match.length) s · ab \(match.first) s bzw. \(match.second) s"
++            let title=equal ? "Identical file contents" : "Possible match · \(match.length) s · from \(match.first) s and \(match.second) s"
 +            matches.append([title,url.path,other.url.path].joined(separator:"\n"))
 +          }
 +          seen.append(clip)
 +        }
 +      } catch { matches.append(error.localizedDescription) }
-+      let summary="\(seen.count) Videos · \(skipped) ohne verwertbare Bildfolge"
-+      let detail=matches.isEmpty ? "Keine Treffer" : matches.joined(separator:"\n\n")
++      let summary="\(seen.count) videos · \(skipped) without usable pictures"
++      let detail=matches.isEmpty ? "No matches" : matches.joined(separator:"\n\n")
 +      DispatchQueue.main.async {
 +        guard !op.isCancelled else { return }
 +        NSApp.stopModal(withCode:.OK)
 +        progress.window.orderOut(nil)
 +        DispatchQueue.main.async {
 +          let result=NSAlert()
-+          result.messageText="Vergleich abgeschlossen"
++          result.messageText="Comparison finished"
 +          result.informativeText=summary
 +          let view=NSScrollView(frame:NSRect(x:0,y:0,width:560,height:350))
 +          view.hasVerticalScroller=true
@@ -1324,7 +1332,7 @@ index b391c1f..7c10c8e 100644
 +  }
 +}
 diff --git a/iina/AutoFileMatcher.swift b/iina/AutoFileMatcher.swift
-index 0ee8626..ad3aae8 100644
+index 0ee8626..ac53261 100644
 --- a/iina/AutoFileMatcher.swift
 +++ b/iina/AutoFileMatcher.swift
 @@ -7,6 +7,8 @@
@@ -1404,7 +1412,7 @@ index 0ee8626..ad3aae8 100644
 +
 +// Compute expensive AV metadata only for the selected sort, off the main thread.
 +enum ProFolder {
-+  static let labels = ["Erstellt","Hinzugefügt","Geändert","Dateiname","Dateigröße","Dauer","Auflösung","Aufnahmedatum","Zufall"]
++  static let labels = ["Date Created","Date Added","Date Modified","File Name","File Size","Duration","Resolution","Date Taken","Random"]
 +  static func key(_ root:URL) -> String { "ProSort:" + root.standardizedFileURL.path }
 +  /// Without a choice the date of adding decides, newest first.
 +  static func mode(_ root:URL) -> Int { UserDefaults.standard.object(forKey:key(root)) as? Int ?? 1 }
@@ -1588,7 +1596,7 @@ index ed5a8f1..7481137 100644
    case deleteCurrentFileHard = "delete-current-file-hard"
  
 diff --git a/iina/Info.plist b/iina/Info.plist
-index 8593038..9455549 100644
+index 8593038..bce50a6 100644
 --- a/iina/Info.plist
 +++ b/iina/Info.plist
 @@ -4,6 +4,37 @@
@@ -1597,7 +1605,7 @@ index 8593038..9455549 100644
  	<array>
 +		<dict>
 +			<key>CFBundleTypeName</key>
-+			<string>Bild</string>
++			<string>Image</string>
 +			<key>CFBundleTypeRole</key>
 +			<string>Viewer</string>
 +			<key>LSHandlerRank</key>
@@ -1684,7 +1692,7 @@ index 8593038..9455549 100644
 +			<key>NSMenuItem</key>
 +			<dict>
 +				<key>default</key>
-+				<string>Prompt und Referenzen verbinden</string>
++				<string>Assign Prompt and References</string>
 +			</dict>
 +			<key>NSMessage</key>
 +			<string>addPrompt</string>
@@ -2111,7 +2119,7 @@ index cfe2936..ff8d9e9 100644
      // plugins from a task in this queue. Accessing EventController data from a thread in this queue
      // results in data races that can cause a crash. See issue 3986.
 diff --git a/iina/MainMenuActions.swift b/iina/MainMenuActions.swift
-index 2f2383a..342371a 100644
+index 2f2383a..d6dc9d9 100644
 --- a/iina/MainMenuActions.swift
 +++ b/iina/MainMenuActions.swift
 @@ -52,26 +52,11 @@ class MainMenuActionHandler: NSResponder, NSMenuItemValidation {
@@ -2143,7 +2151,7 @@ index 2f2383a..342371a 100644
    }
  
  }
-@@ -517,3 +502,487 @@ extension MainMenuActionHandler {
+@@ -517,3 +502,574 @@ extension MainMenuActionHandler {
      }
    }
  }
@@ -2180,9 +2188,9 @@ index 2f2383a..342371a 100644
 +    let parent = entry.parentIdentity.isEqual(Self.parentID(entry.original))
 +    guard pro_undo_allowed(occupied,intact,parent) else {
 +      let message = NSAlert()
-+      message.messageText = "Wiederherstellen nicht möglich"
-+      message.informativeText = occupied ? "Am ursprünglichen Ort liegt bereits eine Datei. Sie bleibt unverändert." :
-+        (!intact ? "Das Original wurde im Papierkorb nicht gefunden." : "Der ursprüngliche Ordner ist nicht mehr verfügbar.")
++      message.messageText = "Can’t be restored"
++      message.informativeText = occupied ? "There is already a file in the original place. It stays as it is." :
++        (!intact ? "The original was not found in the Trash." : "The original folder is not available any more.")
 +      message.runModal()
 +      return
 +    }
@@ -2197,7 +2205,7 @@ index 2f2383a..342371a 100644
 +
 +  private func addUndoMenu(_ menu:NSMenu) {
 +    guard !undoStack.isEmpty else { return }
-+    let title = "Aus Papierkorb zurückholen"
++    let title = "Restore from Trash"
 +    let sub = NSMenu(title:title)
 +    let root = NSMenuItem(title:title,action:nil,keyEquivalent:"")
 +    root.submenu = sub
@@ -2225,8 +2233,8 @@ index 2f2383a..342371a 100644
 +  }
 +
 +  func install() {
-+    let root = NSMenuItem(title:"Dateiverwaltung",action:nil,keyEquivalent:"")
-+    let menu = NSMenu(title: "Dateiverwaltung")
++    let root = NSMenuItem(title:"Files",action:nil,keyEquivalent:"")
++    let menu = NSMenu(title: "Files")
 +    menu.delegate = self
 +    NSApp.mainMenu?.addItem(root)
 +    root.submenu = menu
@@ -2240,11 +2248,11 @@ index 2f2383a..342371a 100644
 +    if let src = Self.front {
 +      let root = src.deletingLastPathComponent()
 +      let key = ProFolder.key(ProImageWindow.active != nil ? root : PlayerCore.active.proFolder ?? root)
-+      let sort = NSMenu(title: "Ordner sortieren nach")
++      let sort = NSMenu(title: "Sort Folder by")
 +      let branch = NSMenuItem(title:sort.title,action:nil,keyEquivalent:"")
 +      branch.submenu = sort
 +      menu.addItem(branch)
-+      let labels = ProFolder.labels + ["Reihenfolge umkehren"]
++      let labels = ProFolder.labels + ["Reverse Order"]
 +      for (i, label) in labels.enumerated() {
 +        let row = sort.addItem(withTitle: label, action: #selector(sortFolder(_:)), keyEquivalent: "")
 +        row.tag = i
@@ -2254,24 +2262,24 @@ index 2f2383a..342371a 100644
 +        row.state = active ? .on : .off
 +      }
 +    }
-+    let pins = NSMenu(title:"Favoriten")
-+    let pin = NSMenuItem(title:"Favoriten",action:nil,keyEquivalent:"")
++    let pins = NSMenu(title:"Favorites")
++    let pin = NSMenuItem(title:"Favorites",action:nil,keyEquivalent:"")
 +    pin.submenu = pins
 +    menu.addItem(pin)
 +    for path in [""] + favorites {
-+      let row = pins.addItem(withTitle:path.isEmpty ? "Ordner anheften …" : "Lösen · " + path, action:#selector(favorite(_:)),keyEquivalent:"")
++      let row = pins.addItem(withTitle:path.isEmpty ? "Pin a Folder …" : "Unpin · " + path, action:#selector(favorite(_:)),keyEquivalent:"")
 +      row.representedObject = path
 +      row.target = self
 +    }
 +    for move in [true, false] {
-+      let title = move ? "Verschieben nach" : "Kopieren nach"
++      let title = move ? "Move to" : "Copy to"
 +      let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
 +      let sub = NSMenu(title: title)
 +      let fixed = favorites
 +      let destinations = [""] + fixed + recent.filter { !fixed.contains($0) }
 +      sub.autoenablesItems = false
 +      for path in destinations {
-+        let entry = sub.addItem(withTitle: path.isEmpty ? "Ordner auswählen …" : path,
++        let entry = sub.addItem(withTitle: path.isEmpty ? "Choose Folder …" : path,
 +                                action: #selector(transfer(_:)), keyEquivalent: "")
 +        entry.target = self
 +        entry.tag = move ? 1 : 0
@@ -2285,18 +2293,18 @@ index 2f2383a..342371a 100644
 +      item.submenu = sub
 +      menu.addItem(item)
 +    }
-+    menu.addItem(withTitle:"Zielverlauf leeren",action:#selector(clearDestinations),keyEquivalent:"").target = self
++    menu.addItem(withTitle:"Clear Recent Folders",action:#selector(clearDestinations),keyEquivalent:"").target = self
 +    menu.addItem(.separator())
-+    menu.addItem(withTitle:"Umbenennen …",action:#selector(rename),keyEquivalent:"").target = self
-+    menu.addItem(withTitle:"Dateipfad kopieren",action:#selector(copyPath),keyEquivalent:"").target = self
-+    menu.addItem(withTitle:"Dateiinformationen …",action:#selector(details),keyEquivalent:"").target = self
-+    menu.addItem(withTitle: "Finder-Tags bearbeiten …", action: #selector(tags), keyEquivalent: "").target = self
-+    menu.addItem(withTitle: "Im Finder zeigen", action: #selector(reveal), keyEquivalent: "").target = self
++    menu.addItem(withTitle:"Rename …",action:#selector(rename),keyEquivalent:"r").target = self
++    menu.addItem(withTitle:"Copy File Path",action:#selector(copyPath),keyEquivalent:"").target = self
++    menu.addItem(withTitle:"File Information …",action:#selector(details),keyEquivalent:"").target = self
++    menu.addItem(withTitle: "Edit Finder Tags …", action: #selector(tags), keyEquivalent: "").target = self
++    menu.addItem(withTitle: "Show in Finder", action: #selector(reveal), keyEquivalent: "").target = self
 +    menu.addItem(.separator())
-+    menu.addItem(withTitle: "In den Papierkorb", action: #selector(trash), keyEquivalent: "").target = self
++    menu.addItem(withTitle: "Move to Trash", action: #selector(trash), keyEquivalent: "").target = self
 +    menu.addItem(.separator())
 +    addUndoMenu(menu)
-+    let toggle = menu.addItem(withTitle: "Dateileiste am oberen Rand", action: #selector(toggleBar), keyEquivalent: "")
++    let toggle = menu.addItem(withTitle: "File Bar at the Upper Edge", action: #selector(toggleBar), keyEquivalent: "")
 +    toggle.target = self
 +    toggle.state = UserDefaults.standard.bool(forKey: "ProHideFileBar") ? .off : .on
 +  }
@@ -2318,7 +2326,7 @@ index 2f2383a..342371a 100644
 +    bar.orientation = .horizontal
 +    bar.spacing = 4
 +    bar.isHidden = true
-+    let titles = ["Finder", "Tags", "Verschieben …", "Kopieren …", "Papierkorb"]
++    let titles = ["Finder", "Tags", "Move …", "Copy …", "Trash"]
 +    for (i, title) in titles.enumerated() {
 +      let button = NSButton(title: title, target: self, action: #selector(barClick(_:)))
 +      button.tag = i
@@ -2377,7 +2385,7 @@ index 2f2383a..342371a 100644
 +    if let undo = w.undoManager {
 +      let token = entry.token.uuidString
 +      undo.registerUndo(withTarget:self) { owner in owner.restoreTrash(token) }
-+      undo.setActionName("In den Papierkorb")
++      undo.setActionName("Move to Trash")
 +    }
 +  }
 +
@@ -2394,7 +2402,7 @@ index 2f2383a..342371a 100644
 +            p.info.state.loaded,Self.source(p) == url,repeating,busy.contains(url.path)) else { return }
 +    // With the list in focus another row may be marked, so name the file that will go.
 +    if event?.type == .keyDown && w.firstResponder is NSTableView {
-+      guard ProSessions.shared.confirm("Das laufende Video „" + url.lastPathComponent + "“ in den Papierkorb legen?"),
++      guard ProSessions.shared.confirm("Move the current video “" + url.lastPathComponent + "” to the Trash?"),
 +            Self.source(p) == url, p.mpv.getInt(MPVProperty.playlistPos) == pos else { return }
 +    }
 +    do {
@@ -2439,7 +2447,7 @@ index 2f2383a..342371a 100644
 +          if move {
 +            ProPrompts.shared.moved(from: src.path, to: dest.path)
 +            pictures.left(src)
-+          } else { ProToast.show("Kopiert nach " + folder.lastPathComponent, over: pictures.window, check: true) }
++          } else { ProToast.show("Copied to " + folder.lastPathComponent, over: pictures.window, check: true) }
 +        }
 +      }
 +    }
@@ -2552,14 +2560,14 @@ index 2f2383a..342371a 100644
 +        duration = ""
 +      }
 +      alert.informativeText = [src.path,pixels + " · " + length + duration,
-+        "Erstellt am " + date(data.creationDate),"Hinzugefügt am " + date(data.addedToDirectoryDate),
++        "Created on " + date(data.creationDate),"Added on " + date(data.addedToDirectoryDate),
 +        (data.tagNames ?? []).joined(separator:", ")].joined(separator:"\n")
 +      alert.runModal()
 +    } catch { NSApp.presentError(error) }
 +  }
 +
 +  private func renamePicture(_ pictures: ProImageWindow) {
-+    guard let url = pictures.current, let name = ProSessions.shared.ask("Neuer Dateiname ohne Endung",initial:url.deletingPathExtension().lastPathComponent),
++    guard let url = pictures.current, let name = ProSessions.shared.ask("New file name without the ending",initial:url.deletingPathExtension().lastPathComponent),
 +          !name.contains("/"), !name.contains(":"), name != ".", name != ".." else { return }
 +    let dest = url.deletingLastPathComponent().appendingPathComponent(name).appendingPathExtension(url.pathExtension)
 +    guard url.path != dest.path else { return }
@@ -2574,7 +2582,7 @@ index 2f2383a..342371a 100644
 +    if let pictures = ProImageWindow.active { renamePicture(pictures); return }
 +    let p = PlayerCore.active
 +    guard let url = Self.source(p), !busy.contains(url.path),
-+          let name = ProSessions.shared.ask("Neuer Dateiname ohne Endung",initial:url.deletingPathExtension().lastPathComponent),
++          let name = ProSessions.shared.ask("New file name without the ending",initial:url.deletingPathExtension().lastPathComponent),
 +          !name.contains("/"), !name.contains(":"), name != ".", name != "..",
 +          Self.source(p) == url, !busy.contains(url.path) else { return }
 +    let dest = url.deletingLastPathComponent().appendingPathComponent(name).appendingPathExtension(url.pathExtension)
@@ -2610,16 +2618,103 @@ index 2f2383a..342371a 100644
 +    }
 +  }
 +
-+  func quickTag(_ index:Int) {
-+    let p = PlayerCore.active
-+    guard let url = Self.source(p), !busy.contains(url.path), (0...7).contains(index) else { return }
-+    do {
-+      if index == 0 { try ProTags.set([], url) } else {
-+        let tag = ProTags.colours[index - 1], old = ProTags.of(url)
-+        if !old.contains(where: { $0.isNamed(tag.name) }) { try ProTags.set(old + [tag], url) }
++  /// Files that are on their way somewhere else.
++  var leaving: Set<String> { busy }
++
++  /// Quick Sort: the file goes to the folder of the key and the next one plays. Nothing asks and nothing waits.
++  func sort(_ n: Int) {
++    let pictures = ProImageWindow.active, p = PlayerCore.active
++    guard let src = pictures?.current ?? Self.source(p), !busy.contains(src.path), let identity = Self.identity(src) else { return }
++    let window = pictures?.window ?? p.mainWindow.window
++    guard let folder = ProSort.folder(n) else { ProToast.show("The key \(n) has no folder yet", over: window, good: false); return }
++    guard ProSort.isThere(folder) else { ProToast.show("“\(folder.lastPathComponent)” is not available", over: window, good: false); return }
++    guard folder.resolvingSymlinksInPath().path != src.deletingLastPathComponent().resolvingSymlinksInPath().path else {
++      ProToast.show("The clip is already in “\(folder.lastPathComponent)”", over: window, good: false)
++      return
++    }
++    busy.insert(src.path)
++    let copy = ProSort.copies, place: Int
++    var alone = false
++    if let pictures = pictures {
++      place = pictures.place
++      if !copy { pictures.left(src) } else if pictures.count > 1 { pictures.step(1) }
++    } else {
++      ProSessions.shared.remember(p)
++      place = p.mpv.getInt(MPVProperty.playlistPos)
++      let count = p.mpv.getInt(MPVProperty.playlistCount)
++      alone = count < 2
++      if copy {
++        if place < count - 1 || ProOption.wrap.enabled, !alone { p.navigateInPlaylist(nextMedia: true) }
++      } else if place >= 0 {
++        if place > 0, place == count - 1, ProOption.wrap.enabled { p.playFileInPlaylist(0) }
++        p.playlistRemove(place)
++        p.proLastList?.removeAll { $0 == src.path }
 +      }
-+      if ProOption.quickTags.enabled { p.navigateInPlaylist(nextMedia:true) }
++      if !alone, p.info.state == .paused { p.resume() }
++    }
++    ProSort.queue.async {
++      var target = src
++      let outcome = Result<Void, Error> {
++        guard identity.isEqual(Self.identity(src)) else { throw CocoaError(.fileReadNoSuchFile) }
++        target = ProSort.free(src.lastPathComponent, in: folder)
++        if copy { try FileManager.default.copyItem(at: src, to: target) } else { try FileManager.default.moveItem(at: src, to: target) }
++      }
++      let dest = target
++      DispatchQueue.main.async {
++        self.busy.remove(src.path)
++        switch outcome {
++        case .failure(let error):
++          if !copy { self.comeBack(src, to: place, pictures, p, play: false) }
++          NSApp.presentError(error)
++        case .success:
++          if !copy { ProSessions.shared.moved(from: src.path, to: dest.path) }
++          let made = Self.identity(dest)
++          if let undo = window?.undoManager {
++            undo.registerUndo(withTarget: self) { [weak pictures, weak p] owner in owner.unsort(src, dest, made, place, copy, pictures, p) }
++            undo.setActionName(copy ? "Copy" : "Move")
++          }
++          let note = (copy ? "Copied to “" : "Moved to “") + folder.lastPathComponent + "”"
++          if let pictures = pictures { ProToast.show("\(n) · " + note, over: pictures.window, time: 0.9) } else {
++            // The next film says its name first.
++            ProMain.later(0.5) { [weak p] in
++              if let p = p, p.info.state.loaded { p.magic.tell("\(n) · " + note) } else { ProToast.show(note, check: true) }
++            }
++          }
++        }
++      }
++    }
++  }
++
++  /// ⌘Z after a wrong key: the file is back at its place and plays again.
++  private func unsort(_ src: URL, _ dest: URL, _ made: NSObject?, _ place: Int, _ copy: Bool, _ pictures: ProImageWindow?, _ p: PlayerCore?) {
++    let fm = FileManager.default
++    guard let made = made, made.isEqual(Self.identity(dest)), copy || !fm.fileExists(atPath: src.path) else {
++      ProToast.show("Can’t be undone, the file has changed", over: NSApp.keyWindow, good: false)
++      return
++    }
++    do {
++      if copy { try fm.trashItem(at: dest, resultingItemURL: nil) } else {
++        try fm.moveItem(at: dest, to: src)
++        ProSessions.shared.moved(from: dest.path, to: src.path)
++      }
++      if let p = p { comeBack(src, to: place, pictures, p, play: true) }
 +    } catch { NSApp.presentError(error) }
++  }
++
++  private func comeBack(_ src: URL, to place: Int, _ pictures: ProImageWindow?, _ p: PlayerCore, play: Bool) {
++    if let pictures = pictures { pictures.back(src, place, show: play); return }
++    guard p.info.state.loaded else { return }
++    p.getPlaylist()
++    if let i = p.info.playlist.firstIndex(where: { $0.filename == src.path }) {
++      if play { p.playFileInPlaylist(i) }
++      return
++    }
++    let i = max(0, min(place, p.info.playlist.count))
++    p.mpv.playlistInsert(src.path, index: i)
++    if let list = p.proLastList { p.proLastList?.insert(src.path, at: min(i, list.count)) }
++    if play { p.playFileInPlaylist(i) }
++    p.getPlaylist()
++    p.postNotification(.iinaPlaylistChanged)
 +  }
 +
 +  // Use an uncached URL to detect replacement at the same path.
@@ -2632,10 +2727,26 @@ index 2f2383a..342371a 100644
 +  }
 +}
 diff --git a/iina/MainWindow.swift b/iina/MainWindow.swift
-index a769ee4..a63195f 100644
+index a769ee4..77d58c2 100644
 --- a/iina/MainWindow.swift
 +++ b/iina/MainWindow.swift
-@@ -26,6 +26,31 @@ class MainWindow: NSWindow {
+@@ -11,7 +11,15 @@ import Cocoa
+ class MainWindow: NSWindow {
+   var forceKeyAndMain = false
+ 
++  /// The keys 1 to 9 when Quick Sort is on.
++  private func sort(_ event: NSEvent) -> Bool {
++    guard isKeyWindow, attachedSheet == nil, !(firstResponder is NSText), let digit = ProSort.digit(event) else { return false }
++    if !event.isARepeat { ProFiles.shared.sort(digit) }
++    return true
++  }
++
+   override func keyDown(with event: NSEvent) {
++    if sort(event) { return }
+     if menu?.performKeyEquivalent(with: event) == true {
+       return
+     }
+@@ -26,6 +34,25 @@ class MainWindow: NSWindow {
    }
  
    override func performKeyEquivalent(with event: NSEvent) -> Bool {
@@ -2657,18 +2768,12 @@ index a769ee4..a63195f 100644
 +        return true
 +      }
 +    }
-+    if ProSessions.shared.quick, event.type == .keyDown, isKeyWindow, attachedSheet == nil,
-+       !(firstResponder is NSText),
-+       event.modifierFlags.intersection([.command,.control,.option,.shift]).isEmpty,
-+       let digit = Int(event.charactersIgnoringModifiers ?? ""), (0...7).contains(digit) {
-+      if !event.isARepeat { ProFiles.shared.quickTag(digit) }
-+      return true
-+    }
++    if sort(event) { return true }
      /// AppKit by default will prioritize menu item key equivalents over arrow key navigation
      /// (although for some reason it is the opposite for `ESC`, `TAB`, `ENTER` or `RETURN`).
      /// Need to add an explicit check here for arrow keys to ensure that they always work when desired.
 diff --git a/iina/MainWindowController.swift b/iina/MainWindowController.swift
-index 17234a4..f338f47 100644
+index 17234a4..a48f415 100644
 --- a/iina/MainWindowController.swift
 +++ b/iina/MainWindowController.swift
 @@ -7,6 +7,7 @@
@@ -3183,9 +3288,9 @@ index 17234a4..f338f47 100644
 +    if player.info.state.loaded, let url = player.info.currentURL, url.isFileURL {
 +      ProPrompts.shared.fill(menu, url)
 +      menu.addItem(.separator())
-+      add("Im Finder zeigen") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
++      add("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([url]) }
 +      let kind: ProKind = ProKind.of(url) == .audio ? .audio : .video, player = self.player
-+      add("Ordnergalerie …") { ProGallery.open(url.deletingLastPathComponent(), player: player, kind: kind) }
++      add("Folder Gallery …") { ProGallery.open(url.deletingLastPathComponent(), player: player, kind: kind) }
 +      menu.addItem(.separator())
 +      for group in ProMagicMenu.Group.allCases {
 +        let row = NSMenuItem(title: group.rawValue, action: nil, keyEquivalent: ""), part = NSMenu(title: group.rawValue)
@@ -3196,12 +3301,12 @@ index 17234a4..f338f47 100644
 +      }
 +      menu.addItem(.separator())
 +    }
-+    add("Wiedergabeliste") { [weak self] in self?.showPlaylistSidebar(tab: .playlist) }
-+    add("Bild einstellen") { [weak self] in self?.showSettingsSidebar(tab: .video) }
-+    add("Ton einstellen") { [weak self] in self?.showSettingsSidebar(tab: .audio) }
-+    add(fsState.isFullscreen ? "Vollbild beenden" : "Vollbild") { [weak self] in self?.toggleWindowFullScreen() }
++    add("Playlist") { [weak self] in self?.showPlaylistSidebar(tab: .playlist) }
++    add("Adjust Picture") { [weak self] in self?.showSettingsSidebar(tab: .video) }
++    add("Adjust Sound") { [weak self] in self?.showSettingsSidebar(tab: .audio) }
++    add(fsState.isFullscreen ? "Exit Full Screen" : "Full Screen") { [weak self] in self?.toggleWindowFullScreen() }
 +    menu.addItem(.separator())
-+    let row = NSMenuItem(title: "Leiste", action: nil, keyEquivalent: ""), skins = NSMenu()
++    let row = NSMenuItem(title: "Bar", action: nil, keyEquivalent: ""), skins = NSMenu()
 +    ProSkin.menu(skins)
 +    row.submenu = skins
 +    menu.addItem(row)
@@ -3307,7 +3412,7 @@ index 9f90d24..2dc932b 100644
    @try {
      tryBlock();
 diff --git a/iina/PlayerCore.swift b/iina/PlayerCore.swift
-index e64bd6f..5aaea98 100644
+index e64bd6f..bb3bd6f 100644
 --- a/iina/PlayerCore.swift
 +++ b/iina/PlayerCore.swift
 @@ -87,7 +87,7 @@ class PlayerCore: NSObject {
@@ -3868,7 +3973,7 @@ index e64bd6f..5aaea98 100644
 +    if #available(macOS 11, *) {
 +      let i = mpv.getInt(MPVProperty.playlistPos)
 +      let n = mpv.getInt(MPVProperty.playlistCount)
-+      w.subtitle = ProOption.position.enabled && i >= 0 && i < n ? "Video \(i+1) von \(n)" : ""
++      w.subtitle = ProOption.position.enabled && i >= 0 && i < n ? "Video \(i+1) of \(n)" : ""
 +    }
 +  }
 +
@@ -3890,10 +3995,10 @@ index e64bd6f..5aaea98 100644
 +    let revision = proRevision
 +    let issued = proGeneration
 +    getPlaylist()
-+    let known = info.playlist.map { $0.filename }
++    let known = info.playlist.map { $0.filename }, leaving = ProFiles.shared.leaving
 +    DispatchQueue.global(qos:.utility).asyncAfter(deadline:.now()+0.35) { [weak self] in
 +      guard let kind = ProKind.of(current), let urls = try? ProFolder.files(folder, kind, check:{}),
-+            let sorted = try? ProFolder.ordered(urls,in:folder,check:{}),
++            let sorted = try? ProFolder.ordered(urls.filter { !leaving.contains($0.path) },in:folder,check:{}),
 +            let index = sorted.firstIndex(where: { $0.path == current.path }) else { return }
 +      let names = sorted.map { $0.path }
 +      DispatchQueue.main.async { [weak self] in
@@ -3967,7 +4072,7 @@ index 0661590..c76883d 100644
        break
      }
 diff --git a/iina/PlaylistViewController.swift b/iina/PlaylistViewController.swift
-index 2e70f83..9f56aaa 100644
+index 2e70f83..bcaed3a 100644
 --- a/iina/PlaylistViewController.swift
 +++ b/iina/PlaylistViewController.swift
 @@ -92,10 +92,13 @@ class PlaylistViewController: NSViewController, NSTableViewDataSource, NSTableVi
@@ -4006,7 +4111,7 @@ index 2e70f83..9f56aaa 100644
  
 +  // MARK: - One movie from the whole list
 +
-+  private lazy var mergeBtn = ProButton("Liste zusammenfügen", strong: true, self, #selector(mergeList(_:)))
++  private lazy var mergeBtn = ProButton("Join List", strong: true, self, #selector(mergeList(_:)))
 +
 +  /// It lies between the list and the row of small buttons.
 +  private func addMergeButton() {
@@ -4014,7 +4119,7 @@ index 2e70f83..9f56aaa 100644
 +          let joint = host.constraints.first(where: { $0.firstItem === row && $0.secondItem === list }) else { return }
 +    joint.isActive = false
 +    mergeBtn.font = .systemFont(ofSize: 12, weight: .semibold)
-+    mergeBtn.toolTip = "Alle Videos in dieser Reihenfolge als ein Video auf den Schreibtisch legen"
++    mergeBtn.toolTip = "Put all videos in this order on the desktop as one video"
 +    mergeBtn.setContentHuggingPriority(.defaultLow, for: .horizontal)
 +    mergeBtn.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
 +    host.addSubview(mergeBtn)
@@ -4044,7 +4149,7 @@ index 2e70f83..9f56aaa 100644
      }
  
 +    if ProMerge.possible(player) {
-+      result.addItem(withTitle: "Liste zusammenfügen", action: #selector(self.mergeList(_:)))
++      result.addItem(withTitle: "Join List", action: #selector(self.mergeList(_:)))
 +      result.addItem(NSMenuItem.separator())
 +    }
      result.addItem(withTitle: NSLocalizedString("pl_menu.add_file", comment: "Add File"), action: #selector(self.addFileAction(_:)))
@@ -4349,7 +4454,7 @@ index 010c107..2f42d7c 100644
  
    /// Make sure the block is executed on the main thread. Be careful since it uses `sync`. Keep the block minimal.
 diff --git a/iina/VideoView.swift b/iina/VideoView.swift
-index 826fd61..afade43 100644
+index 826fd61..0b95718 100644
 --- a/iina/VideoView.swift
 +++ b/iina/VideoView.swift
 @@ -19,6 +19,9 @@ class VideoView: NSView {
@@ -4383,7 +4488,7 @@ index 826fd61..afade43 100644
 +    if proPages != nil {
 +      hasPlayableFiles = false
 +      guard player.info.state.loaded, player.info.currentURL?.isFileURL == true, let host = window?.contentView else { return [] }
-+      ProDropHint.show(host, "Prompt zuweisen")
++      ProDropHint.show(host, "Assign Prompt")
 +      return .copy
 +    }
      hasPlayableFiles = (player.acceptFromPasteboard(sender, isPlaylist: true) == .copy)

@@ -204,7 +204,7 @@ case "service":
   let board = NSPasteboard.withUniqueName()
   board.writeObjects(a[2...].map { URL(fileURLWithPath: $0) as NSURL })
   NSUpdateDynamicServices(); sleep(2)
-  print("service:", NSPerformService("Prompt und Referenzen verbinden", board))
+  print("service:", NSPerformService("Assign Prompt and References", board))
 case "opens":
   for e in a[2...] { print(e, UTType(filenameExtension: e).flatMap { NSWorkspace.shared.urlForApplication(toOpen: $0) }?.lastPathComponent ?? "-") }
 case "icon":
