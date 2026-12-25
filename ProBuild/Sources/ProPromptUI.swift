@@ -1773,6 +1773,8 @@ final class ProProgress: NSObject, NSWindowDelegate {
       label.stringValue = "Auf dem Schreibtisch: " + url.lastPathComponent
       button.title = "Im Finder zeigen"
       button.invalidateIntrinsicContentSize()
+      // Whoever doesn't want to see it in the Finder closes the box with the red button or Escape.
+      window.styleMask.insert(.closable)
       DispatchQueue.main.asyncAfter(deadline: .now() + 6) { self.dismiss() }
     case .failure(ProMovieError.cancelled): dismiss()
     case .failure(let error):
@@ -1785,6 +1787,8 @@ final class ProProgress: NSObject, NSWindowDelegate {
     if let url = result { NSWorkspace.shared.activateFileViewerSelecting([url]); dismiss() }
     else if !finished { button.isEnabled = false; job.cancel() }
   }
+
+  func windowWillClose(_ notification: Notification) { Self.open.removeAll { $0 === self } }
 
   private func dismiss() {
     window.orderOut(nil)

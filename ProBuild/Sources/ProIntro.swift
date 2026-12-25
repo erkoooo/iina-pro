@@ -149,14 +149,35 @@ final class ProOpening {
     if blank[last] || kind(last, (0, 0, width, height)).card { calm = nil; return false }
     let since = calm ?? time
     calm = since
-    return time - since > 3.2
+    // The first seconds are read in any case, a known name can stand in front of anything.
+    return time - since > 3.2 && time >= 9
   }
 }
 
 /// Finds the end of the intro.
 enum ProIntroFinder {
   /// What somebody sees who can read and knows people.
-  enum Sight { case writing, person, nothing }
+  /// `brand`: the name of a large video site, big and in the middle, not a small sign in the corner.
+  enum Sight { case brand, writing, person, nothing }
+
+  /// The names of such sites as checksums.
+  private static let names: Set<UInt64> = [
+    0x275d0b75bd956312, 0x341605b02928e574, 0x34be948e5844ec1c, 0x481a74cf3f94d01e, 0x48adfbae3a29c0e9, 0x4ff57772b23d56ad, 0x6295c283dec09d6b,
+    0x6c401040334690f5, 0x76034551f705dc81, 0x7af9d16592bab4cc, 0x92f8bb9911bc6160, 0x9bb1065459609243, 0xb1eed7f7d3425817, 0xc11dc9f059b9e880,
+    0xd63bd81a0d96b155, 0xec5eaad3bc294d53, 0xf53c50d06e68b385, 0xfd7300b4e8a081e1
+  ]
+
+  static func isBrand(_ text: String) -> Bool {
+    let words = text.lowercased().split { !$0.isLetter && !$0.isNumber }.map(String.init)
+    for i in words.indices {
+      var all = ""
+      for word in words[i..<min(words.count, i + 3)] {
+        all += word
+        if names.contains(all.utf8.reduce(0xcbf2_9ce4_8422_2325) { ($0 ^ UInt64($1)) &* 0x100_0000_01b3 }) { return true }
+      }
+    }
+    return false
+  }
 
   /// The number of the first picture of the film itself, 0 without an intro.
   /// `start`: everything before it is known to be intro already.
@@ -191,20 +212,46 @@ enum ProIntroFinder {
     }
     guard !cards.isEmpty else { return film.times[first] - film.times[start] >= 1 ? first : start }
     guard film.times[first] - film.times[start] >= 1.2 else { return start }
-    var writing = 0, clean = true
+    var writing = 0, clean = true, person = false
     let parts = min(6, cards.count)
     for part in 0..<parts {
       let some = cards[cards.count * part / parts..<cards.count * (part + 1) / parts]
       guard let best = some.max(by: { kinds[$0].edge < kinds[$1].edge }) else { continue }
       switch look(best) {
-      case .person: return plain()
+      case .brand: return first
+      case .person: person = true
       case .writing: writing += 1
       case .nothing: break
       }
       if kinds[best].flat < 0.9 { clean = false }
     }
+    if person { return plain() }
     // A logo without letters counts only in front of a perfectly even background.
     return writing > 0 || clean ? first : plain()
+  }
+
+  /// A known name at the very beginning, whatever is behind it. The film begins at the next cut.
+  static func brand(_ film: ProOpening, _ look: (Int) -> Sight) -> Int {
+    guard film.count > 12, let last = film.times.last else { return 0 }
+    var seen: Int?, missed = 0
+    for time in stride(from: 0.0, to: min(9, last), by: 0.5) {
+      let i = film.index(time)
+      if !film.blank[i], look(i) == .brand { (seen, missed) = (i, 0) } else if seen != nil { missed += 1 }
+      if missed > 1 { break }
+    }
+    guard let from = seen else { return 0 }
+    let to = min(film.count - 1, film.index(film.times[from] + 8))
+    guard from + 1 < to else { return 0 }
+    let steps = (from + 1...to).map { ProOpening.gap(film, $0 - 1, film, $0) }, usual = steps.sorted()[steps.count / 2]
+    for (n, step) in steps.enumerated() {
+      let i = from + 1 + n
+      if film.blank[i] {
+        guard let next = (i..<film.count).first(where: { !film.blank[$0] }) else { return 0 }
+        return end(film, start: next, look)
+      }
+      if step > 12, step > 4 * usual { return end(film, start: i, look) }
+    }
+    return 0
   }
 
   /// The first picture after which the film goes on without cards.

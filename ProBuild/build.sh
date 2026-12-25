@@ -59,14 +59,16 @@ for lib in "$SOURCE/Frameworks/"*.dylib; do
   case "${lib##*/}" in libswift*) continue ;; esac
   cp -L "$lib" deps/lib/
 done
-find "$SOURCE" -name youtube-dl -type f -exec cp {} deps/executable/youtube-dl \;
 hdiutil detach "$TMP/mount"
 trap 'rm -rf "$TMP"' EXIT
 grep -oE 'deps/lib/[^ ";]+[.]dylib' iina.xcodeproj/project.pbxproj | sort -u > "$TMP/required"
 while read -r required; do
   test -f "$required" || { echo "Missing dependency: $required"; exit 1; }
 done < "$TMP/required"
-test -f deps/executable/youtube-dl || curl -fsSL --retry 3 https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_macos -o deps/executable/youtube-dl
+# yt-dlp as new as possible. The app renews its own copy every day, this one is only for the very first minute.
+YT=https://github.com/yt-dlp/yt-dlp/releases/latest/download
+curl -fsSL --retry 3 "$YT/yt-dlp_macos" -o deps/executable/youtube-dl
+[[ "$(curl -fsSL --retry 3 "$YT/SHA2-256SUMS" | awk '$2=="yt-dlp_macos"{print $1}')" == "$(shasum -a 256 deps/executable/youtube-dl | cut -d' ' -f1)" ]] || { echo "error: yt-dlp"; exit 1; }
 chmod +x deps/executable/youtube-dl
 ARCHS="${ONLY:-arm64 x86_64}" MORE=""
 # A quick build for one kind of Mac while testing.

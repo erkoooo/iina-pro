@@ -359,7 +359,8 @@ enum ProSkip {
 
   private static func find(_ film: ProOpening?) -> Double {
     guard let film = film else { return 0 }
-    let end = ProIntroFinder.end(film) { look(film, $0) }
+    var end = ProIntroFinder.end(film) { look(film, $0) }
+    if end == 0 { end = ProIntroFinder.brand(film) { look(film, $0) } }
     return end > 0 ? film.times[end] : 0
   }
 
@@ -400,9 +401,12 @@ enum ProSkip {
     letters.usesLanguageCorrection = false
     letters.minimumTextHeight = 0.03
     try? VNImageRequestHandler(cgImage: picture, options: [:]).perform([letters, faces, people])
+    let read = letters.results ?? []
+    // Somewhere in the middle, a sign in the corner belongs to the film.
+    if read.contains(where: { $0.boundingBox.width > 0.2 && abs($0.boundingBox.midX - 0.5) < 0.25 && abs($0.boundingBox.midY - 0.5) < 0.3 && ProIntroFinder.isBrand($0.topCandidates(1).first?.string ?? "") }) { return .brand }
     if (faces.results ?? []).contains(where: { $0.confidence > 0.6 && $0.boundingBox.height > 0.08 }) { return .person }
     if (people.results ?? []).contains(where: { $0.confidence > 0.6 && $0.boundingBox.height > 0.2 }) { return .person }
-    let words = (letters.results ?? []).compactMap { $0.topCandidates(1).first }.filter { $0.confidence >= 0.3 }
+    let words = read.compactMap { $0.topCandidates(1).first }.filter { $0.confidence >= 0.3 }
     return words.contains { $0.string.filter { $0.isLetter }.count >= 3 } ? .writing : .nothing
   }
 }

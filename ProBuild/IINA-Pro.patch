@@ -49,10 +49,10 @@ index 6a19a57..6cddabb 100644
 -SWIFT_OBJC_BRIDGING_HEADER = $(TARGET_NAME)/$(TARGET_NAME)-Bridging-Header.h
 +SWIFT_OBJC_BRIDGING_HEADER = $(TARGET_NAME)/ProBridge.h
 diff --git a/iina.xcodeproj/project.pbxproj b/iina.xcodeproj/project.pbxproj
-index 0172cd5..0b0e002 100644
+index 0172cd5..fb68c19 100644
 --- a/iina.xcodeproj/project.pbxproj
 +++ b/iina.xcodeproj/project.pbxproj
-@@ -213,6 +213,30 @@
+@@ -213,6 +213,31 @@
  		8418A2F5213F5791003166AC /* OpenURLWindowController.xib in Resources */ = {isa = PBXBuildFile; fileRef = 8418A2F7213F5791003166AC /* OpenURLWindowController.xib */; };
  		841A599D1E1FF5800079E177 /* SleepPreventer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 841A599C1E1FF5800079E177 /* SleepPreventer.swift */; };
  		841B14281E941DFF00744AB8 /* TimeLabelOverflowedStackView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 841B14271E941DFF00744AB8 /* TimeLabelOverflowedStackView.swift */; };
@@ -74,6 +74,7 @@ index 0172cd5..0b0e002 100644
 +		CB7A053A289C0D285FC1869A /* ProFine.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF85CECAEB3482C4AC725911 /* ProFine.swift */; };
 +		CB7A053A289C0D285FC1869B /* ProIntro.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF85CECAEB3482C4AC725912 /* ProIntro.swift */; };
 +		CB7A053A289C0D285FC1869C /* ProTags.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF85CECAEB3482C4AC725913 /* ProTags.swift */; };
++		CB7A053A289C0D285FC1869D /* ProLinks.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF85CECAEB3482C4AC725914 /* ProLinks.swift */; };
 +		CBBA39FBE8AD420DE3449297 /* ProMagic.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7DBD7F41D727F68B99F466EF /* ProMagic.swift */; };
 +		A9AC30C431931BDD3C335CB2 /* ProLens.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4621E1F4911CE70366D8E1A4 /* ProLens.swift */; };
 +		312E7FD95FDDC7D6C380368F /* ProShader.swift in Sources */ = {isa = PBXBuildFile; fileRef = E19EFEAAF843BD4DAAB0D666 /* ProShader.swift */; };
@@ -83,7 +84,7 @@ index 0172cd5..0b0e002 100644
  		842904E21F0EC01600478376 /* AutoFileMatcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 842904E11F0EC01600478376 /* AutoFileMatcher.swift */; };
  		842F55A51EA17E7E0081D475 /* IINACommand.swift in Sources */ = {isa = PBXBuildFile; fileRef = 842F55A41EA17E7E0081D475 /* IINACommand.swift */; };
  		8434BAA71D5DF2DA003BECF2 /* Extensions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8434BAA61D5DF2DA003BECF2 /* Extensions.swift */; };
-@@ -296,6 +320,7 @@
+@@ -296,6 +321,7 @@
  		84E5221323FF3D080006FDA1 /* JavascriptAPIPlaylist.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84E5221223FF3D080006FDA1 /* JavascriptAPIPlaylist.swift */; };
  		84E745D61DFDD4FD00588DED /* KeyCodeHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84E745D51DFDD4FD00588DED /* KeyCodeHelper.swift */; };
  		84EB1EDA1D2F51D3004FA5A1 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84EB1ED91D2F51D3004FA5A1 /* AppDelegate.swift */; };
@@ -91,7 +92,7 @@ index 0172cd5..0b0e002 100644
  		84EB1EDC1D2F51D3004FA5A1 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 84EB1EDB1D2F51D3004FA5A1 /* Assets.xcassets */; };
  		84EB1F051D2F5C5B004FA5A1 /* AppData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84EB1F041D2F5C5B004FA5A1 /* AppData.swift */; };
  		84EB1F071D2F5E76004FA5A1 /* Utility.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84EB1F061D2F5E76004FA5A1 /* Utility.swift */; };
-@@ -1380,6 +1405,30 @@
+@@ -1380,6 +1406,31 @@
  		8418A2F8213F5794003166AC /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/OpenURLWindowController.strings"; sourceTree = "<group>"; };
  		841A599C1E1FF5800079E177 /* SleepPreventer.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SleepPreventer.swift; sourceTree = "<group>"; };
  		841B14271E941DFF00744AB8 /* TimeLabelOverflowedStackView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = TimeLabelOverflowedStackView.swift; sourceTree = "<group>"; };
@@ -113,6 +114,7 @@ index 0172cd5..0b0e002 100644
 +		CF85CECAEB3482C4AC725911 /* ProFine.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ProFine.swift; sourceTree = "<group>"; };
 +		CF85CECAEB3482C4AC725912 /* ProIntro.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ProIntro.swift; sourceTree = "<group>"; };
 +		CF85CECAEB3482C4AC725913 /* ProTags.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ProTags.swift; sourceTree = "<group>"; };
++		CF85CECAEB3482C4AC725914 /* ProLinks.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ProLinks.swift; sourceTree = "<group>"; };
 +		7DBD7F41D727F68B99F466EF /* ProMagic.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ProMagic.swift; sourceTree = "<group>"; };
 +		4621E1F4911CE70366D8E1A4 /* ProLens.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ProLens.swift; sourceTree = "<group>"; };
 +		E19EFEAAF843BD4DAAB0D666 /* ProShader.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ProShader.swift; sourceTree = "<group>"; };
@@ -122,7 +124,7 @@ index 0172cd5..0b0e002 100644
  		842904E11F0EC01600478376 /* AutoFileMatcher.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = AutoFileMatcher.swift; sourceTree = "<group>"; };
  		842F55A41EA17E7E0081D475 /* IINACommand.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = IINACommand.swift; sourceTree = "<group>"; };
  		8434BAA61D5DF2DA003BECF2 /* Extensions.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = Extensions.swift; sourceTree = "<group>"; };
-@@ -1681,6 +1730,7 @@
+@@ -1681,6 +1732,7 @@
  		84EA52E22404E83C00F7617A /* ca */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ca; path = ca.lproj/KeyBinding.strings; sourceTree = "<group>"; };
  		84EB1ED61D2F51D3004FA5A1 /* IINA.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = IINA.app; sourceTree = BUILT_PRODUCTS_DIR; };
  		84EB1ED91D2F51D3004FA5A1 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
@@ -130,7 +132,7 @@ index 0172cd5..0b0e002 100644
  		84EB1EDB1D2F51D3004FA5A1 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
  		84EB1EE01D2F51D3004FA5A1 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
  		84EB1F041D2F5C5B004FA5A1 /* AppData.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = AppData.swift; sourceTree = "<group>"; };
-@@ -2366,6 +2416,7 @@
+@@ -2366,6 +2418,7 @@
  				6100FF2A1EDF9806002CF0FB /* dsa_pub.pem */,
  				C78987311E34EF170005769F /* InfoPlist.strings */,
  				84E745D71DFDE8C100588DED /* config */,
@@ -138,7 +140,7 @@ index 0172cd5..0b0e002 100644
  				84EB1EDB1D2F51D3004FA5A1 /* Assets.xcassets */,
  				84EB1EE01D2F51D3004FA5A1 /* Info.plist */,
  				845AC09E1E1AE6C10080B614 /* Localizable.strings */,
-@@ -2473,6 +2524,30 @@
+@@ -2473,6 +2526,31 @@
  				84C6D3611EAF8D63009BF721 /* HistoryController.swift */,
  				84FBCB361EEACDDD0076C77C /* FFmpegController.h */,
  				84FBCB371EEACDDD0076C77C /* FFmpegController.m */,
@@ -160,6 +162,7 @@ index 0172cd5..0b0e002 100644
 +				CF85CECAEB3482C4AC725911 /* ProFine.swift */,
 +				CF85CECAEB3482C4AC725912 /* ProIntro.swift */,
 +				CF85CECAEB3482C4AC725913 /* ProTags.swift */,
++				CF85CECAEB3482C4AC725914 /* ProLinks.swift */,
 +				7DBD7F41D727F68B99F466EF /* ProMagic.swift */,
 +				4621E1F4911CE70366D8E1A4 /* ProLens.swift */,
 +				E19EFEAAF843BD4DAAB0D666 /* ProShader.swift */,
@@ -169,7 +172,7 @@ index 0172cd5..0b0e002 100644
  				842904E11F0EC01600478376 /* AutoFileMatcher.swift */,
  				846121BC1F35FCA500ABB39C /* DraggingDetect.swift */,
  				5114FA932DC704CE00D02435 /* NowPlayingInfoManager.swift */,
-@@ -2996,6 +3071,7 @@
+@@ -2996,6 +3074,7 @@
  				1326717E20852D0D000FA7E2 /* SubChooseViewController.xib in Resources */,
  				84C3AB8B1E7BF22300FEFB7A /* MPVCommandFormat.strings in Resources */,
  				8400D5C91E1AB2F9006785F5 /* QuickSettingViewController.xib in Resources */,
@@ -177,7 +180,7 @@ index 0172cd5..0b0e002 100644
  				84EB1EDC1D2F51D3004FA5A1 /* Assets.xcassets in Resources */,
  				E374161120F3C0AB00B4F7F9 /* PrefUtilsViewController.xib in Resources */,
  				8400D5E41E1AB333006785F5 /* PrefControlViewController.xib in Resources */,
-@@ -3160,6 +3236,30 @@
+@@ -3160,6 +3239,31 @@
  				E3383689202651CF00ABC812 /* PrefOSCToolbarDraggingItemViewController.swift in Sources */,
  				519872FF26879B9B00F84BCC /* AccessibilityPreferences.swift in Sources */,
  				511BF43E2E1305C800E9721E /* MiniPlaySlider.swift in Sources */,
@@ -199,6 +202,7 @@ index 0172cd5..0b0e002 100644
 +				CB7A053A289C0D285FC1869A /* ProFine.swift in Sources */,
 +				CB7A053A289C0D285FC1869B /* ProIntro.swift in Sources */,
 +				CB7A053A289C0D285FC1869C /* ProTags.swift in Sources */,
++				CB7A053A289C0D285FC1869D /* ProLinks.swift in Sources */,
 +				CBBA39FBE8AD420DE3449297 /* ProMagic.swift in Sources */,
 +				A9AC30C431931BDD3C335CB2 /* ProLens.swift in Sources */,
 +				312E7FD95FDDC7D6C380368F /* ProShader.swift in Sources */,
@@ -222,7 +226,7 @@ index 46752d0..ecc3269 100644
    }
  
 diff --git a/iina/AppDelegate.swift b/iina/AppDelegate.swift
-index b391c1f..b70a2ec 100644
+index b391c1f..1902918 100644
 --- a/iina/AppDelegate.swift
 +++ b/iina/AppDelegate.swift
 @@ -1,3 +1,4 @@
@@ -278,19 +282,20 @@ index b391c1f..b70a2ec 100644
        var hasError = false
        Logger.log("Installing default plugins")
        if let pluginPath = Bundle.main.resourcePath?.appending("/plugins"),
-@@ -341,6 +337,11 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
+@@ -341,6 +337,12 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
      NSApp.isAutomaticCustomizeTouchBarMenuItemEnabled = false
      NSWindow.allowsAutomaticWindowTabbing = false
  
 +    ProSessions.shared.install()
 +    ProFiles.shared.install()
 +    ProMagnet.shared.install()
++    ProLinks.shared.start()
 +    ProTrim.menus()
 +    ProTrim.clean()
      JavascriptPlugin.loadGlobalInstances()
  
      let mpv = PlayerCore.active.mpv!
-@@ -401,6 +402,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
+@@ -401,6 +403,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
      NSRunningApplication.current.activate(options: [.activateIgnoringOtherApps, .activateAllWindows])
  
      NSApplication.shared.servicesProvider = self
@@ -298,7 +303,7 @@ index b391c1f..b70a2ec 100644
  
      AppDelegate.shared.menuController?.updatePluginMenu()
    }
-@@ -408,7 +410,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
+@@ -408,7 +411,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
    /** Show welcome window if `application(_:openFile:)` wasn't called, i.e. launched normally. */
    @objc
    func checkForShowingInitialWindow() {
@@ -307,7 +312,7 @@ index b391c1f..b70a2ec 100644
        showWelcomeWindow()
      }
    }
-@@ -449,6 +451,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
+@@ -449,6 +452,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
      // If the user has not enabled the setting then no need to check anything else.
      guard Preference.bool(for: .quitWhenNoOpenedWindow) else { return false }
@@ -315,7 +320,7 @@ index b391c1f..b70a2ec 100644
      let player = PlayerCore.active
      guard !player.info.state.active else { return false }
      guard player.mainWindow.loaded || player.initialWindow.loaded else { return false }
-@@ -457,7 +460,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
+@@ -457,7 +461,10 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
  
    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
      Logger.log("App should terminate")
@@ -326,7 +331,7 @@ index b391c1f..b70a2ec 100644
  
      // Normally termination happens fast enough that the user does not have time to initiate
      // additional actions, however to be sure shutdown further input from the user.
-@@ -774,6 +780,15 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
+@@ -774,6 +781,15 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
      }
    }
  
@@ -342,7 +347,7 @@ index b391c1f..b70a2ec 100644
    // MARK: - Dock menu
  
    func applicationDockMenu(_ sender: NSApplication) -> NSMenu? {
-@@ -829,7 +844,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
+@@ -829,7 +845,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
        return
      }
      
@@ -351,7 +356,7 @@ index b391c1f..b70a2ec 100644
        // try to open the URL directly
        PlayerCore.activeOrNewForMenuAction(isAlternative: false).openURLString(url)
        return
-@@ -838,6 +853,12 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
+@@ -838,6 +854,12 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
      // handle url scheme
      guard let host = parsed.host else { return }
  
@@ -364,7 +369,7 @@ index b391c1f..b70a2ec 100644
      if host == "open" || host == "weblink" {
        // open a file or link
        guard let queries = parsed.queryItems else { return }
-@@ -900,6 +921,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
+@@ -900,6 +922,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
      panel.canChooseFiles = true
      panel.canChooseDirectories = true
      panel.allowsMultipleSelection = true
@@ -372,7 +377,7 @@ index b391c1f..b70a2ec 100644
      if panel.runModal() == .OK {
        if Preference.bool(for: .recordRecentFiles) {
          for url in panel.urls {
-@@ -907,7 +929,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
+@@ -907,7 +930,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
          }
        }
        let isAlternative = (sender as? NSMenuItem)?.tag == AlternativeMenuItemTag
@@ -381,7 +386,7 @@ index b391c1f..b70a2ec 100644
          Utility.showAlert("nothing_to_open")
        }
      }
-@@ -983,6 +1005,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
+@@ -983,6 +1006,7 @@ class AppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
  
    private func registerUserDefaultValues() {
      UserDefaults.standard.register(defaults: [String: Any](uniqueKeysWithValues: Preference.defaultPreference.map { ($0.0.rawValue, $0.1) }))
@@ -389,7 +394,7 @@ index b391c1f..b70a2ec 100644
    }
  
    // MARK: - FFmpeg version parsing
-@@ -1328,3 +1351,916 @@ class RemoteCommandController {
+@@ -1328,3 +1352,929 @@ class RemoteCommandController {
        remoteCommand.togglePlayPauseCommand]
    }
  }
@@ -955,8 +960,11 @@ index b391c1f..b70a2ec 100644
 +    gallery.keyEquivalent = "g"
 +    gallery.keyEquivalentModifierMask = [.command]
 +    _ = entry(root,"Duplikate und Ausschnitte suchen …",#selector(findClips))
++    let links = entry(root, "yt-dlp: kopierten Link abspielen", #selector(playLink))
++    links.toolTip = "Kopiere die Adresse eines Videos im Browser und klicke hier"
 +    let options = branch(root, "Einstellungen")
 +    _ = entry(options,"Taste für A/B-Wiederholung …",#selector(changeLoopKey))
++    _ = entry(options,"yt-dlp jetzt aktualisieren",#selector(renewLinks))
 +    options.addItem(.separator())
 +    for option in ProOption.allCases {
 +      let row = entry(options, option.title, #selector(toggle(_:)), option.rawValue)
@@ -1160,6 +1168,16 @@ index b391c1f..b70a2ec 100644
 +    guard let store = ProPrompts.shared.store else { return }
 +    ProCompare.open(store)
 +  }
++  @objc private func playLink() { ProLinks.play() }
++
++  @objc private func renewLinks() {
++    ProToast.show("yt-dlp wird geprüft …", time: 0)
++    ProLinks.shared.renew { trouble in
++      ProToast.hide()
++      ProToast.show(trouble?.localizedDescription ?? "yt-dlp ist aktuell: \(ProLinks.version ?? "")", good: trouble == nil, time: 3)
++    }
++  }
++
 +  @objc private func openGallery() {
 +    let p = PlayerCore.active
 +    if let url = ProImageWindow.active?.current { ProGallery.open(url.deletingLastPathComponent(), player:p, kind:.image); return }
@@ -3284,7 +3302,7 @@ index 9f90d24..2dc932b 100644
    @try {
      tryBlock();
 diff --git a/iina/PlayerCore.swift b/iina/PlayerCore.swift
-index e64bd6f..b08ee6f 100644
+index e64bd6f..55c638f 100644
 --- a/iina/PlayerCore.swift
 +++ b/iina/PlayerCore.swift
 @@ -87,7 +87,7 @@ class PlayerCore: NSObject {
@@ -3368,11 +3386,12 @@ index e64bd6f..b08ee6f 100644
      self.mpv = MPVController(playerCore: self)
      self.mainWindow = MainWindowController(playerCore: self)
      self.miniPlayer = MiniPlayerWindowController(playerCore: self)
-@@ -364,7 +380,12 @@ class PlayerCore: NSObject {
+@@ -364,7 +380,13 @@ class PlayerCore: NSObject {
    @discardableResult
    func openURLs(_ urls: [URL], shouldAutoLoad autoLoad: Bool = true) -> Int? {
      guard !urls.isEmpty else { return 0 }
 -    let urls = Utility.resolveURLs(urls)
++    if ProLinks.shared.hold(urls[0], { [weak self] in self?.openURLs(urls, shouldAutoLoad: autoLoad) }) { return nil }
 +    var urls = Utility.resolveURLs(urls)
 +    // Pictures have their own window, saved pages are only assigned.
 +    let pictures = ProFolder.pictures(urls)
@@ -3382,7 +3401,7 @@ index e64bd6f..b08ee6f 100644
  
      // Handle folder URL (to support mpv shuffle, etc), BD folders and m3u / m3u8 files first.
      // For these cases, mpv will load/build the playlist and notify IINA when it can be retrieved.
-@@ -379,11 +400,21 @@ class PlayerCore: NSObject {
+@@ -379,11 +401,21 @@ class PlayerCore: NSObject {
        }
      }
  
@@ -3405,7 +3424,7 @@ index e64bd6f..b08ee6f 100644
        return 0
      }
  
-@@ -450,6 +481,14 @@ class PlayerCore: NSObject {
+@@ -450,6 +482,14 @@ class PlayerCore: NSObject {
  
    private func openMainWindow(path: String, url: URL, isNetwork: Bool) {
      log("Opening \(path) in main window")
@@ -3420,7 +3439,7 @@ index e64bd6f..b08ee6f 100644
      info.currentURL = url
      info.isNetworkResource = isNetwork
      info.audioTracks = []
-@@ -474,7 +513,10 @@ class PlayerCore: NSObject {
+@@ -474,7 +514,10 @@ class PlayerCore: NSObject {
  
      // If the IINA "Pause" setting is enabled under "When media is opened" then pause mpv playback
      // before loading the file. Otherwise make sure mpv playback is enabled.
@@ -3432,7 +3451,7 @@ index e64bd6f..b08ee6f 100644
      mpv.setFlag(MPVOption.PlaybackControl.pause, pause ? true : false, level: .verbose)
  
      // Normally the display link is started when MainWindowController.windowDidLoad calls initVideo.
-@@ -514,7 +556,15 @@ class PlayerCore: NSObject {
+@@ -514,7 +557,15 @@ class PlayerCore: NSObject {
      // If multiple bindings map to the same key, choose the last one
      var keyBindingsDict: [String: KeyMapping] = [:]
      var orderedKeyList: [String] = []
@@ -3449,7 +3468,16 @@ index e64bd6f..b08ee6f 100644
        if $0.rawKey == "default-bindings" && $0.action.count == 1 && $0.action[0] == "start" {
          Logger.log("Skipping line: \"default-bindings start\"", level: .verbose)
        } else if let kb = filterSectionBindings($0) {
-@@ -570,6 +620,7 @@ class PlayerCore: NSObject {
+@@ -556,7 +607,7 @@ class PlayerCore: NSObject {
+   func startMPV() {
+     // set path for youtube-dl
+     let oldPath = String(cString: getenv("PATH")!)
+-    var path = Utility.exeDirURL.path + ":" + oldPath
++    var path = ProLinks.folder.path + ":" + Utility.exeDirURL.path + ":" + oldPath
+     if let customYtdlPath = Preference.string(for: .ytdlSearchPath), !customYtdlPath.isEmpty {
+       path = customYtdlPath + ":" + path
+     }
+@@ -570,6 +621,7 @@ class PlayerCore: NSObject {
      }
  
      mpv.mpvInit()
@@ -3457,7 +3485,7 @@ index e64bd6f..b08ee6f 100644
      events.emit(.mpvInitialized)
  
      let audioDevice = Preference.string(for: .audioDevice)!
-@@ -617,6 +668,7 @@ class PlayerCore: NSObject {
+@@ -617,6 +669,7 @@ class PlayerCore: NSObject {
      guard !backgroundTaskInUse else { return }
      log("Shutting down")
      savePlayerState()
@@ -3465,7 +3493,7 @@ index e64bd6f..b08ee6f 100644
      mpv.mpvQuit()
    }
  
-@@ -650,6 +702,7 @@ class PlayerCore: NSObject {
+@@ -650,6 +703,7 @@ class PlayerCore: NSObject {
          stopBackgroundTask()
        }
        mpv.removeObservers()
@@ -3473,7 +3501,7 @@ index e64bd6f..b08ee6f 100644
        savePlayerState()
      }
      uninitVideo()
-@@ -676,6 +729,7 @@ class PlayerCore: NSObject {
+@@ -676,6 +730,7 @@ class PlayerCore: NSObject {
    /// 2) On user initiated button actions
    ///
    func switchToMiniPlayer(automatically: Bool = false, showMiniPlayer: Bool = true) {
@@ -3481,7 +3509,7 @@ index e64bd6f..b08ee6f 100644
      log("Switch to mini player, automatically=\(automatically)")
      if !automatically {
        // Toggle manual override
-@@ -854,6 +908,9 @@ class PlayerCore: NSObject {
+@@ -854,6 +909,9 @@ class PlayerCore: NSObject {
    ///     running when the mpv core is shutdown it may call into mpv triggering a crash.
    func stop() {
      guard info.state != .shutDown else { return }
@@ -3491,7 +3519,7 @@ index e64bd6f..b08ee6f 100644
      savePlaybackPosition()
  
      // The player may already be stopped in which case the state must not be set to stopping.
-@@ -980,6 +1037,10 @@ class PlayerCore: NSObject {
+@@ -980,6 +1038,10 @@ class PlayerCore: NSObject {
      }
  
      log("Screenshot requested by user\(keyBinding == nil ? "" : " (rawAction: \(keyBinding!.rawAction))")")
@@ -3502,7 +3530,7 @@ index e64bd6f..b08ee6f 100644
  
      var commandFlags: [String] = []
  
-@@ -1045,14 +1106,15 @@ class PlayerCore: NSObject {
+@@ -1045,14 +1107,15 @@ class PlayerCore: NSObject {
      return FFmpegController.createNSImage(withContentsOf: url)
    }
  
@@ -3520,7 +3548,7 @@ index e64bd6f..b08ee6f 100644
      guard let image = createImage(lastScreenshotURL) else {
        self.sendOSD(.screenshot)
        if !saveToFile {
-@@ -1095,6 +1157,7 @@ class PlayerCore: NSObject {
+@@ -1095,6 +1158,7 @@ class PlayerCore: NSObject {
    /// a second time it sets the B loop point to the timestamp of the current frame, activating looping and causing mpv to seek back to
    /// the A loop point. When the command is invoked again both loop points are cleared (set to zero) and looping stops.
    func abLoop() {
@@ -3528,7 +3556,7 @@ index e64bd6f..b08ee6f 100644
      // may subject to change
      mpv.command(.abLoop)
      syncAbLoop()
-@@ -1448,11 +1511,21 @@ class PlayerCore: NSObject {
+@@ -1448,11 +1512,21 @@ class PlayerCore: NSObject {
    }
  
    func playFileInPlaylist(_ pos: Int) {
@@ -3550,7 +3578,7 @@ index e64bd6f..b08ee6f 100644
      if nextMedia == false && (info.playlist.first?.isPlaying) ?? false {
        seek(absoluteSecond: 0)
      } else {
-@@ -1475,23 +1548,14 @@ class PlayerCore: NSObject {
+@@ -1475,23 +1549,14 @@ class PlayerCore: NSObject {
      return chapter
    }
  
@@ -3581,7 +3609,7 @@ index e64bd6f..b08ee6f 100644
    }
  
    func setCrop(fromFilter filter: MPVFilter) {
-@@ -1523,45 +1587,16 @@ class PlayerCore: NSObject {
+@@ -1523,45 +1588,16 @@ class PlayerCore: NSObject {
    /// This method will prompt the user to change IINA's video preferences if hardware decoding is set to `auto`.
    /// - Parameter filter: The filter to add.
    /// - Returns: `true` if the filter was successfully added, `false` otherwise.
@@ -3634,7 +3662,7 @@ index e64bd6f..b08ee6f 100644
      if !result {
        log("Failed to add video filter \(filter)", level: .warning)
      } else {
-@@ -1888,6 +1923,13 @@ class PlayerCore: NSObject {
+@@ -1888,6 +1924,13 @@ class PlayerCore: NSObject {
    func fileStarted(path: String) {
      guard info.state.active else { return }
      log("File started")
@@ -3648,7 +3676,7 @@ index e64bd6f..b08ee6f 100644
      info.justStartedFile = true
      info.disableOSDForFileLoading = true
      currentMediaIsAudio = .unknown
-@@ -1941,7 +1983,6 @@ class PlayerCore: NSObject {
+@@ -1941,7 +1984,6 @@ class PlayerCore: NSObject {
            try checkTicket(currentTicket)
            setTrack(1, forType: .sub)
          }
@@ -3656,7 +3684,7 @@ index e64bd6f..b08ee6f 100644
        } catch TicketExpiredError.ticketExpired {
          log("Background task stopping due to ticket expiration")
        } catch let err {
-@@ -2036,12 +2077,31 @@ class PlayerCore: NSObject {
+@@ -2036,12 +2078,31 @@ class PlayerCore: NSObject {
          AppDelegate.shared.noteNewRecentDocumentURL(url)
        }
      }
@@ -3689,7 +3717,7 @@ index e64bd6f..b08ee6f 100644
      // if receive end-file when loading file, might be error
      // wait for idle
      if info.state == .loading || info.state == .starting {
-@@ -2060,12 +2120,14 @@ class PlayerCore: NSObject {
+@@ -2060,12 +2121,14 @@ class PlayerCore: NSObject {
  
    func aidChanged() {
      guard info.state.active else { return }
@@ -3705,7 +3733,22 @@ index e64bd6f..b08ee6f 100644
    }
  
    func chapterChanged() {
-@@ -2134,6 +2196,7 @@ class PlayerCore: NSObject {
+@@ -2114,9 +2177,13 @@ class PlayerCore: NSObject {
+ 
+   func idleActiveChanged() {
+     if receivedEndFileWhileLoading && info.state == .starting {
++      let link = info.isNetworkResource ? info.currentURL : nil
+       DispatchQueue.main.async { [unowned self] in
+         currentController.close()
+-        if AppDelegate.shared.openURLWindow.window?.isVisible == true {
++        if let link = link, Preference.bool(for: .ytdlEnabled) {
++          AppDelegate.shared.openURLWindow.close()
++          ProLinks.shared.explain(link) { [weak self] in self?.openURL(link) }
++        } else if AppDelegate.shared.openURLWindow.window?.isVisible == true {
+           AppDelegate.shared.openURLWindow.failedToLoadURL()
+         } else {
+           Utility.showAlert("error_open")
+@@ -2134,6 +2201,7 @@ class PlayerCore: NSObject {
        }
      }
      if info.state != .loading {
@@ -3713,7 +3756,7 @@ index e64bd6f..b08ee6f 100644
        log("Playback has stopped")
        info.state = .idle
        postNotification(.iinaPlayerStopped)
-@@ -2175,6 +2238,7 @@ class PlayerCore: NSObject {
+@@ -2175,6 +2243,7 @@ class PlayerCore: NSObject {
        } else {
          mainWindow.videoView.displayActive()
        }
@@ -3721,7 +3764,7 @@ index e64bd6f..b08ee6f 100644
      }
      if Preference.bool(for: .alwaysFloatOnTop) {
        mainWindow.setWindowFloatingOnTop(!paused)
-@@ -2189,7 +2253,8 @@ class PlayerCore: NSObject {
+@@ -2189,7 +2258,8 @@ class PlayerCore: NSObject {
      // restart even while paused. See issue #5337.
      syncUI(.time)
      reloadSavedIINAfilters()
@@ -3731,7 +3774,7 @@ index e64bd6f..b08ee6f 100644
      // The new video's size is guaranteed to be available. Reset the flags used for window resizing.
      // We can't put this in MPV_EVENT_VIDEO_RECONFIG because it can be emitted with the old video's size
      // after switching to a new video.
-@@ -2207,6 +2272,8 @@ class PlayerCore: NSObject {
+@@ -2207,6 +2277,8 @@ class PlayerCore: NSObject {
      // No need to refresh if playback is being stopped. Must not attempt to refresh if mpv is
      // terminating as accessing mpv once shutdown has been initiated can trigger a crash.
      guard info.state.active else { return }
@@ -3740,7 +3783,7 @@ index e64bd6f..b08ee6f 100644
      mainWindow.videoView.refreshEdrMode()
    }
  
-@@ -2319,9 +2386,10 @@ class PlayerCore: NSObject {
+@@ -2319,9 +2391,10 @@ class PlayerCore: NSObject {
  
    func vidChanged() {
      guard info.state.active else { return }
@@ -3752,7 +3795,7 @@ index e64bd6f..b08ee6f 100644
    }
  
    func windowScaleChanged() {
-@@ -2476,11 +2544,14 @@ class PlayerCore: NSObject {
+@@ -2476,11 +2549,14 @@ class PlayerCore: NSObject {
        AppDelegate.shared.openURLWindow.close()
      }
      if info.state == .loaded {
@@ -3768,7 +3811,7 @@ index e64bd6f..b08ee6f 100644
          mainWindow.toggleWindowFullScreen()
        }
      }
-@@ -2498,6 +2569,7 @@ class PlayerCore: NSObject {
+@@ -2498,6 +2574,7 @@ class PlayerCore: NSObject {
  
    @objc func syncUITime() {
      syncUI(.time)
@@ -3776,7 +3819,7 @@ index e64bd6f..b08ee6f 100644
    }
    
    func syncUI(_ options: [SyncUIOption]) {
-@@ -2699,6 +2771,8 @@ class PlayerCore: NSObject {
+@@ -2699,6 +2776,8 @@ class PlayerCore: NSObject {
          track.demuxChannels = mpv.getString(MPVProperty.trackListNDemuxChannels(index))
          track.demuxSamplerate = mpv.getInt(MPVProperty.trackListNDemuxSamplerate(index))
  
@@ -3785,7 +3828,7 @@ index e64bd6f..b08ee6f 100644
          // add to lists
          switch track.type {
          case .audio:
-@@ -2876,7 +2950,8 @@ class PlayerCore: NSObject {
+@@ -2876,7 +2955,8 @@ class PlayerCore: NSObject {
        switch label {
        case Constants.FilterName.crop:
          info.cropFilter = filter
@@ -3795,7 +3838,7 @@ index e64bd6f..b08ee6f 100644
        case Constants.FilterName.flip:
          info.flipFilter = filter
        case Constants.FilterName.mirror:
-@@ -2976,3 +3051,98 @@ extension PlayerCore: FFmpegControllerDelegate {
+@@ -2976,3 +3056,98 @@ extension PlayerCore: FFmpegControllerDelegate {
      }
    }
  }
