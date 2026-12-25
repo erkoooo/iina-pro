@@ -89,6 +89,8 @@ for gone in ['Vom letzten übernehmen', 'ProPromptWindow', 'proHover', 'ProPromp
     assert gone not in allSwift, gone
 assert 'SecItem' not in new and 'Keychain' not in new
 project = (src/'iina.xcodeproj/project.pbxproj').read_text()
+made = re.findall(r'(?m)^\t\t([0-9A-F]{24}) /\* [^\n]*\{isa = ', project)
+assert len(made) == len(set(made)), [i for i in set(made) if made.count(i) > 1]
 for name in sorted(p.stem for p in (src/'iina').glob('Pro*.swift')):
     assert project.count(name + '.swift in Sources */') == 2, name
 assert 'addPrompt' in (src/'iina/Info.plist').read_text() and 'func addPrompt(' in app

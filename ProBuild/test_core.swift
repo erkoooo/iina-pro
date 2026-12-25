@@ -244,7 +244,7 @@ func movies(_ raster: URL, _ media: URL, _ work: URL) throws {
     let clip = try copy("one.mp4", "a.mp4")
     let built = try store.build(file("1 Video.html"))
     try store.link(built, to: [clip])
-    check(store.find(clip)?.id == built.id && store.find(clip)?.used == "2 Bilder, 1 Video", "zugewiesen: \(store.find(clip)?.used ?? "")")
+    check(store.find(clip)?.id == built.id && store.find(clip)?.used == "2 images, 1 video", "zugewiesen: \(store.find(clip)?.used ?? "")")
     store = try ProStore(root: root, temp: temp)
     guard let page = store.find(clip) else { fail("nach Neustart noch da"); return }
     check(page.prompt == wanted && page.items.count == html.media.count && html.media.count == 5, "nach Neustart unverändert \(page.items.count) \(html.media.count)")

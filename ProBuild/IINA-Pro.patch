@@ -49,7 +49,7 @@ index 6a19a57..6cddabb 100644
 -SWIFT_OBJC_BRIDGING_HEADER = $(TARGET_NAME)/$(TARGET_NAME)-Bridging-Header.h
 +SWIFT_OBJC_BRIDGING_HEADER = $(TARGET_NAME)/ProBridge.h
 diff --git a/iina.xcodeproj/project.pbxproj b/iina.xcodeproj/project.pbxproj
-index 0172cd5..129ef6e 100644
+index 0172cd5..87e61f7 100644
 --- a/iina.xcodeproj/project.pbxproj
 +++ b/iina.xcodeproj/project.pbxproj
 @@ -213,6 +213,32 @@
@@ -74,7 +74,7 @@ index 0172cd5..129ef6e 100644
 +		CB7A053A289C0D285FC1869A /* ProFine.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF85CECAEB3482C4AC725911 /* ProFine.swift */; };
 +		CB7A053A289C0D285FC1869B /* ProIntro.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF85CECAEB3482C4AC725912 /* ProIntro.swift */; };
 +		CB7A053A289C0D285FC1869C /* ProTags.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF85CECAEB3482C4AC725913 /* ProTags.swift */; };
-+		CB7A053A289C0D285FC1869D /* ProSort.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF85CECAEB3482C4AC725914 /* ProSort.swift */; };
++		CB7A053A289C0D285FC1F0A1 /* ProSort.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF85CECAEB3482C4AC72F0A2 /* ProSort.swift */; };
 +		CB7A053A289C0D285FC1869D /* ProLinks.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF85CECAEB3482C4AC725914 /* ProLinks.swift */; };
 +		CBBA39FBE8AD420DE3449297 /* ProMagic.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7DBD7F41D727F68B99F466EF /* ProMagic.swift */; };
 +		A9AC30C431931BDD3C335CB2 /* ProLens.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4621E1F4911CE70366D8E1A4 /* ProLens.swift */; };
@@ -115,7 +115,7 @@ index 0172cd5..129ef6e 100644
 +		CF85CECAEB3482C4AC725911 /* ProFine.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ProFine.swift; sourceTree = "<group>"; };
 +		CF85CECAEB3482C4AC725912 /* ProIntro.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ProIntro.swift; sourceTree = "<group>"; };
 +		CF85CECAEB3482C4AC725913 /* ProTags.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ProTags.swift; sourceTree = "<group>"; };
-+		CF85CECAEB3482C4AC725914 /* ProSort.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ProSort.swift; sourceTree = "<group>"; };
++		CF85CECAEB3482C4AC72F0A2 /* ProSort.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ProSort.swift; sourceTree = "<group>"; };
 +		CF85CECAEB3482C4AC725914 /* ProLinks.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ProLinks.swift; sourceTree = "<group>"; };
 +		7DBD7F41D727F68B99F466EF /* ProMagic.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ProMagic.swift; sourceTree = "<group>"; };
 +		4621E1F4911CE70366D8E1A4 /* ProLens.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ProLens.swift; sourceTree = "<group>"; };
@@ -164,7 +164,7 @@ index 0172cd5..129ef6e 100644
 +				CF85CECAEB3482C4AC725911 /* ProFine.swift */,
 +				CF85CECAEB3482C4AC725912 /* ProIntro.swift */,
 +				CF85CECAEB3482C4AC725913 /* ProTags.swift */,
-+				CF85CECAEB3482C4AC725914 /* ProSort.swift */,
++				CF85CECAEB3482C4AC72F0A2 /* ProSort.swift */,
 +				CF85CECAEB3482C4AC725914 /* ProLinks.swift */,
 +				7DBD7F41D727F68B99F466EF /* ProMagic.swift */,
 +				4621E1F4911CE70366D8E1A4 /* ProLens.swift */,
@@ -205,7 +205,7 @@ index 0172cd5..129ef6e 100644
 +				CB7A053A289C0D285FC1869A /* ProFine.swift in Sources */,
 +				CB7A053A289C0D285FC1869B /* ProIntro.swift in Sources */,
 +				CB7A053A289C0D285FC1869C /* ProTags.swift in Sources */,
-+				CB7A053A289C0D285FC1869D /* ProSort.swift in Sources */,
++				CB7A053A289C0D285FC1F0A1 /* ProSort.swift in Sources */,
 +				CB7A053A289C0D285FC1869D /* ProLinks.swift in Sources */,
 +				CBBA39FBE8AD420DE3449297 /* ProMagic.swift in Sources */,
 +				A9AC30C431931BDD3C335CB2 /* ProLens.swift in Sources */,
