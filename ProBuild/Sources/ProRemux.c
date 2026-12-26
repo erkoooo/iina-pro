@@ -144,7 +144,7 @@ static int prepare(Job *j, const char *source, const char *target, int sound) {
   j->sound = wanted ? sound : av_find_best_stream(j->in, AVMEDIA_TYPE_AUDIO, -1, j->picture, NULL, 0);
   for (unsigned i = 0; i < j->in->nb_streams; i++) if ((int)i != j->picture && (int)i != j->sound) j->in->streams[i]->discard = AVDISCARD_ALL;
 
-  if ((bad = avformat_alloc_output_context2(&j->out, NULL, "mov", target)) < 0) return bad;
+  if ((bad = avformat_alloc_output_context2(&j->out, NULL, strlen(target) > 4 && !strcmp(target + strlen(target) - 4, ".mp4") ? "mp4" : "mov", target)) < 0) return bad;
   if (!(j->film = avformat_new_stream(j->out, NULL))) return AVERROR(ENOMEM);
   if ((bad = avcodec_parameters_copy(j->film->codecpar, video->codecpar)) < 0) return bad;
   // Apple only takes HEVC with this name.
@@ -235,6 +235,21 @@ int pro_remux(const char *source, const char *target, int sound, int (*tick)(voi
   if (j.out) { if (j.out->pb) avio_closep(&j.out->pb); avformat_free_context(j.out); }
   avformat_close_input(&j.in);
   return result;
+}
+
+int pro_can_repack(const char *source) {
+  AVFormatContext *in = NULL;
+  int bad = avformat_open_input(&in, source, NULL, NULL), sounds = 0;
+  if (bad < 0) return bad;
+  if ((bad = avformat_find_stream_info(in, NULL)) >= 0) {
+    const int picture = av_find_best_stream(in, AVMEDIA_TYPE_VIDEO, -1, -1, NULL, 0);
+    bad = picture >= 0 && knows_picture(in->streams[picture]->codecpar->codec_id) ? 0 : 1;
+    for (unsigned i = 0; i < in->nb_streams; i++) if (in->streams[i]->codecpar->codec_type == AVMEDIA_TYPE_AUDIO) {
+      if (++sounds > 1 || !knows_sound(in->streams[i]->codecpar->codec_id)) bad = 1;
+    }
+  }
+  avformat_close_input(&in);
+  return bad;
 }
 
 // MARK: - The last picture

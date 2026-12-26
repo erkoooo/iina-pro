@@ -253,6 +253,8 @@ final class ProBarView: NSView {
     var length = 0.0
     var a = 0.0
     var b = 0.0
+    /// Scenes that were marked with K.
+    var keeps = [ProSpan]()
     var count = ""
     var seconds = ""
     var music = false
@@ -406,6 +408,11 @@ final class ProBarView: NSView {
       ProGlass.text("−" + ProGlass.time(rest), NSRect(x: plan.time.end, y: 0, width: edge - plan.time.end, height: bounds.height), font, white, .right, .byClipping)
     }
     if state.length > 0 {
+      NSColor(pro: dark ? 0x3DDC84 : 0x1FBF63).setFill()
+      for one in state.keeps {
+        let from = r.minX + r.width * CGFloat(min(1, one.a / state.length)), to = r.minX + r.width * CGFloat(min(1, one.b / state.length))
+        NSBezierPath(roundedRect: NSRect(x: from, y: y - 4, width: max(3, to - from), height: 8), xRadius: 2.5, yRadius: 2.5).fill()
+      }
       for (value, name) in [(state.a, "A"), (state.b, "B")] where value > 0 {
         let x = r.minX + r.width * CGFloat(min(1, value / state.length))
         let flag = NSBezierPath(roundedRect: NSRect(x: x - 6, y: 2.5, width: 12, height: 10), xRadius: 3, yRadius: 3)

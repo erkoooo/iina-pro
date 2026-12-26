@@ -105,7 +105,7 @@ enum ProFollow {
         var trail = ProTrail(step: step)
         trail.places = ProTracker.way(seen, person, people.filter { $0.boxes != person.boxes }, step: step, width: min(1, trail.shape / Double(ratio)))
         p.magic.change { $0.trail = trail }
-        p.magic.tell("Follow: ⌘E saves it upright")
+        p.magic.tell("Follow: “Save with Effects” saves it upright")
       }
       if here.count < 2 { take(best); return }
       p.pause()

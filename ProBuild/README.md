@@ -1,4 +1,4 @@
-# IINA Pro 1.5.2
+# IINA Pro 1.5.3
 
 Basis: IINA 1.4.1 mit dem Patch `IINA-Pro.patch` und den Dateien in `Sources`. Gebaut wird von Hand über „Actions → IINA Pro“ oder beim Ändern von `bauen.txt` im Zweig `iina-pro-1.5`. Die Zweige älterer Fassungen bleiben unverändert.
 
@@ -15,7 +15,7 @@ Alles steht im Menü „IINA Pro“ und im Rechtsklick auf die Leiste. Jeder Ein
 - **3D View** schätzt bei einem angehaltenen Video oder einem Bild, was vorne und was hinten ist. Das Bild folgt dann ein wenig der Maus.
 - **Save as 4K** malt jedes Bild mit einem Netz neu (Real-ESRGAN, `ProFine.swift`, ab macOS 13). Dasselbe Netz arbeitet bei „Sharper 4K“, sobald das Video angehalten ist. Bei langen Videos fragt die App, ob es schneller ohne Netz gehen soll.
 - **Before – After** zieht eine Linie durch das Bild: links ohne Effekte, rechts mit.
-- ⌘E speichert, was man sieht: Look, Butterweich, Folgen, Zuschnitt, Spiegelung und Drehung. Ohne A und B das ganze Video. Bis 2560 Pixel als H.264, darüber als HEVC.
+- „Save with Effects“ (IINA Pro → Picture) speichert, was man sieht: Look, Smooth Playback, Follow, Zuschnitt, Spiegelung und Drehung. Ohne A und B das ganze Video. Bis 2560 Pixel als H.264, darüber als HEVC. ⌘E nimmt nie einen Effekt mit.
 
 **Window**
 
@@ -32,6 +32,13 @@ Alles steht im Menü „IINA Pro“ und im Rechtsklick auf die Leiste. Jeder Ein
 Mit gedrückter ⌥-Taste steht im Menü „Picture“ zusätzlich **Measurements …**: fünf Sekunden messen, wie viele Bilder gezeigt und gerechnet werden und wie lange der Grafikchip braucht.
 
 Drei trainierte Netze liegen in der App und arbeiten ohne Internet: Robust Video Matting (GPL 3.0) für das Hologramm, Depth Anything V2 Small in der Fassung von Apple (Apache 2.0) für den 3D-Blick und „realesr-general-wdn-x4v3“ von Real-ESRGAN (BSD 3-Clause, `netz/LICENSE-Real-ESRGAN.txt`) für 4K. Die ersten beiden lädt `build.sh` und vergleicht ihre Prüfsummen, das dritte liegt fertig umgewandelt in `netz` (`netz.py`). „Sharper 4K“ rechnet nach AMD FidelityFX Super Resolution 1.0 (MIT). Die Testvideos `gehen`, `frau` und `laden` in `effekte` und die Bilder in `lab/bilder` stammen aus den „sample-videos“ von Intel (CC BY 4.0), gekürzt.
+
+**Keep** (`ProKeep.swift`, `ProExact.swift`, `ProBoxes.swift`)
+
+- K gedrückt halten, solange eine gute Szene läuft. Loslassen beendet sie. Beim nächsten Mal kommt eine Szene dazu, auch weiter vorne oder im nächsten Video. ⇧K nimmt genauso etwas weg, ⌘Z macht den letzten Schritt rückgängig. Die Zeitleiste zeigt alles in Grün.
+- ⌘E klebt die Szenen in der Reihenfolge des Videos zusammen und legt „Name – Keep“ auf den Schreibtisch. Danach sind die Markierungen weg, ⌘Z holt sie zurück. Wer nach der letzten Szene A und B setzt, speichert A/B.
+- Keine Konvertierung: In MP4 und MOV werden die Bilder und Töne Byte für Byte kopiert. Vor einem Schnitt liegen die Bilder seit dem letzten Vollbild mit in der Datei, die Schnittliste (`elst`) blendet sie aus. Bei Keep wird ein Vollbild genommen, das höchstens drei Bilder entfernt ist, dann ist nichts versteckt. A und B sind immer genau.
+- MKV, TS und MP4 in vielen Stücken werden vorher umgepackt, auch das ist nur Kopieren. WebM und Filme mit Tönen, die macOS nicht kennt, bleiben in ihrem Format und beginnen am Vollbild davor.
 
 **Quick Sort** (IINA Pro → Quick Sort, `ProSort.swift`)
 
@@ -141,7 +148,7 @@ Prompt-Kasten aus 1.1 (alte Einträge werden beim ersten Start gelöscht), Stand
 
 ## Weiter aus 1.1
 
-⌘E sichert den A/B-Bereich (auch bei Tondateien), ⌘G öffnet die Galerie mit Suche, Filter und „Join Clips“.
+⌘E sichert die Szenen von **Keep** oder den A/B-Bereich (auch bei Tondateien), immer 1:1 kopiert, ⌘G öffnet die Galerie mit Suche, Filter und „Join Clips“.
 
 # Funktionen aus 1.0
 

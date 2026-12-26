@@ -90,10 +90,18 @@ extension ProExact {
     throw NSError(domain: "FFmpeg", code: Int(code))
   }
 
-  /// The best way for each kind of file. Films from other containers with pictures that macOS knows are repacked by the caller first.
-  static func cut(_ source: URL, _ parts: [ProSpan], _ temp: URL, _ goes: @escaping (Double) -> Bool) throws -> URL {
-    if let film = try? ProBoxes(source) { return try film.cut(parts, temp, goes) }
-    if ["wav", "aif", "aiff", "flac"].contains(source.pathExtension.lowercased()), let made = try? samples(source, parts, temp, goes) { return made }
+  /// The best way for each kind of file.
+  static func cut(_ source: URL, _ parts: [ProSpan], near: Bool, _ temp: URL, _ goes: @escaping (Double) -> Bool) throws -> URL {
+    if let film = try? ProBoxes(source) { return try film.cut(parts, near: near, temp, goes) }
+    let own = source.pathExtension.lowercased()
+    if ["wav", "aif", "aiff", "flac"].contains(own), let made = try? samples(source, parts, temp, goes) { return made }
+    guard goes(0) else { throw CocoaError(.userCancelled) }
+    // MKV and films in many pieces are repacked first, that copies everything too. Not if a sound would have to be changed for it.
+    if pro_can_repack(source.path) == 0 {
+      let middle = temp.appendingPathExtension("whole." + (own == "mov" ? "mov" : "mp4"))
+      defer { try? FileManager.default.removeItem(at: middle) }
+      if pro_remux(source.path, middle.path, -1, nil, nil) == 0, let film = try? ProBoxes(middle) { return try film.cut(parts, near: near, temp, goes) }
+    }
     guard goes(0) else { throw CocoaError(.userCancelled) }
     return try copied(source, parts, temp, goes)
   }

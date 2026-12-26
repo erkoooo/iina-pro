@@ -1799,24 +1799,25 @@ final class ProProgress: NSObject, NSWindowDelegate {
 }
 
 extension ProProgress {
-  /// ⌘E: the part between A and B of the active video as a new file on the desktop.
+  /// ⌘E: the scenes that were held with K, or the part between A and B, as a new file on the desktop. Always the original, copied and without any effect.
   static func exportLoop() {
     guard ProImageWindow.active == nil else { NSSound.beep(); return }
     let p = PlayerCore.active
     guard ProFiles.source(p) != nil, let url = p.info.currentURL else { NSSound.beep(); return }
-    // With an effect the film is saved the way it is seen, without A and B all of it.
-    if p.magic.wish.shapesFilm { ProRender.save(p, four: false); return }
-    let a = p.abLoopA, b = p.abLoopB
-    guard a > 0, b > 0 else {
-      p.sendOSD(.custom("Set A and B with the L key first"))
+    p.keep.stop()
+    let a = p.abLoopA, b = p.abLoopB, scenes = p.keep.parts, keeps = !scenes.isEmpty && !p.keep.isOlder(than: a, b)
+    guard keeps || a > 0 && b > 0 else {
+      p.sendOSD(.custom("Hold K for the good scenes, or set A and B with L"))
       return
     }
+    let parts = keeps ? scenes : [ProSpan(a: min(a, b), b: max(a, b))]
+    guard ProExact.total(parts) >= 0.1 else { p.sendOSD(.custom(ProMovieError.tooShort.localizedDescription)); return }
     do {
-      let part = try ProMovie.segment(url, from: a, to: b)
-      let job = try ProJob(part, edit: nil, stem: url.deletingPathExtension().lastPathComponent + " – AB", folder: desktop())
-      run("Export A/B Range", job)
-    } catch ProMovieError.tooShort {
-      p.sendOSD(.custom(ProMovieError.tooShort.localizedDescription))
+      let job = ProCutJob(url, parts, near: keeps, stem: url.deletingPathExtension().lastPathComponent + (keeps ? " – Keep" : " – AB"), folder: try desktop())
+      run(keeps ? "Save Kept Scenes" : "Save A/B Range", job) { [weak p] file in
+        // The scenes are done. ⌘Z brings the marks back.
+        if file != nil, keeps { p?.keep.clear(url.path) }
+      }
     } catch { ProMedia.notify(error.localizedDescription) }
   }
 }

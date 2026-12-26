@@ -1,6 +1,8 @@
 # Cuts without encoding: the files go into the log, so that every single picture can be compared outside.
 S=../Sources; mkdir -p /tmp/ex; cat > /tmp/ex/main.swift <<'M'
 import AVFoundation
+func pro_can_repack(_ a: String) -> Int32 { -1 }
+func pro_remux(_ a: String, _ b: String?, _ c: Int32, _ t: ((UnsafeMutableRawPointer?, Double) -> Int32)?, _ x: UnsafeMutableRawPointer?) -> Int32 { -1 }
 func pro_cut(_ a: String, _ b: String, _ c: [Double], _ n: Int32, _ t: (UnsafeMutableRawPointer?, Double) -> Int32, _ x: UnsafeMutableRawPointer) -> Int32 { -1 }
 let out = URL(fileURLWithPath: "/tmp/ex")
 let few = [ProSpan(a: 1.234, b: 2.5), ProSpan(a: 4.02, b: 4.3), ProSpan(a: 6.05, b: 8.11)]
@@ -32,7 +34,7 @@ for name in CommandLine.arguments.dropFirst() {
   print("==", url.lastPathComponent); info(url)
   let old = pictures(url)
   do {
-    let t0 = Date(), made = try ProExact.cut(url, few, out.appendingPathComponent("neu-" + stem), { _ in true })
+    let t0 = Date(), made = try ProExact.cut(url, few, near: true, out.appendingPathComponent("neu-" + stem), { _ in true })
     print("   neu:", made.lastPathComponent, String(format: "%.3f s", Date().timeIntervalSince(t0)), (try? FileManager.default.attributesOfItem(atPath: made.path)[.size]) ?? 0); info(made)
     let new = pictures(made); var places = new.map { h in old.firstIndex(of: h) ?? -1 }
     var line = ""; while let f = places.first { var n = 1; while n < places.count, places[n] == f + n, f >= 0 { n += 1 }; line += f < 0 ? " FREMD" : " \(f)-\(f + n - 1)"; places.removeFirst(n) }
@@ -51,4 +53,3 @@ xcrun swiftc -O -swift-version 5 -target "$(uname -m)-apple-macos12.0" $S/ProExa
 # Once more: the cut film is cut again.
 cp /tmp/ex/neu-a.mp4 /tmp/ex/zwei.mp4; /tmp/ex/tool /tmp/ex/zwei.mp4
 for f in /tmp/ex/neu-ton.wav; do echo "@@BIN $(basename "$f")"; base64 -b 4000 -i "$f"; echo "@@END"; done
-strings -a /dev/null; curl -sfL -m 60 https://iina.io/dylibs/universal/filelist.txt | grep -i avformat; curl -sfL -m 200 -o /tmp/avf "https://iina.io/dylibs/universal/$(curl -sfL -m 60 https://iina.io/dylibs/universal/filelist.txt | grep -m1 -i avformat)" && for m in matroska webm mp3 avi mpegts flac ogg adts wav mov; do strings -a /tmp/avf | grep -qx "$m" && echo "kennt $m"; done; nm -gU /tmp/avf 2>/dev/null | grep -c muxer; nm -a /tmp/avf 2>/dev/null | grep -E "_ff_(matroska|webm|mp3|avi|mpegts|flac|ogg|adts|wav|mov|mp4)_muxer" | awk '{print $NF}' | sort -u | tr '\n' ' '

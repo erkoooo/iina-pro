@@ -471,6 +471,7 @@ final class ProMagicMenu: NSObject, NSMenuDelegate {
       }
       menu.addItem(.separator())
       add(menu, "Before – After", on: p.magic.isHalved, enabled: film && (wish.style != nil || wish.isSmooth)) { p.magic.toggleHalves() }
+      add(menu, "Save with Effects", enabled: film && wish.shapesFilm) { ProRender.save(p, four: false) }
       add(menu, "Save as 4K", enabled: film) { ProRender.save(p, four: true) }
       add(menu, "All Effects Off", enabled: film && !wish.plain) { p.magic.clear() }
       // With the option key held down the numbers are there in every version.

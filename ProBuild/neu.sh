@@ -348,6 +348,25 @@ neu_wechsel() {
     [ $N = 1 ] && { for i in $(seq 1 40); do kill -0 $SP 2>/dev/null || break; sleep 0.5; done; sed -n '/Call graph/,/Total number/p' /tmp/ganz.txt | grep -E "Thread_|^ {4,}.{0,60}[+!:|] +[0-9]{3,} " | cut -c1-170 | head -150; }
     since | grep -iE "Run command|File started|File loaded|Apple plays|Intro|playlist|Setting window frame|File ended" | cut -c1-150 | head -24; closed; done; defaults delete $ID IINAPro.skipIntro 2>/dev/null; fresh
 }
+# K held down keeps a scene, ⌘E puts all of them into one film. Every picture has to be the original.
+neu_keep() {
+  echo "== Neu: Keep"; local C f n R_; xcrun swiftc -O -swift-version 5 vergleich.swift -o /tmp/gleich 2>&1 | grep error:
+  hold_() { ev 'key down "k"'; sleep "$1"; [ -n "${2:-}" ] && shot "$2" 900; ev 'key up "k"'; sleep "${3:-0.4}"; }
+  file_() { for i in $(seq 1 30); do f=$(ls -t "$K"/$1 2>/dev/null | head -1); [ -n "$f" ] && break; sleep 0.5; done; sleep 0.5; echo "$f"; }
+  exakt_() { R_=$(/tmp/gleich "$2" "$3"); echo "$1: $(basename "$3") $R_"; [ -f "$3" ] && grep -q "fremd 0" <<< "$R_" && grep -qE "Unterschied [0-9] %" <<< "$R_" && good "$1: jedes Bild und der Ton sind das Original" || bad "$1: $R_"; }
+  rm -f "$K"/keep* ; C=$(new ../lab/exakt/a.mp4 keep.mp4); opened "$C"; place 300 200 960 540; box keep >/dev/null; type_ L "command down, shift down" 0.4; home; mark
+  hold_ 1.6 keep-1 1.2; hold_ 1.4 "" 1; hold_ 0.9 "" 0.4; t move $((X+480)) $((Y+500)); sleep 0.8; shot keep-leiste 1000; main_; part keep-nah "$X,$((Y+HH-90)),$WW,90" 1400
+  magic Picture "Digicam Look"; type_ e "command down" 2; shot keep-gespeichert 800; f=$(file_ 'keep*Keep.mp4'); exakt_ "drei Szenen, mit Effekt an" "$C" "$f"; magic Picture "Digicam Look"
+  want "nach dem Speichern leer" "$(type_ e "command down" 1; ls "$K" | grep -c '^keep')" 1
+  type_ z "command down" 0.8; home; ev 'key down shift'; ev 'key down "k"'; sleep 1; ev 'key up "k"'; ev 'key up shift'; sleep 0.8; type_ e "command down" 1; f=$(file_ 'keep*Keep 2.mp4'); exakt_ "⌘Z und ein Stück weggenommen" "$C" "$f"
+  # Around the end of the loop
+  key 119 "" 0.2; for n in 1 2 3; do key 123 "" 0.2; done; sleep 0.6; hold_ 0.1 "" 0.6; home; closed; fresh
+  C=$(new ../lab/exakt/a.mp4 keepab.mp4); opened "$C"; box keepab >/dev/null; home; sleep 1; type_ l "" 1.8; type_ l "" 0.6; magic Picture "Digicam Look"; type_ e "command down" 1; f=$(file_ 'keepab*AB.mp4'); exakt_ "A/B mit Effekt an" "$C" "$f"; closed; fresh
+  for n in lang.mkv vp9.webm ton.mp3 ton.flac ton.wav; do [ -f "formate/$n" ] && f="formate/$n" || f="testmedia/$n"; [ -f "$f" ] || { echo "ohne $n"; continue; }; rm -f "$K"/andere*; C="$W/andere-${n%.*}.${n##*.}"; cp "$f" "$C"; opened "$C"; key 115 "" 0.3; hold_ 0.8 "" 0.5; hold_ 0.7 "" 0.3; type_ e "command down" 1; f=$(file_ 'andere*Keep*'); [ -s "$f" ] && good "$n: $(basename "$f") $(t info "$f" 2>/dev/null | tr '\n' ' ')" || bad "$n: keine Datei"; since | grep -iE "error|fail" | cut -c1-160 | tail -3
+    [ -s "$f" ] && { closed; mark; open -a "$APP" "$f"; sleep 2.5; since | grep -oE "Duration: .*|plays this file.*|Apple bleibt.*|mpv plays.*" | head -3; shot "keep-${n##*.}" 500; }; closed; done; fresh
+  # Goes on in the next film
+  mkdir -p "$W/zwei"; cp lab/exakt/a.mp4 "$W/zwei/z1.mp4"; cp lab/exakt/c.mov "$W/zwei/z2.mov"; open -a "$APP" "$W/zwei/z1.mp4" "$W/zwei/z2.mov"; sleep 3; key 119 "" 0.1; for n in 1; do key 123 "" 0.3; done; hold_ 7 keep-weiter 0.5; type_ e "command down" 1; f=$(file_ 'z2*Keep*'); [ -n "$f" ] && exakt_ "im nächsten Film weiter" "$W/zwei/z2.mov" "$f"; key 123 "command down" 2; type_ e "command down" 1; f=$(file_ 'z1*Keep*'); [ -n "$f" ] && exakt_ "bis zum Ende des ersten" "$W/zwei/z1.mp4" "$f" || bad "im ersten Film fehlt die Szene"; closed; fresh; ls "$K" | tr '\n' ' '
+}
 # Every round of a loop begins behind the intro too, but whoever goes back to 0 sees it.
 neu_runde() {
   echo "== Neu: Intro in der Schleife"
@@ -393,4 +412,4 @@ neu_rennen() {
     type_ w "command down" 0.8
   done; fresh
 }
-case "$TITLE" in *"[nur"*) for i in bedienung schnitt roehre liste tasten ende rennen last tags intro links kasten bild diashow rechnung runde sort name sprache wechsel; do case "$TITLE" in *"[nur $i]"*) neu_$i;; esac; done;; *) neu_bedienung; neu_schnitt; neu_roehre; neu_liste; neu_tasten; neu_ende; neu_rennen; neu_last; neu_tags; neu_intro; neu_links; neu_kasten; neu_bild; neu_diashow;; esac
+case "$TITLE" in *"[nur"*) for i in bedienung schnitt roehre liste tasten ende rennen last tags intro links kasten bild diashow rechnung runde sort name sprache wechsel keep; do case "$TITLE" in *"[nur $i]"*) neu_$i;; esac; done;; *) neu_bedienung; neu_schnitt; neu_roehre; neu_liste; neu_tasten; neu_ende; neu_rennen; neu_last; neu_tags; neu_intro; neu_links; neu_kasten; neu_bild; neu_diashow;; esac

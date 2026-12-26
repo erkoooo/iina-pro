@@ -254,7 +254,7 @@ final class ProFilmJob: ProMovieTask {
 // MARK: - From the menu
 
 enum ProRender {
-  /// ⌘E and „Als 4K speichern“: the part between A and B, or the whole film, exactly as it is seen.
+  /// "Save with Effects" and "Save as 4K": the part between A and B, or the whole film, exactly as it is seen.
   static func save(_ p: PlayerCore, four: Bool) {
     guard p.info.state.loaded, p.info.vid != 0, let url = p.info.currentURL, url.isFileURL else { NSSound.beep(); return }
     var plan = ProFilmJob.Plan(url: url)

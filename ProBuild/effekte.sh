@@ -106,7 +106,7 @@ e_clips() {
   opened "$(fx kreis.mp4 schleife)"; mark; magic Clips "Seamless Loop" 12; since | grep -o "ab-loop-[ab]=[0-9.]*" | tr '\n' ' '; shot c-schleife 700; closed
   echo "== 1.5: Folgen"
   clear_; opened "$(fx gehen.mp4 folgen)"; place 260 140 768 432; box folgen >/dev/null; type_ L "command down, shift down" 0.3; mark; magic Clips Follow 3; shot c-sucht 700; for i in $(seq 1 60); do sleep 2; [ -n "$(ticks Clips)" ] && break; done; want "Haken bei Folgen" "$(ticks Clips)" "Follow"; main_; echo "Fenster $X $Y $WW $HH"
-  for i in 1 2 3; do shot "c-folgen-$i" 600; sleep 1; done; type_ e "command down" 2; shot c-speichern 700; saved_ 'folgen*.mp4' 60; magic Clips Follow 1.5; main_; echo "Fenster danach $X $Y $WW $HH"; closed
+  for i in 1 2 3; do shot "c-folgen-$i" 600; sleep 1; done; magic Picture "Save with Effects" 2; shot c-speichern 700; saved_ 'folgen*.mp4' 60; magic Clips Follow 1.5; main_; echo "Fenster danach $X $Y $WW $HH"; closed
   echo "-- mehrere Personen"; still_ true; opened "$(fx zwei.mp4 wahl)"; place 260 140 768 432; box wahl >/dev/null; key 124 "" 1; magic Clips Follow 3; for i in $(seq 1 60); do sleep 2; t wins "IINA Pro" | grep -q "Follow" || break; done; sleep 1; shot c-wahl 1000; t move $((X+WW*58/100)) $((Y+HH*65/100)); sleep 0.8; shot c-zeigt 1000
   t click $((X+WW*58/100)) $((Y+HH*65/100)); sleep 2.5; shot c-gewaehlt 1000; want "eine Person gewählt" "$(ticks Clips)" "Follow"; closed; still_ false
 }
@@ -122,10 +122,10 @@ e_takt() {
 
 e_sichern() {
   echo "== 1.5: Speichern"
-  clear_; opened "$(fx frau.mp4 sichern)"; box sichern >/dev/null; magic Picture "Digicam Look"; magic Picture "Smooth Playback"; type_ e "command down" 1.5; shot s-laeuft 600; saved_ 'sichern*.mp4'; sleep 4; closed
+  clear_; opened "$(fx frau.mp4 sichern)"; box sichern >/dev/null; magic Picture "Digicam Look"; magic Picture "Smooth Playback"; magic Picture "Save with Effects" 1.5; shot s-laeuft 600; saved_ 'sichern*.mp4'; sleep 4; closed
   opened "$(fx gehen.mp4 vier)"; type_ l "" 0.4; type_ l "" 0.4; key 49 "" 0.3; magic Picture "Save as 4K" 3; shot s-vier 700; saved_ 'vier*4K*.mp4' 180; closed
   # MKV with mpv: repacked first, then drawn
-  opened "$(new h264.mkv s-mkv.mkv)"; magic Picture "TV Look"; type_ e "command down" 2; saved_ 's-mkv*.mp4' 60; ls -la "$K"; closed; fresh
+  opened "$(new h264.mkv s-mkv.mkv)"; magic Picture "TV Look"; magic Picture "Save with Effects" 2; saved_ 's-mkv*.mp4' 60; ls -la "$K"; closed; fresh
 }
 
 case "$TITLE" in *"[nur"*) for i in bild fein merken glatt 3d holo wisch clips takt sichern; do case "$TITLE" in *"[nur $i]"*) e_$i;; esac; done;; *) e_bild; e_fein; e_merken; e_glatt; e_3d; e_holo; e_wisch; e_clips; e_takt; e_sichern;; esac

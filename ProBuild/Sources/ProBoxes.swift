@@ -298,7 +298,7 @@ final class ProBoxes {
   // MARK: Choosing
 
   /// The wanted parts in whole pictures. Seconds on the time line of the film and the same place in the track.
-  private func pieces(_ lead: Track, _ parts: [ProSpan]) -> [(line: ProSpan, from: Int, to: Int, start: Int, length: Int)] {
+  private func pieces(_ lead: Track, _ parts: [ProSpan], near: Bool) -> [(line: ProSpan, from: Int, to: Int, start: Int, length: Int)] {
     var out = [(line: ProSpan, from: Int, to: Int, start: Int, length: Int)]()
     let unit = Double(lead.scale)
     for part in parts {
@@ -312,7 +312,7 @@ final class ProBoxes {
         if hasPicture {
           var first = lead.shown(start), last = lead.shown(max(start, end - max(1, lead.scale / 1000)))
           // A full picture right next to it is taken instead, then nothing hidden is needed.
-          if !lead.isFull(lead.at(first)) {
+          if near, !lead.isFull(lead.at(first)) {
             for d in [-1, 1, -2, 2, -3, 3] where first + d >= 0 && first + d <= last && lead.isFull(lead.at(first + d)) && lead.pts(lead.at(first + d)) >= edit.from { first += d; break }
           }
           last = max(first, last)
@@ -368,8 +368,9 @@ final class ProBoxes {
   // MARK: Writing
 
   /// The new file lies next to `temp` and has the right ending. `goes` hears the progress and says false to stop.
-  func cut(_ parts: [ProSpan], _ temp: URL, _ goes: (Double) -> Bool) throws -> URL {
-    let lead = tracks[0], pieces = self.pieces(lead, parts)
+  /// `near`: a few pictures more or less don't matter if nothing has to be hidden then.
+  func cut(_ parts: [ProSpan], near: Bool, _ temp: URL, _ goes: (Double) -> Bool) throws -> URL {
+    let lead = tracks[0], pieces = self.pieces(lead, parts, near: near)
     guard !pieces.isEmpty else { throw CocoaError(.fileReadCorruptFile) }
     let first = Plan(lead)
     for p in pieces { first.show(p.from, p.to, p.start, p.length) }
