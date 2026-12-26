@@ -70,7 +70,7 @@ enum ProExact {
     let tracks = (pictures.prefix(1) + sounds).compactMap { old -> (AVMovieTrack, AVMutableMovieTrack)? in
       made.addMutableTrack(withMediaType: old.mediaType, copySettingsFrom: old, options: nil).map { (old, $0) }
     }
-    let type = quick && !pictures.isEmpty ? .mov : plain.first { made.isCompatible(withFileType: $0) } ?? .mov
+    let type = quick && !pictures.isEmpty ? .mov : plain.first { made.is(compatibleWithFileType: $0) } ?? .mov
     let file = temp.appendingPathExtension(type == .mp4 ? "mp4" : type == .m4a ? "m4a" : "mov")
     try? FileManager.default.removeItem(at: file)
     made.defaultMediaDataStorage = AVMediaDataStorage(url: file, options: nil)
