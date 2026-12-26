@@ -254,7 +254,7 @@ final class ProBarView: NSView {
     var a = 0.0
     var b = 0.0
     /// Scenes that were marked with K.
-    var keeps = [ProSpan]()
+    var keeps = [ProScene]()
     var count = ""
     var seconds = ""
     var music = false

@@ -1810,7 +1810,7 @@ extension ProProgress {
       p.sendOSD(.custom("Hold K for the good scenes, or set A and B with L"))
       return
     }
-    let parts = keeps ? scenes : [ProSpan(a: min(a, b), b: max(a, b))]
+    let parts = keeps ? scenes : [ProScene(a: min(a, b), b: max(a, b))]
     guard ProExact.total(parts) >= 0.1 else { p.sendOSD(.custom(ProMovieError.tooShort.localizedDescription)); return }
     do {
       let job = ProCutJob(url, parts, near: keeps, stem: url.deletingPathExtension().lastPathComponent + (keeps ? " – Keep" : " – AB"), folder: try desktop())

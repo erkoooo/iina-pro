@@ -5,7 +5,7 @@ func pro_can_repack(_ a: String) -> Int32 { -1 }
 func pro_remux(_ a: String, _ b: String?, _ c: Int32, _ t: ((UnsafeMutableRawPointer?, Double) -> Int32)?, _ x: UnsafeMutableRawPointer?) -> Int32 { -1 }
 func pro_cut(_ a: String, _ b: String, _ c: [Double], _ n: Int32, _ t: (UnsafeMutableRawPointer?, Double) -> Int32, _ x: UnsafeMutableRawPointer) -> Int32 { -1 }
 let out = URL(fileURLWithPath: "/tmp/ex")
-let few = [ProSpan(a: 1.234, b: 2.5), ProSpan(a: 4.02, b: 4.3), ProSpan(a: 6.05, b: 8.11)]
+let few = [ProScene(a: 1.234, b: 2.5), ProScene(a: 4.02, b: 4.3), ProScene(a: 6.05, b: 8.11)]
 func tones(_ url: URL, _ n: Int = 0) -> [Int16] {
   let a = AVURLAsset(url: url), all = a.tracks(withMediaType: .audio); guard all.count > n, let r = try? AVAssetReader(asset: a) else { return [] }
   let o = AVAssetReaderTrackOutput(track: all[n], outputSettings: [AVFormatIDKey: kAudioFormatLinearPCM, AVLinearPCMBitDepthKey: 16, AVLinearPCMIsFloatKey: false, AVLinearPCMIsBigEndianKey: false, AVLinearPCMIsNonInterleaved: false, AVNumberOfChannelsKey: 1, AVSampleRateKey: 48000]); r.add(o); r.startReading(); var out = [Int16]()

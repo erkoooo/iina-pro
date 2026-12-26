@@ -9,7 +9,7 @@ import Cocoa
 
 final class ProKeep {
   /// The scenes of every file since the app was started.
-  private static var all = [String: [ProSpan]]()
+  private static var all = [String: [ProScene]]()
   static func moved(from old: String, to new: String) { if let parts = all.removeValue(forKey: old) { all[new] = parts } }
 
   private struct Hold {
@@ -35,11 +35,11 @@ final class ProKeep {
   private var now: Double { player.mpv.getFlag(MPVProperty.eofReached) ? player.info.videoDuration?.second ?? 0 : player.mpv.getDouble(MPVProperty.timePos) }
 
   /// The scenes of the film that plays.
-  var parts: [ProSpan] { path.flatMap { Self.all[$0] } ?? [] }
+  var parts: [ProScene] { path.flatMap { Self.all[$0] } ?? [] }
   /// The same with the one that is held right now.
-  var shown: [ProSpan] {
+  var shown: [ProScene] {
     guard let h = hold, h.path == path else { return parts }
-    let one = ProSpan(a: h.from, b: max(h.from, h.last))
+    let one = ProScene(a: h.from, b: max(h.from, h.last))
     return h.erases ? ProExact.without(parts, one) : ProExact.tidy(parts + [one])
   }
   /// A and B are newer than the scenes.
@@ -115,7 +115,7 @@ final class ProKeep {
   // MARK: The list
 
   private func put(_ h: Hold) {
-    var one = ProSpan(a: h.from, b: h.last)
+    var one = ProScene(a: h.from, b: h.last)
     // The last pictures of a film go by faster than anybody can look.
     if h.length > 0, h.length - one.b < 0.3, one.length > 0.12 { one.b = h.length }
     guard one.length > 0.02 else { return }
@@ -125,7 +125,7 @@ final class ProKeep {
   }
 
   /// Every change can be undone with ⌘Z.
-  private func change(_ path: String, _ parts: [ProSpan], _ name: String, tell: Bool = false) {
+  private func change(_ path: String, _ parts: [ProScene], _ name: String, tell: Bool = false) {
     let old = Self.all[path] ?? []
     Self.all[path] = parts.isEmpty ? nil : parts
     loop = [player.abLoopA, player.abLoopB]
@@ -155,10 +155,10 @@ final class ProKeep {
 
 /// Copies the parts into a new file.
 final class ProCutJob: ProTask {
-  private let source: URL, parts: [ProSpan], near: Bool, stem: String, folder: URL, lock = NSLock()
+  private let source: URL, parts: [ProScene], near: Bool, stem: String, folder: URL, lock = NSLock()
   private var stopped = false
 
-  init(_ source: URL, _ parts: [ProSpan], near: Bool, stem: String, folder: URL) {
+  init(_ source: URL, _ parts: [ProScene], near: Bool, stem: String, folder: URL) {
     (self.source, self.parts, self.near, self.stem, self.folder) = (source, parts, near, stem, folder)
   }
 

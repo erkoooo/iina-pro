@@ -8,35 +8,35 @@
 import AVFoundation
 
 /// From a to b, in seconds.
-struct ProSpan: Equatable {
+struct ProScene: Equatable {
   var a: Double, b: Double
   var length: Double { b - a }
 }
 
 enum ProExact {
   /// In the order of the film, and what touches becomes one.
-  static func tidy(_ parts: [ProSpan], length: Double = .infinity) -> [ProSpan] {
-    var out = [ProSpan]()
-    for one in parts.map({ ProSpan(a: max(0, min($0.a, $0.b)), b: min(length, max($0.a, $0.b))) }).filter({ $0.length > 0 }).sorted(by: { $0.a < $1.a }) {
+  static func tidy(_ parts: [ProScene], length: Double = .infinity) -> [ProScene] {
+    var out = [ProScene]()
+    for one in parts.map({ ProScene(a: max(0, min($0.a, $0.b)), b: min(length, max($0.a, $0.b))) }).filter({ $0.length > 0 }).sorted(by: { $0.a < $1.a }) {
       if let last = out.last, one.a <= last.b + 0.001 { out[out.count - 1].b = max(last.b, one.b) } else { out.append(one) }
     }
     return out
   }
 
   /// The same without everything between a and b.
-  static func without(_ parts: [ProSpan], _ gone: ProSpan) -> [ProSpan] {
+  static func without(_ parts: [ProScene], _ gone: ProScene) -> [ProScene] {
     let a = min(gone.a, gone.b), b = max(gone.a, gone.b)
-    return parts.flatMap { [ProSpan(a: $0.a, b: min($0.b, a)), ProSpan(a: max($0.a, b), b: $0.b)] }.filter { $0.length > 0.001 }
+    return parts.flatMap { [ProScene(a: $0.a, b: min($0.b, a)), ProScene(a: max($0.a, b), b: $0.b)] }.filter { $0.length > 0.001 }
   }
 
-  static func total(_ parts: [ProSpan]) -> Double { parts.reduce(0) { $0 + $1.length } }
+  static func total(_ parts: [ProScene]) -> Double { parts.reduce(0) { $0 + $1.length } }
 }
 
 // MARK: - Everything
 
 extension ProExact {
   /// Uncompressed and lossless sounds, exact to the sample. FLAC becomes WAV, its samples stay the same.
-  static func samples(_ source: URL, _ parts: [ProSpan], _ temp: URL, _ goes: (Double) -> Bool) throws -> URL {
+  static func samples(_ source: URL, _ parts: [ProScene], _ temp: URL, _ goes: (Double) -> Bool) throws -> URL {
     let from = try AVAudioFile(forReading: source), format = from.processingFormat, rate = format.sampleRate
     var bits = Int(from.fileFormat.streamDescription.pointee.mBitsPerChannel)
     let flags = from.fileFormat.streamDescription.pointee.mFormatFlags, pcm = from.fileFormat.streamDescription.pointee.mFormatID == kAudioFormatLinearPCM
@@ -67,7 +67,7 @@ extension ProExact {
   }
 
   /// Any other format that the app can play. The new film stays in the same container.
-  static func copied(_ source: URL, _ parts: [ProSpan], _ temp: URL, _ goes: @escaping (Double) -> Bool) throws -> URL {
+  static func copied(_ source: URL, _ parts: [ProScene], _ temp: URL, _ goes: @escaping (Double) -> Bool) throws -> URL {
     final class Listener {
       let ask: (Double) -> Bool
       init(_ ask: @escaping (Double) -> Bool) { self.ask = ask }
@@ -91,7 +91,7 @@ extension ProExact {
   }
 
   /// The best way for each kind of file.
-  static func cut(_ source: URL, _ parts: [ProSpan], near: Bool, _ temp: URL, _ goes: @escaping (Double) -> Bool) throws -> URL {
+  static func cut(_ source: URL, _ parts: [ProScene], near: Bool, _ temp: URL, _ goes: @escaping (Double) -> Bool) throws -> URL {
     if let film = try? ProBoxes(source) { return try film.cut(parts, near: near, temp, goes) }
     let own = source.pathExtension.lowercased()
     if ["wav", "aif", "aiff", "flac"].contains(own), let made = try? samples(source, parts, temp, goes) { return made }

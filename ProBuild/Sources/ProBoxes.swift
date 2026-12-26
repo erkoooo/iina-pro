@@ -298,8 +298,8 @@ final class ProBoxes {
   // MARK: Choosing
 
   /// The wanted parts in whole pictures. Seconds on the time line of the film and the same place in the track.
-  private func pieces(_ lead: Track, _ parts: [ProSpan], near: Bool) -> [(line: ProSpan, from: Int, to: Int, start: Int, length: Int)] {
-    var out = [(line: ProSpan, from: Int, to: Int, start: Int, length: Int)]()
+  private func pieces(_ lead: Track, _ parts: [ProScene], near: Bool) -> [(line: ProScene, from: Int, to: Int, start: Int, length: Int)] {
+    var out = [(line: ProScene, from: Int, to: Int, start: Int, length: Int)]()
     let unit = Double(lead.scale)
     for part in parts {
       var at = 0
@@ -326,12 +326,12 @@ final class ProBoxes {
           from = max(0, lead.shown(start) - (lead.rolls ? 1 : 0))
           to = lead.shown(end - 1)
         }
-        let line = ProSpan(a: Double(at + start - edit.from) / unit, b: Double(at + end - edit.from) / unit)
+        let line = ProScene(a: Double(at + start - edit.from) / unit, b: Double(at + end - edit.from) / unit)
         // Two parts that meet in the same picture don't show it twice.
         if let old = out.last, line.a < old.line.b - 0.000001 {
           let cut = Int(((old.line.b - line.a) * unit).rounded())
           guard end - start > cut else { continue }
-          out.append((ProSpan(a: old.line.b, b: line.b), from, to, start + cut, end - start - cut))
+          out.append((ProScene(a: old.line.b, b: line.b), from, to, start + cut, end - start - cut))
         } else { out.append((line, from, to, start, end - start)) }
       }
     }
@@ -339,7 +339,7 @@ final class ProBoxes {
   }
 
   /// The sound to these parts, exact to the sample.
-  private func follow(_ track: Track, _ lines: [ProSpan]) -> Plan {
+  private func follow(_ track: Track, _ lines: [ProScene]) -> Plan {
     let plan = Plan(track), unit = Double(track.scale)
     // Rounded from the beginning, so that nothing adds up.
     var sum = 0.0, used = 0
@@ -369,7 +369,7 @@ final class ProBoxes {
 
   /// The new file lies next to `temp` and has the right ending. `goes` hears the progress and says false to stop.
   /// `near`: a few pictures more or less don't matter if nothing has to be hidden then.
-  func cut(_ parts: [ProSpan], near: Bool, _ temp: URL, _ goes: (Double) -> Bool) throws -> URL {
+  func cut(_ parts: [ProScene], near: Bool, _ temp: URL, _ goes: (Double) -> Bool) throws -> URL {
     let lead = tracks[0], pieces = self.pieces(lead, parts, near: near)
     guard !pieces.isEmpty else { throw CocoaError(.fileReadCorruptFile) }
     let first = Plan(lead)
