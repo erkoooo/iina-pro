@@ -18,6 +18,11 @@ int pro_last_picture(const char *source, unsigned char **pixels, int *width, int
 /// The time begins at 0. `use` answers 0 when it has seen enough.
 int pro_first_pictures(const char *source, double seconds, int width, int height, int (*use)(void *who, const unsigned char *pixels, int row, double time), void *who);
 
+/// Copies parts of a film or a sound into a new file of the same kind, one after the other. Nothing is encoded.
+/// `parts` holds the beginning and the end of each one in seconds, in the order of the film. Pictures begin with a full one at or before the wanted place.
+/// `tick` as above. Returns 0, 2 if it was stopped, or a negative number of FFmpeg.
+int pro_cut(const char *source, const char *target, const double *parts, int count, int (*tick)(void *, double), void *context);
+
 #ifdef __cplusplus
 }
 #endif

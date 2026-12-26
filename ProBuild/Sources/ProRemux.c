@@ -363,3 +363,141 @@ done:
   avformat_close_input(&in);
   return code;
 }
+
+// MARK: - Parts of a film or a sound, copied
+
+typedef struct { int to; int64_t last; } Lane;
+
+/// Goes to a place well before the last full picture that begins at or before `a` (in seconds of the file) and tells its time. NAN if there is none.
+/// Some formats have no list of their full pictures and land anywhere, so it looks for itself and starts earlier if that was too late.
+static double full_picture(AVFormatContext *in, int picture, double a, AVPacket *p, double *place) {
+  const double unit = av_q2d(in->streams[picture]->time_base), origin = in->start_time != AV_NOPTS_VALUE ? in->start_time / (double)AV_TIME_BASE : 0;
+  double back[] = {0, 2, 10, 60, INFINITY};
+  for (int t = 0; t < 5; t++) {
+    *place = fmax(origin, a - back[t]);
+    if (av_seek_frame(in, picture, (int64_t)floor(*place / unit + 0.5), AVSEEK_FLAG_BACKWARD) < 0 && av_seek_frame(in, -1, in->start_time != AV_NOPTS_VALUE ? in->start_time : 0, AVSEEK_FLAG_BACKWARD | AVSEEK_FLAG_ANY) < 0) continue;
+    double found = NAN;
+    while (av_read_frame(in, p) >= 0) {
+      const int64_t stamp = p->pts != AV_NOPTS_VALUE ? p->pts : p->dts, read = p->dts != AV_NOPTS_VALUE ? p->dts : stamp;
+      const int film = p->stream_index == picture && stamp != AV_NOPTS_VALUE, key = p->flags & AV_PKT_FLAG_KEY;
+      av_packet_unref(p);
+      if (!film) continue;
+      if (key && stamp * unit <= a + 0.0005) found = stamp * unit;
+      if (read * unit > a + 0.0005) break;
+    }
+    if (!isnan(found) || *place <= origin) return found;
+  }
+  return NAN;
+}
+
+int pro_cut(const char *source, const char *target, const double *parts, int count, int (*tick)(void *, double), void *context) {
+  AVFormatContext *in = NULL, *out = NULL;
+  AVPacket *p = av_packet_alloc();
+  Lane *lanes = NULL;
+  int bad, picture = -1, begun = 0;
+  double all = 0, done = 0, cursor = 0;
+  if (!p) return AVERROR(ENOMEM);
+  for (int i = 0; i < count; i++) all += parts[2 * i + 1] - parts[2 * i];
+  if ((bad = avformat_open_input(&in, source, NULL, NULL)) < 0) goto end;
+  in->flags |= AVFMT_FLAG_GENPTS;
+  if ((bad = avformat_find_stream_info(in, NULL)) < 0) goto end;
+  if ((bad = avformat_alloc_output_context2(&out, NULL, NULL, target)) < 0) goto end;
+  bad = AVERROR(ENOMEM);
+  if (!(lanes = av_calloc(in->nb_streams, sizeof *lanes))) goto end;
+  int used = 0;
+  for (unsigned i = 0; i < in->nb_streams; i++) {
+    AVStream *s = in->streams[i];
+    const enum AVMediaType kind = s->codecpar->codec_type;
+    lanes[i].to = -1;
+    lanes[i].last = INT64_MIN;
+    if ((kind == AVMEDIA_TYPE_VIDEO && picture < 0 && !(s->disposition & AV_DISPOSITION_ATTACHED_PIC)) || kind == AVMEDIA_TYPE_AUDIO) {
+      AVStream *n = avformat_new_stream(out, NULL);
+      if (!n) goto end;
+      if ((bad = avcodec_parameters_copy(n->codecpar, s->codecpar)) < 0) goto end;
+      n->codecpar->codec_tag = 0;
+      n->time_base = s->time_base;
+      n->avg_frame_rate = s->avg_frame_rate;
+      n->sample_aspect_ratio = s->sample_aspect_ratio;
+      n->disposition = s->disposition;
+      av_dict_copy(&n->metadata, s->metadata, 0);
+      if (kind == AVMEDIA_TYPE_VIDEO) picture = (int)i;
+      lanes[i].to = n->index;
+      used++;
+    } else s->discard = AVDISCARD_ALL;
+  }
+  bad = AVERROR_INVALIDDATA;
+  if (!used) goto end;
+  if (!(out->oformat->flags & AVFMT_NOFILE) && (bad = avio_open(&out->pb, target, AVIO_FLAG_WRITE)) < 0) goto end;
+  if ((bad = avformat_write_header(out, NULL)) < 0) goto end;
+  const double origin = in->start_time != AV_NOPTS_VALUE ? in->start_time / (double)AV_TIME_BASE : 0;
+  unsigned round = 0;
+  for (int n = 0; n < count; n++) {
+    const double a = parts[2 * n] + origin;
+    double b = parts[2 * n + 1] + origin, start = NAN, place = 0, first = NAN, end = NAN;
+    done += b - a;
+    // Pictures begin with a full one at or before the wanted place. Sounds are read in one go, that is exact in every format.
+    if (picture >= 0) {
+      start = full_picture(in, picture, a, p, &place);
+      // If the next part would have to begin inside this one, both are one. Nothing is ever seen twice.
+      while (n + 1 < count) {
+        double other;
+        const double next = full_picture(in, picture, parts[2 * n + 2] + origin, p, &other);
+        if (!isnan(next) && next >= b - 0.0005) break;
+        n++;
+        b = parts[2 * n + 1] + origin;
+        done += parts[2 * n + 1] - parts[2 * n];
+      }
+      if (av_seek_frame(in, picture, (int64_t)floor(place / av_q2d(in->streams[picture]->time_base) + 0.5), AVSEEK_FLAG_BACKWARD) < 0)
+        av_seek_frame(in, -1, in->start_time != AV_NOPTS_VALUE ? in->start_time : 0, AVSEEK_FLAG_BACKWARD | AVSEEK_FLAG_ANY);
+    }
+    int open = used;
+    char *over = av_calloc(in->nb_streams, 1);
+    if (!over) { bad = AVERROR(ENOMEM); goto end; }
+    while (open > 0 && (bad = av_read_frame(in, p)) >= 0) {
+      const int i = p->stream_index;
+      if (lanes[i].to < 0 || over[i]) { av_packet_unref(p); continue; }
+      AVStream *from = in->streams[i];
+      const double unit = av_q2d(from->time_base);
+      const int64_t stamp = p->pts != AV_NOPTS_VALUE ? p->pts : p->dts;
+      if (stamp == AV_NOPTS_VALUE) { av_packet_unref(p); continue; }
+      const double shown = stamp * unit, read = (p->dts != AV_NOPTS_VALUE ? p->dts : stamp) * unit, length = p->duration > 0 ? p->duration * unit : 0;
+      if (read >= b - 0.0005) { over[i] = 1; open--; av_packet_unref(p); continue; }
+      if (isnan(first)) {
+        const int good = picture >= 0 ? i == picture && (p->flags & AV_PKT_FLAG_KEY) && (isnan(start) || shown >= start - 0.0005) : shown + length > a + 0.0005;
+        if (!good) { av_packet_unref(p); continue; }
+        first = shown;
+      }
+      if (shown < first - 0.0005) { av_packet_unref(p); continue; }
+      if ((picture < 0 || i == picture) && (isnan(end) || shown + length > end)) end = shown + length;
+      if (round++ % 64 == 0 && tick && tick(context, fmax(0, fmin(1, (done - b + shown) / fmax(all, 0.001))))) { av_packet_unref(p); av_free(over); bad = 2; goto end; }
+      AVStream *to = out->streams[lanes[i].to];
+      const int64_t shift = (int64_t)llround((cursor - first) / unit);
+      if (p->pts != AV_NOPTS_VALUE) p->pts += shift;
+      if (p->dts != AV_NOPTS_VALUE) p->dts += shift;
+      p->stream_index = to->index;
+      p->pos = -1;
+      av_packet_rescale_ts(p, from->time_base, to->time_base);
+      // Every packet comes after the one before it, also where two parts meet.
+      if (p->dts != AV_NOPTS_VALUE) {
+        if (p->dts <= lanes[i].last) p->dts = lanes[i].last + 1;
+        if (p->pts != AV_NOPTS_VALUE && p->pts < p->dts) p->pts = p->dts;
+        lanes[i].last = p->dts;
+      }
+      begun = 1;
+      if ((bad = av_interleaved_write_frame(out, p)) < 0 && bad != AVERROR(EINVAL)) { av_free(over); goto end; }
+    }
+    av_free(over);
+    if (bad < 0 && bad != AVERROR_EOF && bad != AVERROR(EINVAL)) goto end;
+    if (!isnan(first) && !isnan(end)) cursor += end - first;
+  }
+  if (!begun) { bad = AVERROR_INVALIDDATA; goto end; }
+  bad = av_write_trailer(out);
+  if (bad >= 0 && out->pb && out->pb->error < 0) bad = out->pb->error;
+  if (bad > 0) bad = 0;
+end:
+  av_packet_free(&p);
+  av_free(lanes);
+  if (out) { if (out->pb && !(out->oformat->flags & AVFMT_NOFILE)) avio_closep(&out->pb); avformat_free_context(out); }
+  avformat_close_input(&in);
+  return bad;
+}
