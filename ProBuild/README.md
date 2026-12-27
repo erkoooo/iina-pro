@@ -38,7 +38,7 @@ Drei trainierte Netze liegen in der App und arbeiten ohne Internet: Robust Video
 - K gedrückt halten, solange eine gute Szene läuft. Loslassen beendet sie. Beim nächsten Mal kommt eine Szene dazu, auch weiter vorne oder im nächsten Video. ⇧K setzt alles auf 0 zurück. Mehr gibt es nicht. Die Zeitleiste zeigt alles in Grün.
 - ⌘E klebt die Szenen in der Reihenfolge des Videos zusammen und legt „Name – Keep“ auf den Schreibtisch. Die Markierungen bleiben bis ⇧K. Wer nach der letzten Szene A und B setzt, speichert A/B.
 - Keine Konvertierung: In MP4 und MOV werden die Bilder und Töne Byte für Byte kopiert. Vor einem Schnitt liegen die Bilder seit dem letzten Vollbild mit in der Datei, die Schnittliste (`elst`) blendet sie aus. Bei Keep wird ein Vollbild genommen, das höchstens drei Bilder entfernt ist, dann ist nichts versteckt. A und B sind immer genau.
-- MKV, TS und MP4 in vielen Stücken werden vorher umgepackt, auch das ist nur Kopieren. WebM und Filme mit Tönen, die macOS nicht kennt, bleiben in ihrem Format und beginnen am Vollbild davor.
+- MKV, WebM, TS und MP4 in vielen Stücken werden vorher in MP4 umgepackt, auch das ist nur Kopieren. Was MP4 nicht aufnimmt oder mehrere Töne hat, bleibt in seinem Format und beginnt am Vollbild davor.
 
 **Quick Sort** (IINA Pro → Quick Sort, `ProSort.swift`)
 
@@ -69,6 +69,8 @@ Drei trainierte Netze liegen in der App und arbeiten ohne Internet: Robust Video
 **Gezoomte Bilder bewegen**
 
 - Ein gezoomtes Bild verschiebt man mit gedrückter Maus. Das Fenster hält man dann oben an der Leiste, die mit der Maus am oberen Rand erscheint.
+
+**0** springt an den Anfang und wartet dort. Sonst ändert sich nichts.
 
 **Bild sichern**
 
@@ -111,7 +113,7 @@ Drei trainierte Netze liegen in der App und arbeiten ohne Internet: Robust Video
 - Die Datei heißt wie das Original mit „-PAL“ (oder „-NTSC“) am Ende. Eine Auflösung im Namen wird zu FS (Fullscreen): `titanic.german.1997.1080p.mp4` → `titanic.german.1997.FS.-PAL.mp4`.
 - „Copy“ legt die Werte für HandBrake in die Zwischenablage. „Save“ schreibt eine neue Datei auf den Schreibtisch, die Quelle bleibt unverändert. Es bleibt der Ton, der im Player zu hören ist.
 - A und B kommen aus dem Player oder werden im Fenster gesetzt. „Keep Selection“ oder „Remove Selection“, die übrigen Teile schließen direkt aneinander an.
-- Filme, die macOS nicht selbst öffnet (MKV, TS, AVI …), werden vorher mit FFmpeg umgepackt (`ProRemux.c`), ohne das Bild neu zu kodieren. Die Zwischendatei verschwindet danach. Dasselbe gilt für „Join List“.
+- Filme, die macOS nicht selbst öffnet (MKV, TS, AVI …), werden vorher mit FFmpeg umgepackt (`ProRemux.c`), ohne das Bild neu zu kodieren. Vorher werden zwei Sekunden probiert: Kann macOS das Bild nicht lesen (VP9, AV1, H.264 mit 10 Bit, VP8 …), wird es in sehr hoher Qualität neu geschrieben, das dauert länger. Die Zwischendatei verschwindet danach. Dasselbe gilt für „Join List“.
 
 ## Liste zusammenfügen
 

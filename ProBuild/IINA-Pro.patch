@@ -1600,14 +1600,15 @@ index 15017ea..c0ea584 100644
              loadExternalSubFile(url)
              loadedSubtitle = true
 diff --git a/iina/IINACommand.swift b/iina/IINACommand.swift
-index ed5a8f1..7481137 100644
+index ed5a8f1..1656f4f 100644
 --- a/iina/IINACommand.swift
 +++ b/iina/IINACommand.swift
-@@ -31,6 +31,7 @@ enum IINACommand: String {
+@@ -31,6 +31,8 @@ enum IINACommand: String {
  
    case saveCurrentPlaylist = "save-playlist"
    case showCurrentFileInFinder = "show-current-file-in-finder"
 +  case saveLastFrame = "save-last-frame"
++  case backToStart = "back-to-start"
    case deleteCurrentFile = "delete-current-file"
    case deleteCurrentFileHard = "delete-current-file-hard"
  
@@ -3473,7 +3474,7 @@ index 44d4946..823755f 100755
      abLoopB.needsDisplay = true
      guard #unavailable(macOS 14) else { return }
 diff --git a/iina/PlayerCore.swift b/iina/PlayerCore.swift
-index e64bd6f..021b34a 100644
+index e64bd6f..2758ec9 100644
 --- a/iina/PlayerCore.swift
 +++ b/iina/PlayerCore.swift
 @@ -87,7 +87,7 @@ class PlayerCore: NSObject {
@@ -3691,7 +3692,21 @@ index e64bd6f..021b34a 100644
      savePlaybackPosition()
  
      // The player may already be stopped in which case the state must not be set to stopping.
-@@ -980,6 +1039,10 @@ class PlayerCore: NSObject {
+@@ -934,6 +993,13 @@ class PlayerCore: NSObject {
+     mpv.command(.seek, args: ["\(absoluteSecond)", "absolute+exact"])
+   }
+ 
++  /// The key 0: the first picture, and it waits there. Nothing else changes.
++  func backToStart() {
++    guard info.state.loaded else { return }
++    pause()
++    seek(absoluteSecond: 0)
++  }
++
+   func frameStep(backwards: Bool) {
+     // When playback is paused the display link is stopped in order to avoid wasting energy on
+     // It must be running when stepping to avoid slowdowns caused by mpv waiting for IINA to call
+@@ -980,6 +1046,10 @@ class PlayerCore: NSObject {
      }
  
      log("Screenshot requested by user\(keyBinding == nil ? "" : " (rawAction: \(keyBinding!.rawAction))")")
@@ -3702,7 +3717,7 @@ index e64bd6f..021b34a 100644
  
      var commandFlags: [String] = []
  
-@@ -1045,14 +1108,15 @@ class PlayerCore: NSObject {
+@@ -1045,14 +1115,15 @@ class PlayerCore: NSObject {
      return FFmpegController.createNSImage(withContentsOf: url)
    }
  
@@ -3720,7 +3735,7 @@ index e64bd6f..021b34a 100644
      guard let image = createImage(lastScreenshotURL) else {
        self.sendOSD(.screenshot)
        if !saveToFile {
-@@ -1095,6 +1159,7 @@ class PlayerCore: NSObject {
+@@ -1095,6 +1166,7 @@ class PlayerCore: NSObject {
    /// a second time it sets the B loop point to the timestamp of the current frame, activating looping and causing mpv to seek back to
    /// the A loop point. When the command is invoked again both loop points are cleared (set to zero) and looping stops.
    func abLoop() {
@@ -3728,7 +3743,7 @@ index e64bd6f..021b34a 100644
      // may subject to change
      mpv.command(.abLoop)
      syncAbLoop()
-@@ -1448,11 +1513,21 @@ class PlayerCore: NSObject {
+@@ -1448,11 +1520,21 @@ class PlayerCore: NSObject {
    }
  
    func playFileInPlaylist(_ pos: Int) {
@@ -3750,7 +3765,7 @@ index e64bd6f..021b34a 100644
      if nextMedia == false && (info.playlist.first?.isPlaying) ?? false {
        seek(absoluteSecond: 0)
      } else {
-@@ -1475,23 +1550,14 @@ class PlayerCore: NSObject {
+@@ -1475,23 +1557,14 @@ class PlayerCore: NSObject {
      return chapter
    }
  
@@ -3781,7 +3796,7 @@ index e64bd6f..021b34a 100644
    }
  
    func setCrop(fromFilter filter: MPVFilter) {
-@@ -1523,45 +1589,16 @@ class PlayerCore: NSObject {
+@@ -1523,45 +1596,16 @@ class PlayerCore: NSObject {
    /// This method will prompt the user to change IINA's video preferences if hardware decoding is set to `auto`.
    /// - Parameter filter: The filter to add.
    /// - Returns: `true` if the filter was successfully added, `false` otherwise.
@@ -3834,7 +3849,7 @@ index e64bd6f..021b34a 100644
      if !result {
        log("Failed to add video filter \(filter)", level: .warning)
      } else {
-@@ -1888,6 +1925,13 @@ class PlayerCore: NSObject {
+@@ -1888,6 +1932,13 @@ class PlayerCore: NSObject {
    func fileStarted(path: String) {
      guard info.state.active else { return }
      log("File started")
@@ -3848,7 +3863,7 @@ index e64bd6f..021b34a 100644
      info.justStartedFile = true
      info.disableOSDForFileLoading = true
      currentMediaIsAudio = .unknown
-@@ -1941,7 +1985,6 @@ class PlayerCore: NSObject {
+@@ -1941,7 +1992,6 @@ class PlayerCore: NSObject {
            try checkTicket(currentTicket)
            setTrack(1, forType: .sub)
          }
@@ -3856,7 +3871,7 @@ index e64bd6f..021b34a 100644
        } catch TicketExpiredError.ticketExpired {
          log("Background task stopping due to ticket expiration")
        } catch let err {
-@@ -2036,12 +2079,31 @@ class PlayerCore: NSObject {
+@@ -2036,12 +2086,31 @@ class PlayerCore: NSObject {
          AppDelegate.shared.noteNewRecentDocumentURL(url)
        }
      }
@@ -3889,7 +3904,7 @@ index e64bd6f..021b34a 100644
      // if receive end-file when loading file, might be error
      // wait for idle
      if info.state == .loading || info.state == .starting {
-@@ -2060,12 +2122,14 @@ class PlayerCore: NSObject {
+@@ -2060,12 +2129,14 @@ class PlayerCore: NSObject {
  
    func aidChanged() {
      guard info.state.active else { return }
@@ -3905,7 +3920,7 @@ index e64bd6f..021b34a 100644
    }
  
    func chapterChanged() {
-@@ -2114,9 +2178,13 @@ class PlayerCore: NSObject {
+@@ -2114,9 +2185,13 @@ class PlayerCore: NSObject {
  
    func idleActiveChanged() {
      if receivedEndFileWhileLoading && info.state == .starting {
@@ -3920,7 +3935,7 @@ index e64bd6f..021b34a 100644
            AppDelegate.shared.openURLWindow.failedToLoadURL()
          } else {
            Utility.showAlert("error_open")
-@@ -2134,6 +2202,7 @@ class PlayerCore: NSObject {
+@@ -2134,6 +2209,7 @@ class PlayerCore: NSObject {
        }
      }
      if info.state != .loading {
@@ -3928,7 +3943,7 @@ index e64bd6f..021b34a 100644
        log("Playback has stopped")
        info.state = .idle
        postNotification(.iinaPlayerStopped)
-@@ -2189,7 +2258,8 @@ class PlayerCore: NSObject {
+@@ -2189,7 +2265,8 @@ class PlayerCore: NSObject {
      // restart even while paused. See issue #5337.
      syncUI(.time)
      reloadSavedIINAfilters()
@@ -3938,7 +3953,7 @@ index e64bd6f..021b34a 100644
      // The new video's size is guaranteed to be available. Reset the flags used for window resizing.
      // We can't put this in MPV_EVENT_VIDEO_RECONFIG because it can be emitted with the old video's size
      // after switching to a new video.
-@@ -2207,6 +2277,8 @@ class PlayerCore: NSObject {
+@@ -2207,6 +2284,8 @@ class PlayerCore: NSObject {
      // No need to refresh if playback is being stopped. Must not attempt to refresh if mpv is
      // terminating as accessing mpv once shutdown has been initiated can trigger a crash.
      guard info.state.active else { return }
@@ -3947,7 +3962,7 @@ index e64bd6f..021b34a 100644
      mainWindow.videoView.refreshEdrMode()
    }
  
-@@ -2319,9 +2391,10 @@ class PlayerCore: NSObject {
+@@ -2319,9 +2398,10 @@ class PlayerCore: NSObject {
  
    func vidChanged() {
      guard info.state.active else { return }
@@ -3959,7 +3974,7 @@ index e64bd6f..021b34a 100644
    }
  
    func windowScaleChanged() {
-@@ -2476,11 +2549,14 @@ class PlayerCore: NSObject {
+@@ -2476,11 +2556,14 @@ class PlayerCore: NSObject {
        AppDelegate.shared.openURLWindow.close()
      }
      if info.state == .loaded {
@@ -3975,7 +3990,7 @@ index e64bd6f..021b34a 100644
          mainWindow.toggleWindowFullScreen()
        }
      }
-@@ -2498,6 +2574,7 @@ class PlayerCore: NSObject {
+@@ -2498,6 +2581,7 @@ class PlayerCore: NSObject {
  
    @objc func syncUITime() {
      syncUI(.time)
@@ -3983,7 +3998,7 @@ index e64bd6f..021b34a 100644
    }
    
    func syncUI(_ options: [SyncUIOption]) {
-@@ -2699,6 +2776,8 @@ class PlayerCore: NSObject {
+@@ -2699,6 +2783,8 @@ class PlayerCore: NSObject {
          track.demuxChannels = mpv.getString(MPVProperty.trackListNDemuxChannels(index))
          track.demuxSamplerate = mpv.getInt(MPVProperty.trackListNDemuxSamplerate(index))
  
@@ -3992,7 +4007,7 @@ index e64bd6f..021b34a 100644
          // add to lists
          switch track.type {
          case .audio:
-@@ -2876,7 +2955,8 @@ class PlayerCore: NSObject {
+@@ -2876,7 +2962,8 @@ class PlayerCore: NSObject {
        switch label {
        case Constants.FilterName.crop:
          info.cropFilter = filter
@@ -4002,7 +4017,7 @@ index e64bd6f..021b34a 100644
        case Constants.FilterName.flip:
          info.flipFilter = filter
        case Constants.FilterName.mirror:
-@@ -2976,3 +3056,98 @@ extension PlayerCore: FFmpegControllerDelegate {
+@@ -2976,3 +3063,98 @@ extension PlayerCore: FFmpegControllerDelegate {
      }
    }
  }
@@ -4102,7 +4117,7 @@ index e64bd6f..021b34a 100644
 +  }
 +}
 diff --git a/iina/PlayerWindowController.swift b/iina/PlayerWindowController.swift
-index 0661590..c76883d 100644
+index 0661590..0ed7a6d 100644
 --- a/iina/PlayerWindowController.swift
 +++ b/iina/PlayerWindowController.swift
 @@ -264,6 +264,9 @@ class PlayerWindowController: NSWindowController, NSWindowDelegate {
@@ -4120,16 +4135,18 @@ index 0661590..c76883d 100644
        arguments: keyEventArgs(event), handler: {
        if let kb = PlayerCore.keyBindings[normalizedKeyCode] {
 +        // One picture for one stroke, however long the key is held down.
-+        if event.isARepeat, [MPVCommand.screenshot.rawValue, IINACommand.saveLastFrame.rawValue].contains(kb.action.first) { return true }
++        if event.isARepeat, [MPVCommand.screenshot.rawValue, IINACommand.saveLastFrame.rawValue, IINACommand.backToStart.rawValue].contains(kb.action.first) { return true }
          self.handleKeyBinding(kb)
          return true
        }
-@@ -697,6 +702,8 @@ class PlayerWindowController: NSWindowController, NSWindowDelegate {
+@@ -697,6 +702,10 @@ class PlayerWindowController: NSWindowController, NSWindowDelegate {
        menuActionHandler.menuDeleteCurrentFile(.dummy)
      case .deleteCurrentFileHard:
        menuActionHandler.menuDeleteCurrentFileHard(.dummy)
 +    case .saveLastFrame:
 +      ProLast.save(player)
++    case .backToStart:
++      player.backToStart()
      default:
        break
      }

@@ -260,8 +260,8 @@ P
 # After saving the box can be closed.
 neu_kasten() {
   echo "== Neu: Kasten nach dem Speichern"; opened "$(new lang.mp4 kasten.mp4)"; place 300 200 640 360; box kasten >/dev/null; type_ l "" 0.8; type_ l "" 0.3; type_ e "command down" 2.2; shot kasten 700
-  want "roter Knopf" "$(lim 10 osascript -e 'tell application "System Events" to tell process "IINA Pro" to get enabled of (first button of window "Export A/B Range" whose subrole is "AXCloseButton")' 2>&1)" true
-  ev 'click (first button of window "Export A/B Range" whose subrole is "AXCloseButton")'; sleep 0.6; want "der Kasten ist zu" "$(t win "Export A/B")" ""; closed; ls "$HOME/Desktop" | grep -c kasten
+  want "roter Knopf" "$(lim 10 osascript -e 'tell application "System Events" to tell process "IINA Pro" to get enabled of (first button of window "Save A/B Range" whose subrole is "AXCloseButton")' 2>&1)" true
+  ev 'click (first button of window "Save A/B Range" whose subrole is "AXCloseButton")'; sleep 0.6; want "der Kasten ist zu" "$(t win "Save A/B")" ""; closed; ls "$HOME/Desktop" | grep -c kasten
 }
 # Films with an intro begin behind it, all others at 0.
 neu_intro() {
@@ -349,6 +349,24 @@ neu_wechsel() {
     since | grep -iE "Run command|File started|File loaded|Apple plays|Intro|playlist|Setting window frame|File ended" | cut -c1-150 | head -24; closed; done; defaults delete $ID IINAPro.skipIntro 2>/dev/null; fresh
 }
 # K held down keeps a scene, ⌘E puts all of them into one film. Every picture has to be the original.
+# Until no window of the app is left.
+leer() { for i in 1 2 3 4 5 6; do t win | awk '$3>200' | grep -q . || break; type_ w "command down" 0.7; done; }
+# The key 0: the first picture, and it waits.
+neu_null() {
+  echo "== Neu: Taste 0"; local A B; opened "$(new lang.mp4 null.mp4)"; place 300 200 960 540; box null >/dev/null; sleep 1.5; echo "läuft: $(nr)"
+  key 29 "" 0.7; A=$(nr); sleep 1; B=$(nr); [ "$A" -le 1 ] && [ "$A" = "$B" ] && good "0 springt auf Bild $A und wartet" || bad "0: Bild $A, dann $B"
+  type_ " " "" 1; A=$(nr); [ "$A" -gt 8 ] && good "die Leertaste spielt weiter (Bild $A)" || bad "geht nicht weiter: $A"; type_ " " "" 0.3; key 29 "" 0.6; A=$(nr); [ "$A" -le 1 ] && good "auch in der Pause" || bad "in der Pause: $A"
+  key 119 "" 0.3; type_ " " "" 2.5; key 29 "" 0.8; A=$(nr); sleep 0.8; B=$(nr); [ "$A" -le 1 ] && [ "$A" = "$B" ] && good "auch am Ende des Films" || bad "am Ende: $A, dann $B"; leer
+  opened "$(new lang.mkv null.mkv)"; place 300 200 960 540; box null >/dev/null; sleep 1.5; mark; key 29 "" 1; since | grep -iE "seek|pause" | cut -c1-150 | head -6; t move $((X+300)) $((Y+300)); sleep 0.3; t move $((X+480)) $((Y+470)); sleep 0.5; shot null-mkv 900; leer; fresh
+}
+# Crop & Cut for every kind of MKV. Some are only repacked, others have to be converted.
+neu_mkv() {
+  echo "== Neu: Crop & Cut mit jeder Art von MKV"; local n N i f I; rm -f "$K"/mkv-*
+  for n in formate/mkv/*.mkv; do N="mkv-$(basename "$n" .mkv)"; mkdir -p "$W/$N"; cp "$n" "$W/$N/$N.mkv"; opened "$W/$N/$N.mkv"; sleep 1; mark; type_ c "command down, shift down" 0.5
+    for i in $(seq 1 80); do t win 'Crop & Cut' | grep -q . && break; sleep 0.5; done; sleep 1.5; shot "$N" 800; t win 'Crop & Cut' | grep -q . || { bad "$N: kein Fenster"; t win | head -3; since | grep -iE "error|fail" | cut -c1-200 | tail -4; key 53 "" 0.5; leer; fresh; continue; }
+    cut_ 79 52 0.6; ev "$SAVE"; for i in $(seq 1 60); do f=$(ls "$K/$N"*cut.mp4 2>/dev/null | head -1); [ -s "$f" ] && break; sleep 0.5; done; sleep 0.5; I=$(t info "$f" 2>/dev/null | tr '\n' ' '); grep -q "640x360.*soun" <<< "$I" && good "$N nach $((i/2)) s: $I" || { bad "$N: $I"; shot "$N-fehler" 800; }; leer; done
+  sleep 1; [ -z "$(ls "$TMPDIR" | grep iinapro-film)" ] && good "keine Zwischendatei liegt mehr da" || { sleep 6; ls "$TMPDIR" | grep iinapro-film && bad "Zwischendateien liegen noch da"; }; fresh
+}
 neu_keep() {
   echo "== Neu: Keep"; local C f n R_; xcrun swiftc -O -swift-version 5 vergleich.swift -o /tmp/gleich 2>&1 | grep error:
   ROOT_='menu 1 of (last menu bar item of menu bar 1 whose name is "IINA Pro")'; magic() { ev "click menu item \"$2\" of menu 1 of menu item \"$1\" of $ROOT_"; sleep "${3:-1.5}"; }
@@ -356,16 +374,16 @@ neu_keep() {
   file_() { for i in $(seq 1 30); do f=$(ls -t "$K"/$1 2>/dev/null | head -1); [ -n "$f" ] && break; sleep 0.5; done; sleep 0.5; echo "$f"; }
   exakt_() { R_=$(/tmp/gleich "$2" "$3"); echo "$1: $(basename "$3") $R_"; [ -f "$3" ] && grep -q "fremd 0" <<< "$R_" && grep -qE "Unterschied [0-9] %" <<< "$R_" && good "$1: jedes Bild und der Ton sind das Original" || bad "$1: $R_"; }
   rm -f "$K"/keep* ; C="$W/keep.mp4"; cp lab/exakt/a.mp4 "$C"; opened "$C"; place 300 200 960 540; box keep >/dev/null; type_ L "command down, shift down" 0.4; home; mark
-  hold_ 1.6 keep-1 1.2; hold_ 1.4 "" 1; hold_ 0.9 "" 0.4; t move $((X+480)) $((Y+500)); sleep 0.8; shot keep-leiste 1000; main_; part keep-nah "$X,$((Y+HH-90)),$WW,90" 1400
-  magic Picture "Digicam Look"; type_ e "command down" 2; shot keep-gespeichert 800; f=$(file_ 'keep*Keep.mp4'); exakt_ "drei Szenen, mit Effekt an" "$C" "$f"; magic Picture "Digicam Look"
+  hold_ 1.6 keep-1 1.2; hold_ 1.4 "" 1; hold_ 0.9 "" 0.4; t move $((X+300)) $((Y+300)); sleep 0.3; t move $((X+480)) $((Y+470)); sleep 0.5; shot keep-leiste 1000; main_; part keep-nah "$X,$((Y+HH-90)),$WW,90" 1400
+  magic Picture "Digicam Look"; type_ e "command down" 2; shot keep-gespeichert 800; f=$(file_ 'keep?–?Keep.mp4'); exakt_ "drei Szenen, mit Effekt an" "$C" "$f"; magic Picture "Digicam Look"
   type_ k "shift down" 0.5; main_; part keep-null "$X,$((Y)),$WW,$HH" 900; want "nach ⇧K nichts mehr da" "$(type_ e "command down" 1.5; ls "$K" | grep -c '^keep')" 1
-  home; hold_ 1.2 "" 0.8; type_ e "command down" 1; f=$(file_ 'keep*Keep 2.mp4'); exakt_ "nach ⇧K eine neue Szene" "$C" "$f"
-  hold_ 0.8 "" 0.5; type_ e "command down" 1; f=$(file_ 'keep*Keep 3.mp4'); exakt_ "nach ⌘E noch eine dazu" "$C" "$f"
+  home; hold_ 1.2 "" 0.8; type_ e "command down" 1; f=$(file_ 'keep?–?Keep?2.mp4'); exakt_ "nach ⇧K eine neue Szene" "$C" "$f"
+  hold_ 0.8 "" 0.5; type_ e "command down" 1; f=$(file_ 'keep?–?Keep?3.mp4'); exakt_ "nach ⌘E noch eine dazu" "$C" "$f"
   # Around the end of the loop
   key 119 "" 0.2; for n in 1 2 3; do key 123 "" 0.2; done; sleep 0.6; hold_ 0.1 "" 0.6; home; closed; fresh
-  C="$W/keepab.mp4"; cp lab/exakt/a.mp4 "$C"; opened "$C"; box keepab >/dev/null; home; sleep 1; type_ l "" 1.8; type_ l "" 0.6; magic Picture "Digicam Look"; type_ e "command down" 1; f=$(file_ 'keepab*AB.mp4'); exakt_ "A/B mit Effekt an" "$C" "$f"; closed; fresh
-  for n in lang.mkv vp9.webm ton.mp3 ton.flac ton.wav; do [ -f "formate/$n" ] && f="formate/$n" || f="testmedia/$n"; [ -f "$f" ] || { echo "ohne $n"; continue; }; rm -f "$K"/andere*; C="$W/andere-${n%.*}.${n##*.}"; cp "$f" "$C"; opened "$C"; key 115 "" 0.3; hold_ 0.8 "" 0.5; hold_ 0.7 "" 0.3; type_ e "command down" 1; f=$(file_ 'andere*Keep*'); [ -s "$f" ] && good "$n: $(basename "$f") $(t info "$f" 2>/dev/null | tr '\n' ' ')" || { bad "$n: keine Datei"; shot "keep-fehler-${n##*.}" 700; key 53; }; since | grep -iE "error|fail" | cut -c1-160 | tail -3
-    [ -s "$f" ] && { closed; mark; open -a "$APP" "$f"; sleep 2.5; since | grep -oE "Duration: .*|plays this file.*|Apple bleibt.*|mpv plays.*" | head -3; shot "keep-${n##*.}" 500; }; closed; done; fresh
+  C="$W/keepab.mp4"; cp lab/exakt/a.mp4 "$C"; opened "$C"; box keepab >/dev/null; home; sleep 1; type_ l "" 1.8; type_ l "" 0.6; magic Picture "Digicam Look"; type_ e "command down" 1; f=$(file_ 'keepab*AB.mp4'); exakt_ "A/B mit Effekt an" "$C" "$f"; leer; fresh
+  for n in lang.mkv vp9.webm ton.mp3 ton.flac ton.wav; do [ -f "formate/$n" ] && f="formate/$n" || f="testmedia/$n"; [ -f "$f" ] || { echo "ohne $n"; continue; }; rm -f "$K"/andere*; C="$W/andere-${n%.*}.${n##*.}"; cp "$f" "$C"; opened "$C"; key 115 "" 0.3; hold_ 0.8 "" 0.5; hold_ 0.7 "" 0.3; type_ e "command down" 1; f=$(file_ 'andere*Keep*'); [ -s "$f" ] && good "$n: $(basename "$f") $(t info "$f" 2>/dev/null | tr '\n' ' ')" || { bad "$n: keine Datei"; shot "keep-fehler-${n##*.}" 700; key 53; }; since | grep -iE "error|fail" | cut -c1-160 | tail -3; leer
+    [ -s "$f" ] && { closed; mark; open -a "$APP" "$f"; sleep 2.5; since | grep -oE "Duration: .*|plays this file.*|Apple bleibt.*|mpv plays.*" | head -3; shot "keep-${n##*.}" 500; }; leer; done; fresh
   # Goes on in the next film
   mkdir -p "$W/zwei"; cp lab/exakt/a.mp4 "$W/zwei/z1.mp4"; cp lab/exakt/c.mov "$W/zwei/z2.mov"; open -a "$APP" "$W/zwei/z1.mp4" "$W/zwei/z2.mov"; sleep 3; key 119 "" 0.1; for n in 1; do key 123 "" 0.3; done; hold_ 7 keep-weiter 0.5; type_ e "command down" 1; f=$(file_ 'z2*Keep*'); [ -n "$f" ] && exakt_ "im nächsten Film weiter" "$W/zwei/z2.mov" "$f"; key 123 "command down" 2; type_ e "command down" 1; f=$(file_ 'z1*Keep*'); [ -n "$f" ] && exakt_ "bis zum Ende des ersten" "$W/zwei/z1.mp4" "$f" || bad "im ersten Film fehlt die Szene"; closed; fresh; ls "$K" | tr '\n' ' '
 }
@@ -414,4 +432,4 @@ neu_rennen() {
     type_ w "command down" 0.8
   done; fresh
 }
-case "$TITLE" in *"[nur"*) for i in bedienung schnitt roehre liste tasten ende rennen last tags intro links kasten bild diashow rechnung runde sort name sprache wechsel keep; do case "$TITLE" in *"[nur $i]"*) neu_$i;; esac; done;; *) neu_bedienung; neu_schnitt; neu_roehre; neu_liste; neu_tasten; neu_ende; neu_rennen; neu_last; neu_tags; neu_intro; neu_links; neu_kasten; neu_bild; neu_diashow;; esac
+case "$TITLE" in *"[nur"*) for i in bedienung schnitt roehre liste tasten ende rennen last tags intro links kasten bild diashow rechnung runde sort name sprache wechsel keep null mkv; do case "$TITLE" in *"[nur $i]"*) neu_$i;; esac; done;; *) neu_bedienung; neu_schnitt; neu_roehre; neu_liste; neu_tasten; neu_ende; neu_rennen; neu_last; neu_tags; neu_intro; neu_links; neu_kasten; neu_bild; neu_diashow;; esac

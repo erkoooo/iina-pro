@@ -590,10 +590,10 @@ extension ProCopy {
   }
 
   static func install() {
-    maker = { source, target, sound, progress in
+    maker = { source, target, sound, again, seconds, progress in
       let listener = Listener(progress)
       let code = withExtendedLifetime(listener) {
-        pro_remux(source.path, target?.path, Int32(sound), { context, value in
+        pro_remux(source.path, target?.path, Int32(sound), again ? 1 : 0, seconds, { context, value in
           context.map { Unmanaged<Listener>.fromOpaque($0).takeUnretainedValue().ask(value) } == false ? 1 : 0
         }, Unmanaged.passUnretained(listener).toOpaque())
       }

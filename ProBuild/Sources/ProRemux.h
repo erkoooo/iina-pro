@@ -3,12 +3,14 @@
 extern "C" {
 #endif
 
-/// Puts a film from another container (MKV, TS, AVI ...) into a MOV that macOS can read. The picture is copied and never encoded.
+/// Puts a film from another container (MKV, TS, AVI ...) into a MOV that macOS can read. The picture is copied and not encoded.
 /// Sound that macOS doesn't know becomes plain stereo. `sound` is the wanted stream or -1.
-/// Without a target it only looks whether that would work.
+/// `again`: macOS can't read this kind of picture (VP9, AV1 ...), so every picture is written again in a very high quality.
+/// `seconds`: only the beginning, to try whether macOS can read it. 0 is the whole film.
+/// Without a target it only looks whether there is a film that can be read.
 /// `tick` hears the progress from 0 to 1 and stops everything if it doesn't return 0.
 /// Returns 0 if all went well, 1 if macOS can't show this kind of picture, 2 if it was stopped, otherwise a negative number of FFmpeg.
-int pro_remux(const char *source, const char *target, int sound, int (*tick)(void *, double), void *context);
+int pro_remux(const char *source, const char *target, int sound, int again, double seconds, int (*tick)(void *, double), void *context);
 
 /// The same, but every kind of picture and sound is copied as it is. What the new container doesn't take is an error.
 int pro_copy(const char *source, const char *target, int (*tick)(void *, double), void *context);

@@ -10,6 +10,8 @@
 #include <libavformat/avformat.h>
 #include <libavutil/channel_layout.h>
 #include <libavutil/mathematics.h>
+#include <libavutil/opt.h>
+#include <libavutil/pixdesc.h>
 #include <libswscale/swscale.h>
 #include <math.h>
 #include <stdlib.h>
@@ -29,10 +31,26 @@ typedef struct {
   int64_t origin;
   /// Every picture and sound is copied, also what macOS doesn't know.
   int any;
+  /// Every picture is read here and written again in a kind that macOS knows, in a very high quality.
+  int again;
+  AVCodecContext *eye, *hand;
+  struct SwsContext *scale;
+  AVFrame *seen, *clean;
+  int64_t last;
+  /// Only the beginning, to find out whether macOS can read it. 0: everything.
+  double seconds;
 } Job;
 
+/// The film itself, never the cover that lies in the same file.
+static int film_of(AVFormatContext *in) {
+  const int best = av_find_best_stream(in, AVMEDIA_TYPE_VIDEO, -1, -1, NULL, 0);
+  if (best < 0 || !(in->streams[best]->disposition & AV_DISPOSITION_ATTACHED_PIC)) return best;
+  for (unsigned i = 0; i < in->nb_streams; i++) if (in->streams[i]->codecpar->codec_type == AVMEDIA_TYPE_VIDEO && !(in->streams[i]->disposition & AV_DISPOSITION_ATTACHED_PIC)) return (int)i;
+  return AVERROR_STREAM_NOT_FOUND;
+}
+
 static int knows_picture(enum AVCodecID id) {
-  return id == AV_CODEC_ID_H264 || id == AV_CODEC_ID_HEVC || id == AV_CODEC_ID_MPEG4 || id == AV_CODEC_ID_PRORES || id == AV_CODEC_ID_MJPEG;
+  return id == AV_CODEC_ID_H264 || id == AV_CODEC_ID_HEVC || id == AV_CODEC_ID_MPEG4 || id == AV_CODEC_ID_PRORES || id == AV_CODEC_ID_MJPEG || id == AV_CODEC_ID_MPEG2VIDEO;
 }
 
 static int knows_sound(enum AVCodecID id) {
@@ -132,16 +150,125 @@ static int decode_sound(Job *j, const AVPacket *packet) {
   return bad == AVERROR(EAGAIN) || bad == AVERROR_EOF ? 0 : bad == AVERROR(ENOMEM) ? bad : 0;
 }
 
+// MARK: - Pictures that macOS can't read
+
+/// Opens the reader of the old pictures and the writer of the new ones.
+static int open_pictures(Job *j, AVStream *video) {
+  const AVCodecParameters *p = video->codecpar;
+  const AVCodec *codec = avcodec_find_decoder(p->codec_id);
+  int bad;
+  if (!codec) return AVERROR_DECODER_NOT_FOUND;
+  if (!(j->eye = avcodec_alloc_context3(codec)) || !(j->seen = av_frame_alloc()) || !(j->clean = av_frame_alloc())) return AVERROR(ENOMEM);
+  if ((bad = avcodec_parameters_to_context(j->eye, p)) < 0) return bad;
+  j->eye->pkt_timebase = video->time_base;
+  j->eye->thread_count = 0;
+  if ((bad = avcodec_open2(j->eye, codec, NULL)) < 0) return bad;
+
+  const AVPixFmtDescriptor *kind = av_pix_fmt_desc_get(p->format != AV_PIX_FMT_NONE ? p->format : j->eye->pix_fmt);
+  const int deep = kind && kind->comp[0].depth > 8;
+  AVRational rate = av_guess_frame_rate(j->in, video, NULL);
+  if (rate.num < 1 || rate.den < 1 || av_q2d(rate) > 240) rate = (AVRational){25, 1};
+  const double speed = fmax(10, av_q2d(rate));
+  // The first two belong to macOS. The others are for tries on other systems.
+  const char *names[] = {"hevc_videotoolbox", "h264_videotoolbox", "libx265", "libx264"};
+  for (int i = 0; i < 4; i++) {
+    const AVCodec *maker = avcodec_find_encoder_by_name(names[i]);
+    if (!maker) continue;
+    AVCodecContext *c = avcodec_alloc_context3(maker);
+    if (!c) return AVERROR(ENOMEM);
+    const int apple = i < 2, ten = deep && i != 1;
+    // Half points of colour don't exist, so an odd row or column at the edge goes.
+    c->width = p->width & ~1;
+    c->height = p->height & ~1;
+    c->pix_fmt = apple ? (ten ? AV_PIX_FMT_P010LE : AV_PIX_FMT_NV12) : (ten ? AV_PIX_FMT_YUV420P10LE : AV_PIX_FMT_YUV420P);
+    c->time_base = video->time_base;
+    c->framerate = rate;
+    c->sample_aspect_ratio = av_guess_sample_aspect_ratio(j->in, video, NULL);
+    c->color_range = p->color_range;
+    c->color_primaries = p->color_primaries;
+    c->color_trc = p->color_trc;
+    c->colorspace = p->color_space;
+    // So much that nobody sees a difference, and a full picture twice a second, so that the frame is there at once when somebody searches.
+    c->bit_rate = (int64_t)fmin(160e6, fmax(12e6, (double)c->width * c->height * speed * (i % 2 ? 0.55 : 0.4)));
+    c->gop_size = (int)fmax(5, speed / 2);
+    c->max_b_frames = 0;
+    c->flags |= AV_CODEC_FLAG_GLOBAL_HEADER;
+    AVDictionary *more = NULL;
+    if (apple) { av_dict_set(&more, "allow_sw", "1", 0); if (ten) av_dict_set(&more, "profile", "main10", 0); }
+    bad = avcodec_open2(c, maker, &more);
+    av_dict_free(&more);
+    if (bad >= 0) {
+      j->hand = c;
+      j->last = INT64_MIN;
+      j->film->time_base = c->time_base;
+      return avcodec_parameters_from_context(j->film->codecpar, c);
+    }
+    avcodec_free_context(&c);
+  }
+  return AVERROR_ENCODER_NOT_FOUND;
+}
+
+/// Writes what the writer has finished. NULL: there are no more pictures.
+static int put_picture(Job *j, AVFrame *f) {
+  int bad = avcodec_send_frame(j->hand, f);
+  if (bad < 0 && bad != AVERROR_EOF) return bad;
+  while ((bad = avcodec_receive_packet(j->hand, j->raw)) >= 0) {
+    j->raw->stream_index = j->film->index;
+    av_packet_rescale_ts(j->raw, j->hand->time_base, j->film->time_base);
+    if ((bad = av_interleaved_write_frame(j->out, j->raw)) < 0) return bad;
+  }
+  return bad == AVERROR(EAGAIN) || bad == AVERROR_EOF ? 0 : bad;
+}
+
+static int again(Job *j, const AVPacket *packet) {
+  int bad = avcodec_send_packet(j->eye, packet);
+  // A damaged picture is no reason to give up the film.
+  if (bad < 0 && bad != AVERROR_EOF) return bad == AVERROR(ENOMEM) ? bad : 0;
+  const AVStream *from = j->in->streams[j->picture];
+  const int64_t shift = av_rescale_q(j->origin, AV_TIME_BASE_Q, from->time_base);
+  while ((bad = avcodec_receive_frame(j->eye, j->seen)) >= 0) {
+    AVFrame *s = j->seen, *c = j->clean;
+    int64_t t = s->best_effort_timestamp != AV_NOPTS_VALUE ? s->best_effort_timestamp - shift : j->last == INT64_MIN ? 0 : j->last + 1;
+    // Pictures from before the first complete one, or two at the same time.
+    if (t < 0 || t <= j->last) { av_frame_unref(s); continue; }
+    if (!c->data[0]) {
+      c->format = j->hand->pix_fmt;
+      c->width = j->hand->width;
+      c->height = j->hand->height;
+      if ((bad = av_frame_get_buffer(c, 0)) < 0) return bad;
+    }
+    if ((bad = av_frame_make_writable(c)) < 0) return bad;
+    const int whole = (s->width & ~1) == c->width && (s->height & ~1) == c->height;
+    j->scale = sws_getCachedContext(j->scale, whole ? c->width : s->width, whole ? c->height : s->height, s->format, c->width, c->height, c->format, SWS_BICUBIC | SWS_ACCURATE_RND | SWS_FULL_CHR_H_INP, NULL, NULL, NULL);
+    if (!j->scale) return AVERROR(EINVAL);
+    // Light and dark stay as they are.
+    const int *table = sws_getCoefficients(s->colorspace == AVCOL_SPC_BT709 ? SWS_CS_ITU709 : s->colorspace == AVCOL_SPC_BT2020_NCL ? SWS_CS_BT2020 : SWS_CS_ITU601), wide = s->color_range == AVCOL_RANGE_JPEG;
+    sws_setColorspaceDetails(j->scale, table, wide, table, wide, 0, 1 << 16, 1 << 16);
+    sws_scale(j->scale, (const uint8_t *const *)s->data, s->linesize, 0, whole ? c->height : s->height, c->data, c->linesize);
+    c->pts = j->last = t;
+    c->duration = s->duration;
+    c->pict_type = AV_PICTURE_TYPE_NONE;
+    c->color_range = s->color_range;
+    c->color_primaries = s->color_primaries;
+    c->color_trc = s->color_trc;
+    c->colorspace = s->colorspace;
+    c->sample_aspect_ratio = j->hand->sample_aspect_ratio;
+    av_frame_unref(s);
+    if ((bad = put_picture(j, c)) < 0) return bad;
+  }
+  if (bad == AVERROR_EOF) return put_picture(j, NULL);
+  return bad == AVERROR(ENOMEM) ? bad : 0;
+}
+
 static int prepare(Job *j, const char *source, const char *target, int sound) {
   int bad;
   if ((bad = avformat_open_input(&j->in, source, NULL, NULL)) < 0) return bad;
   j->in->flags |= AVFMT_FLAG_GENPTS;
   if ((bad = avformat_find_stream_info(j->in, NULL)) < 0) return bad;
-  j->picture = av_find_best_stream(j->in, AVMEDIA_TYPE_VIDEO, -1, -1, NULL, 0);
-  if (j->picture < 0 || (j->in->streams[j->picture]->disposition & AV_DISPOSITION_ATTACHED_PIC)) return 1;
+  if ((j->picture = film_of(j->in)) < 0) return 1;
   AVStream *video = j->in->streams[j->picture];
-  if (!j->any && !knows_picture(video->codecpar->codec_id)) return 1;
-  if (!target) return 0;
+  if (!target) return avcodec_find_decoder(video->codecpar->codec_id) ? 0 : 1;
+  if (!j->any && !j->again && !knows_picture(video->codecpar->codec_id)) return 1;
   const int wanted = sound >= 0 && sound < (int)j->in->nb_streams && j->in->streams[sound]->codecpar->codec_type == AVMEDIA_TYPE_AUDIO;
   j->sound = wanted ? sound : av_find_best_stream(j->in, AVMEDIA_TYPE_AUDIO, -1, j->picture, NULL, 0);
   for (unsigned i = 0; i < j->in->nb_streams; i++) if ((int)i != j->picture && (int)i != j->sound) j->in->streams[i]->discard = AVDISCARD_ALL;
@@ -149,10 +276,12 @@ static int prepare(Job *j, const char *source, const char *target, int sound) {
   if ((bad = avformat_alloc_output_context2(&j->out, NULL, strlen(target) > 4 && !strcmp(target + strlen(target) - 4, ".mp4") ? "mp4" : "mov", target)) < 0) return bad;
   if (j->any) j->out->strict_std_compliance = FF_COMPLIANCE_EXPERIMENTAL;
   if (!(j->film = avformat_new_stream(j->out, NULL))) return AVERROR(ENOMEM);
-  if ((bad = avcodec_parameters_copy(j->film->codecpar, video->codecpar)) < 0) return bad;
+  if (!j->again) {
+    if ((bad = avcodec_parameters_copy(j->film->codecpar, video->codecpar)) < 0) return bad;
+    j->film->time_base = video->time_base;
+  } else if ((bad = open_pictures(j, video)) < 0) return bad;
   // Apple only takes HEVC with this name.
-  j->film->codecpar->codec_tag = video->codecpar->codec_id == AV_CODEC_ID_HEVC ? MKTAG('h', 'v', 'c', '1') : 0;
-  j->film->time_base = video->time_base;
+  j->film->codecpar->codec_tag = j->film->codecpar->codec_id == AV_CODEC_ID_HEVC ? MKTAG('h', 'v', 'c', '1') : 0;
   j->film->avg_frame_rate = video->avg_frame_rate;
   j->film->sample_aspect_ratio = j->film->codecpar->sample_aspect_ratio = av_guess_sample_aspect_ratio(j->in, video, NULL);
 
@@ -203,6 +332,8 @@ static int copy(Job *j, int (*tick)(void *, double), void *context) {
       const double at = t == AV_NOPTS_VALUE || length <= 0 ? 0 : (av_rescale_q(t, from->time_base, AV_TIME_BASE_Q) - j->origin) / length;
       if (tick && tick(context, fmax(0, fmin(1, at)))) { av_packet_unref(p); return 2; }
     }
+    if (j->seconds > 0 && film && p->dts != AV_NOPTS_VALUE && (av_rescale_q(p->dts, from->time_base, AV_TIME_BASE_Q) - j->origin) / (double)AV_TIME_BASE > j->seconds) { av_packet_unref(p); bad = AVERROR_EOF; break; }
+    if (film && j->eye) { bad = again(j, p); av_packet_unref(p); if (bad < 0) return bad; continue; }
     if (!film && j->decoder) { bad = decode_sound(j, p); av_packet_unref(p); if (bad < 0) return bad; continue; }
     AVStream *to = film ? j->film : j->tone;
     const int64_t shift = av_rescale_q(j->origin, AV_TIME_BASE_Q, from->time_base);
@@ -217,15 +348,18 @@ static int copy(Job *j, int (*tick)(void *, double), void *context) {
   }
   if (bad != AVERROR_EOF && !begun) return bad;
   if (!begun) return AVERROR_INVALIDDATA;
+  if (j->eye && (bad = again(j, NULL)) < 0) return bad;
   if (j->decoder && (bad = decode_sound(j, NULL)) < 0) return bad;
   bad = av_write_trailer(j->out);
   if (bad >= 0 && j->out->pb && j->out->pb->error < 0) bad = j->out->pb->error;
   return bad < 0 ? bad : 0;
 }
 
-static int repack(const char *source, const char *target, int sound, int any, int (*tick)(void *, double), void *context) {
+static int repack(const char *source, const char *target, int sound, int any, int again, double seconds, int (*tick)(void *, double), void *context) {
   Job j = {0};
   j.any = any;
+  j.again = again;
+  j.seconds = seconds;
   j.picture = j.sound = -1;
   int result = AVERROR(ENOMEM);
   if ((j.packet = av_packet_alloc()) && (j.raw = av_packet_alloc()) && (j.frame = av_frame_alloc())) {
@@ -236,13 +370,18 @@ static int repack(const char *source, const char *target, int sound, int any, in
   av_packet_free(&j.raw);
   av_frame_free(&j.frame);
   avcodec_free_context(&j.decoder);
+  avcodec_free_context(&j.eye);
+  avcodec_free_context(&j.hand);
+  av_frame_free(&j.seen);
+  av_frame_free(&j.clean);
+  sws_freeContext(j.scale);
   if (j.out) { if (j.out->pb) avio_closep(&j.out->pb); avformat_free_context(j.out); }
   avformat_close_input(&j.in);
   return result;
 }
 
-int pro_remux(const char *source, const char *target, int sound, int (*tick)(void *, double), void *context) { return repack(source, target, sound, 0, tick, context); }
-int pro_copy(const char *source, const char *target, int (*tick)(void *, double), void *context) { return repack(source, target, -1, 1, tick, context); }
+int pro_remux(const char *source, const char *target, int sound, int again, double seconds, int (*tick)(void *, double), void *context) { return repack(source, target, sound, 0, again, seconds, tick, context); }
+int pro_copy(const char *source, const char *target, int (*tick)(void *, double), void *context) { return repack(source, target, -1, 1, 0, 0, tick, context); }
 
 int pro_sounds(const char *source) {
   AVFormatContext *in = NULL;
@@ -250,7 +389,7 @@ int pro_sounds(const char *source) {
   if (bad < 0) return bad;
   if ((bad = avformat_find_stream_info(in, NULL)) >= 0) {
     for (unsigned i = 0; i < in->nb_streams; i++) sounds += in->streams[i]->codecpar->codec_type == AVMEDIA_TYPE_AUDIO;
-    bad = av_find_best_stream(in, AVMEDIA_TYPE_VIDEO, -1, -1, NULL, 0) >= 0 ? sounds : AVERROR_STREAM_NOT_FOUND;
+    bad = film_of(in) >= 0 ? sounds : AVERROR_STREAM_NOT_FOUND;
   }
   avformat_close_input(&in);
   return bad;

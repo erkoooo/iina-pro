@@ -135,11 +135,13 @@ final class ProWriter {
 // MARK: - Films from other containers
 
 /// MKV and others as a temporary copy that macOS can read. The picture stays exactly the same, nothing is encoded.
+/// Only if macOS doesn't know the picture itself (VP9, AV1 ...) it is written again, so well that nobody sees a difference.
 /// The copy goes away with the last one who needs it.
 final class ProCopy {
   enum Outcome { case good, picture, stopped, failed(String) }
-  /// FFmpeg does the work, and only the app has that. Source, target or nil to only look, stream of the sound or -1, progress that answers false to stop.
-  static var maker: ((URL, URL?, Int, @escaping (Double) -> Bool) -> Outcome)?
+  /// FFmpeg does the work, and only the app has that. Source, target or nil to only look, stream of the sound or -1, whether the pictures are written again,
+  /// seconds or 0 for the whole film, progress that answers false to stop.
+  static var maker: ((URL, URL?, Int, Bool, Double, @escaping (Double) -> Bool) -> Outcome)?
   private static let mark = "iinapro-film-"
   /// What is left from a run of the app that ended too early.
   private static let sweep: Void = {
@@ -149,8 +151,24 @@ final class ProCopy {
   let url: URL
 
   static func possible(_ source: URL) -> Bool {
-    if case .good? = maker?(source, nil, -1, { _ in true }) { return true }
+    if case .good? = maker?(source, nil, -1, false, 0, { _ in true }) { return true }
     return false
+  }
+
+  /// Not every picture that macOS says it knows can really be read. So the first seconds are tried.
+  private static func readable(_ source: URL, _ sound: Int) -> Bool {
+    let piece = FileManager.default.temporaryDirectory.appendingPathComponent(mark + UUID().uuidString).appendingPathExtension("mov")
+    defer { try? FileManager.default.removeItem(at: piece) }
+    guard case .good? = maker?(source, piece, sound, false, 2, { _ in true }) else { return false }
+    let film = AVURLAsset(url: piece)
+    guard let track = film.tracks(withMediaType: .video).first, track.isDecodable, let reader = try? AVAssetReader(asset: film) else { return false }
+    let output = AVAssetReaderTrackOutput(track: track, outputSettings: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA])
+    guard reader.canAdd(output) else { return false }
+    reader.add(output)
+    guard reader.startReading() else { return false }
+    defer { reader.cancelReading() }
+    for n in 0..<5 { if output.copyNextSampleBuffer() == nil { return n > 0 && reader.status != .failed } }
+    return true
   }
 
   /// Takes a moment for long films, so never on the main thread.
@@ -163,7 +181,7 @@ final class ProCopy {
       throw ProMovieError.space(name, size + size / 4 - free)
     }
     let problem: Error
-    switch Self.maker?(source, url, sound, progress) {
+    switch Self.maker?(source, url, sound, !Self.readable(source, sound), 0, progress) {
     case .good?: return
     case .stopped?: problem = ProMovieError.cancelled
     case .failed(let why)?: problem = ProMovieError.broken(name, why)
