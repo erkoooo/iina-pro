@@ -79,6 +79,12 @@ static int64_t even(Job *j, int64_t t, AVRational unit) {
   return av_rescale_q(t, unit, j->unit);
 }
 
+/// How long a picture is seen. The last one of a film counts too when macOS asks for the pace.
+static int64_t while_seen(const Job *j, int64_t length, AVRational unit) {
+  if (j->pace.num && fabs(length * av_q2d(unit) - 1 / av_q2d(j->pace)) < 0.0011) return av_rescale(1, (int64_t)j->pace.den * j->unit.den, j->pace.num);
+  return av_rescale_q(length, unit, j->unit);
+}
+
 static int knows_picture(enum AVCodecID id) {
   return id == AV_CODEC_ID_H264 || id == AV_CODEC_ID_HEVC || id == AV_CODEC_ID_MPEG4 || id == AV_CODEC_ID_PRORES || id == AV_CODEC_ID_MJPEG || id == AV_CODEC_ID_MPEG2VIDEO;
 }
@@ -276,7 +282,7 @@ static int again(Job *j, const AVPacket *packet) {
     sws_setColorspaceDetails(j->scale, table, wide, table, wide, 0, 1 << 16, 1 << 16);
     sws_scale(j->scale, (const uint8_t *const *)s->data, s->linesize, 0, whole ? c->height : s->height, c->data, c->linesize);
     c->pts = j->last = t;
-    c->duration = av_rescale_q(s->duration, from->time_base, j->unit);
+    c->duration = while_seen(j, s->duration, from->time_base);
     c->pict_type = AV_PICTURE_TYPE_NONE;
     c->color_range = s->color_range;
     c->color_primaries = s->color_primaries;
@@ -382,7 +388,7 @@ static int copy(Job *j, int (*tick)(void *, double), void *context) {
       const int wait = from->codecpar->video_delay;
       if (p->dts == AV_NOPTS_VALUE && wait > 0 && count < wait && j->pace.num) p->dts = av_rescale(count - wait, (int64_t)j->pace.den * j->unit.den, j->pace.num);
       count++;
-      p->duration = av_rescale_q(p->duration, from->time_base, j->unit);
+      p->duration = while_seen(j, p->duration, from->time_base);
     }
     av_packet_rescale_ts(p, film ? j->unit : from->time_base, to->time_base);
     if ((bad = av_interleaved_write_frame(j->out, p)) < 0 && bad != AVERROR(EINVAL)) return bad;
