@@ -1702,7 +1702,7 @@ final class ProProgress: NSObject, NSWindowDelegate {
   private var window: ProToolWindow!
   private let meter = ProMeter()
   private let label = ProLook.label("", 13)
-  private let button = ProButton("Cancel", nil, nil)
+  private let button = ProButton("Cancel", nil, nil), play = ProButton("Play Now", nil, nil)
   private let job: ProTask, began = Date()
   private var result: URL?
   private var finished = false, quiet = false
@@ -1749,9 +1749,12 @@ final class ProProgress: NSObject, NSWindowDelegate {
     ProLook.add(stack, label, gap: 8)
     ProLook.add(stack, meter, gap: 12)
     meter.heightAnchor.constraint(equalToConstant: 8).isActive = true
-    ProLook.add(stack, ProLook.row([ProLook.space(), button]))
+    ProLook.add(stack, ProLook.row([play, ProLook.space(), button]))
     button.target = self
     button.action = #selector(press)
+    play.target = self
+    play.action = #selector(watch)
+    play.isHidden = true
     update(0)
     // The video keeps the keyboard.
     window.orderFront(nil)
@@ -1775,14 +1778,30 @@ final class ProProgress: NSObject, NSWindowDelegate {
       label.stringValue = "On the desktop: " + url.lastPathComponent
       button.title = "Show in Finder"
       button.invalidateIntrinsicContentSize()
+      play.isHidden = false
       // Whoever doesn't want to see it in the Finder closes the box with the red button or Escape.
       window.styleMask.insert(.closable)
-      DispatchQueue.main.asyncAfter(deadline: .now() + 6) { self.dismiss() }
+      leave(after: 6)
     case .failure(ProMovieError.cancelled): dismiss()
     case .failure(let error):
       dismiss()
       ProMedia.notify(error.localizedDescription)
     }
+  }
+
+  /// The box goes by itself, but never under the mouse of somebody who is about to click.
+  private func leave(after seconds: Double) {
+    DispatchQueue.main.asyncAfter(deadline: .now() + seconds) { [self] in
+      guard window.isVisible else { return }
+      if window.frame.insetBy(dx: -12, dy: -12).contains(NSEvent.mouseLocation) { leave(after: 1.5) } else { dismiss() }
+    }
+  }
+
+  /// The new film gets a window of its own, so the old one stays as it is.
+  @objc private func watch() {
+    guard let url = result else { return }
+    dismiss()
+    PlayerCore.newPlayerCore.openURL(url)
   }
 
   @objc private func press() {

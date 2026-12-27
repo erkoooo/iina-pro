@@ -261,7 +261,9 @@ P
 neu_kasten() {
   echo "== Neu: Kasten nach dem Speichern"; opened "$(new lang.mp4 kasten.mp4)"; place 300 200 640 360; box kasten >/dev/null; type_ l "" 0.8; type_ l "" 0.3; type_ e "command down" 2.2; shot kasten 700
   want "roter Knopf" "$(lim 10 osascript -e 'tell application "System Events" to tell process "IINA Pro" to get enabled of (first button of window "Save A/B Range" whose subrole is "AXCloseButton")' 2>&1)" true
-  ev 'click (first button of window "Save A/B Range" whose subrole is "AXCloseButton")'; sleep 0.6; want "der Kasten ist zu" "$(t win "Save A/B")" ""; closed; ls "$HOME/Desktop" | grep -c kasten
+  ev 'click (first button of window "Save A/B Range" whose subrole is "AXCloseButton")'; sleep 0.6; want "der Kasten ist zu" "$(t win "Save A/B")" ""
+  type_ e "command down" 2.2; main_; read -r BX BY BW BH _ <<< "$(t win "Save A/B")"; t move $((BX+60)) $((BY+60)); sleep 8; [ -n "$(t win "Save A/B")" ] && good "der Kasten bleibt unter der Maus" || bad "der Kasten ging unter der Maus weg"; shot kasten-knoepfe 1000; part kasten-nah "$BX,$BY,$BW,$BH" 840
+  mark; ev 'click button "Play Now" of window "Save A/B Range"'; sleep 2.5; [ -n "$(t win "kasten – AB 2")" ] && [ -n "$(t win "kasten.mp4")" ] && good "Play Now spielt den neuen Clip im eigenen Fenster" || { bad "Play Now"; t win | head -5; }; shot kasten-spielt 900; want "danach ist der Kasten weg" "$(t win "Save A/B")" ""; leer; ls "$HOME/Desktop" | grep -c kasten
 }
 # Films with an intro begin behind it, all others at 0.
 neu_intro() {

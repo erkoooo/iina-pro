@@ -150,7 +150,7 @@ Prompt-Kasten aus 1.1 (alte Einträge werden beim ersten Start gelöscht), Stand
 
 ## Weiter aus 1.1
 
-⌘E sichert die Szenen von **Keep** oder den A/B-Bereich (auch bei Tondateien), immer 1:1 kopiert, ⌘G öffnet die Galerie mit Suche, Filter und „Join Clips“.
+⌘E sichert die Szenen von **Keep** oder den A/B-Bereich (auch bei Tondateien), immer 1:1 kopiert. Danach steht im Kasten links „Play Now“ (spielt die neue Datei in einem eigenen Fenster) und rechts „Show in Finder“, das X schließt ihn. ⌘G öffnet die Galerie mit Suche, Filter und „Join Clips“.
 
 # Funktionen aus 1.0
 
