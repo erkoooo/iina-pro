@@ -1814,10 +1814,7 @@ extension ProProgress {
     guard ProExact.total(parts) >= 0.1 else { p.sendOSD(.custom(ProMovieError.tooShort.localizedDescription)); return }
     do {
       let job = ProCutJob(url, parts, near: keeps, stem: url.deletingPathExtension().lastPathComponent + (keeps ? " – Keep" : " – AB"), folder: try desktop())
-      run(keeps ? "Save Kept Scenes" : "Save A/B Range", job) { [weak p] file in
-        // The scenes are done. ⌘Z brings the marks back.
-        if file != nil, keeps { p?.keep.clear(url.path) }
-      }
+      run(keeps ? "Save Kept Scenes" : "Save A/B Range", job)
     } catch { ProMedia.notify(error.localizedDescription) }
   }
 }

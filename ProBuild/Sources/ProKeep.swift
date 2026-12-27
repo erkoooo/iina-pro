@@ -13,7 +13,7 @@ final class ProKeep {
   static func moved(from old: String, to new: String) { if let parts = all.removeValue(forKey: old) { all[new] = parts } }
 
   private struct Hold {
-    let key: UInt16, erases: Bool
+    let key: UInt16
     var path: String, length: Double, from: Double, last: Double, clock: Double
     /// All that was held in one go, before the film jumped.
     var gone = 0.0
@@ -39,25 +39,26 @@ final class ProKeep {
   /// The same with the one that is held right now.
   var shown: [ProScene] {
     guard let h = hold, h.path == path else { return parts }
-    let one = ProScene(a: h.from, b: max(h.from, h.last))
-    return h.erases ? ProExact.without(parts, one) : ProExact.tidy(parts + [one])
+    return ProExact.tidy(parts + [ProScene(a: h.from, b: max(h.from, h.last))])
   }
   /// A and B are newer than the scenes.
   func isOlder(than a: Double, _ b: Double) -> Bool { a > 0 && b > 0 && loop != [a, b] }
 
   // MARK: Keys
 
-  /// K keeps, with the shift key it takes away.
+  /// K keeps as long as it is held. ⇧K starts again at 0.
   func down(_ event: NSEvent) -> Bool {
     let flags = event.modifierFlags.intersection([.command, .control, .option, .shift])
     guard flags.isEmpty || flags == .shift, event.charactersIgnoringModifiers?.lowercased() == "k" else { return false }
-    guard !event.isARepeat, hold == nil else { return true }
+    guard !event.isARepeat else { return true }
+    if flags == .shift { reset(); return true }
+    guard hold == nil else { return true }
     guard let path = path else {
       if player.info.state.loaded { player.magic.tell("Keep works with files on this Mac") }
       return true
     }
     let t = now
-    hold = Hold(key: event.keyCode, erases: flags == .shift, path: path, length: player.info.videoDuration?.second ?? 0, from: t < 0.08 ? 0 : t, last: t, clock: ProcessInfo.processInfo.systemUptime)
+    hold = Hold(key: event.keyCode, path: path, length: player.info.videoDuration?.second ?? 0, from: t < 0.08 ? 0 : t, last: t, clock: ProcessInfo.processInfo.systemUptime)
     let timer = Timer(timeInterval: 0.04, repeats: true) { [weak self] _ in self?.step() }
     RunLoop.main.add(timer, forMode: .common)
     self.timer = timer
@@ -80,7 +81,7 @@ final class ProKeep {
     guard let h = hold else { return }
     hold = nil
     let long = h.gone + h.last - h.from
-    if long < 0.12 { player.magic.tell(h.erases ? "Hold ⇧K to take a part away" : "Hold K while a good scene plays"); show(); return }
+    if long < 0.12 { player.magic.tell("Hold K while a good scene plays"); show(); return }
     put(h)
     say()
   }
@@ -106,7 +107,7 @@ final class ProKeep {
     h.clock = clock
     if clock - h.told > 0.15 {
       h.told = clock
-      player.magic.tell((h.erases ? "Take away " : "● Keep ") + Self.time(h.gone + h.last - h.from))
+      player.magic.tell("● Keep " + Self.time(h.gone + h.last - h.from))
     }
     hold = h
     show()
@@ -119,32 +120,23 @@ final class ProKeep {
     // The last pictures of a film go by faster than anybody can look.
     if h.length > 0, h.length - one.b < 0.3, one.length > 0.12 { one.b = h.length }
     guard one.length > 0.02 else { return }
-    let old = Self.all[h.path] ?? []
-    let new = h.erases ? ProExact.without(old, one) : ProExact.tidy(old + [one], length: h.length > 0 ? h.length : .infinity)
-    if new != old { change(h.path, new, h.erases ? "Take Away" : "Keep") }
-  }
-
-  /// Every change can be undone with ⌘Z.
-  private func change(_ path: String, _ parts: [ProScene], _ name: String, tell: Bool = false) {
-    let old = Self.all[path] ?? []
-    Self.all[path] = parts.isEmpty ? nil : parts
+    Self.all[h.path] = ProExact.tidy((Self.all[h.path] ?? []) + [one], length: h.length > 0 ? h.length : .infinity)
     loop = [player.abLoopA, player.abLoopB]
-    if let undo = player.mainWindow.window?.undoManager {
-      undo.registerUndo(withTarget: self) { $0.change(path, old, name, tell: true) }
-      undo.setActionName(name)
-    }
-    if tell { say() }
     show()
   }
 
-  func clear(_ path: String? = nil) {
-    guard let path = path ?? self.path, Self.all[path] != nil else { return }
-    change(path, [], "Clear Kept Scenes")
+  /// Back to 0: this film has no scenes any more. They stay after saving, so only this takes them away.
+  func reset() {
+    timer?.invalidate()
+    (timer, hold) = (nil, nil)
+    if let path = path { Self.all[path] = nil }
+    say()
+    show()
   }
 
   private func say() {
     let parts = self.parts
-    player.magic.tell(parts.isEmpty ? "Nothing kept" : "Keep · " + (parts.count == 1 ? "1 scene" : "\(parts.count) scenes") + " · " + Self.time(ProExact.total(parts)))
+    player.magic.tell(parts.isEmpty ? "Keep · 0" : "Keep · " + (parts.count == 1 ? "1 scene" : "\(parts.count) scenes") + " · " + Self.time(ProExact.total(parts)))
   }
   private func show() { player.mainWindow.proKeepChanged() }
 

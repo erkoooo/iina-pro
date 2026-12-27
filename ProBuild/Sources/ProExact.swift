@@ -23,12 +23,6 @@ enum ProExact {
     return out
   }
 
-  /// The same without everything between a and b.
-  static func without(_ parts: [ProScene], _ gone: ProScene) -> [ProScene] {
-    let a = min(gone.a, gone.b), b = max(gone.a, gone.b)
-    return parts.flatMap { [ProScene(a: $0.a, b: min($0.b, a)), ProScene(a: max($0.a, b), b: $0.b)] }.filter { $0.length > 0.001 }
-  }
-
   static func total(_ parts: [ProScene]) -> Double { parts.reduce(0) { $0 + $1.length } }
 }
 

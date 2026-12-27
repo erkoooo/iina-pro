@@ -358,8 +358,9 @@ neu_keep() {
   rm -f "$K"/keep* ; C="$W/keep.mp4"; cp lab/exakt/a.mp4 "$C"; opened "$C"; place 300 200 960 540; box keep >/dev/null; type_ L "command down, shift down" 0.4; home; mark
   hold_ 1.6 keep-1 1.2; hold_ 1.4 "" 1; hold_ 0.9 "" 0.4; t move $((X+480)) $((Y+500)); sleep 0.8; shot keep-leiste 1000; main_; part keep-nah "$X,$((Y+HH-90)),$WW,90" 1400
   magic Picture "Digicam Look"; type_ e "command down" 2; shot keep-gespeichert 800; f=$(file_ 'keep*Keep.mp4'); exakt_ "drei Szenen, mit Effekt an" "$C" "$f"; magic Picture "Digicam Look"
-  want "nach dem Speichern leer" "$(type_ e "command down" 1; ls "$K" | grep -c '^keep')" 1
-  type_ z "command down" 0.8; home; ev 'key down shift'; ev 'key down "k"'; sleep 1; ev 'key up "k"'; ev 'key up shift'; sleep 0.8; type_ e "command down" 1; f=$(file_ 'keep*Keep 2.mp4'); exakt_ "⌘Z und ein Stück weggenommen" "$C" "$f"
+  type_ k "shift down" 0.5; main_; part keep-null "$X,$((Y)),$WW,$HH" 900; want "nach ⇧K nichts mehr da" "$(type_ e "command down" 1.5; ls "$K" | grep -c '^keep')" 1
+  home; hold_ 1.2 "" 0.8; type_ e "command down" 1; f=$(file_ 'keep*Keep 2.mp4'); exakt_ "nach ⇧K eine neue Szene" "$C" "$f"
+  hold_ 0.8 "" 0.5; type_ e "command down" 1; f=$(file_ 'keep*Keep 3.mp4'); exakt_ "nach ⌘E noch eine dazu" "$C" "$f"
   # Around the end of the loop
   key 119 "" 0.2; for n in 1 2 3; do key 123 "" 0.2; done; sleep 0.6; hold_ 0.1 "" 0.6; home; closed; fresh
   C="$W/keepab.mp4"; cp lab/exakt/a.mp4 "$C"; opened "$C"; box keepab >/dev/null; home; sleep 1; type_ l "" 1.8; type_ l "" 0.6; magic Picture "Digicam Look"; type_ e "command down" 1; f=$(file_ 'keepab*AB.mp4'); exakt_ "A/B mit Effekt an" "$C" "$f"; closed; fresh

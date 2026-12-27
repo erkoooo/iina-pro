@@ -35,8 +35,8 @@ Drei trainierte Netze liegen in der App und arbeiten ohne Internet: Robust Video
 
 **Keep** (`ProKeep.swift`, `ProExact.swift`, `ProBoxes.swift`)
 
-- K gedrückt halten, solange eine gute Szene läuft. Loslassen beendet sie. Beim nächsten Mal kommt eine Szene dazu, auch weiter vorne oder im nächsten Video. ⇧K nimmt genauso etwas weg, ⌘Z macht den letzten Schritt rückgängig. Die Zeitleiste zeigt alles in Grün.
-- ⌘E klebt die Szenen in der Reihenfolge des Videos zusammen und legt „Name – Keep“ auf den Schreibtisch. Danach sind die Markierungen weg, ⌘Z holt sie zurück. Wer nach der letzten Szene A und B setzt, speichert A/B.
+- K gedrückt halten, solange eine gute Szene läuft. Loslassen beendet sie. Beim nächsten Mal kommt eine Szene dazu, auch weiter vorne oder im nächsten Video. ⇧K setzt alles auf 0 zurück. Mehr gibt es nicht. Die Zeitleiste zeigt alles in Grün.
+- ⌘E klebt die Szenen in der Reihenfolge des Videos zusammen und legt „Name – Keep“ auf den Schreibtisch. Die Markierungen bleiben bis ⇧K. Wer nach der letzten Szene A und B setzt, speichert A/B.
 - Keine Konvertierung: In MP4 und MOV werden die Bilder und Töne Byte für Byte kopiert. Vor einem Schnitt liegen die Bilder seit dem letzten Vollbild mit in der Datei, die Schnittliste (`elst`) blendet sie aus. Bei Keep wird ein Vollbild genommen, das höchstens drei Bilder entfernt ist, dann ist nichts versteckt. A und B sind immer genau.
 - MKV, TS und MP4 in vielen Stücken werden vorher umgepackt, auch das ist nur Kopieren. WebM und Filme mit Tönen, die macOS nicht kennt, bleiben in ihrem Format und beginnen am Vollbild davor.
 
