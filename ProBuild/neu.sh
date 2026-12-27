@@ -390,13 +390,15 @@ neu_keep() {
   mkdir -p "$W/zwei"; cp lab/exakt/a.mp4 "$W/zwei/z1.mp4"; cp lab/exakt/c.mov "$W/zwei/z2.mov"; open -a "$APP" "$W/zwei/z1.mp4" "$W/zwei/z2.mov"; sleep 3; key 119 "" 0.1; for n in 1; do key 123 "" 0.3; done; hold_ 7 keep-weiter 0.5; type_ e "command down" 1; f=$(file_ 'z2*Keep*'); [ -n "$f" ] && exakt_ "im nächsten Film weiter" "$W/zwei/z2.mov" "$f"; key 123 "command down" 2; type_ e "command down" 1; f=$(file_ 'z1*Keep*'); [ -n "$f" ] && exakt_ "bis zum Ende des ersten" "$W/zwei/z1.mp4" "$f" || bad "im ersten Film fehlt die Szene"; closed; fresh; ls "$K" | tr '\n' ' '
 }
 # Every round of a loop begins behind the intro too, but whoever goes back to 0 sees it.
+# Until the film is really there. Slow machines need longer than three seconds, and a key pressed too early goes nowhere.
+da_() { for i in $(seq 1 60); do since | grep -q "Intro search\|File loaded\|plays this file" && break; sleep 0.25; done; sleep 2; }
 neu_runde() {
   echo "== Neu: Intro in der Schleife"
   local D="$W/runde" N L C; rm -rf "$D"
-  for N in runde.mp4 runde.mkv; do mkdir -p "$D/$N"; cp "intro/$N" "$D/$N/"; mark; open -a "$APP" "$D/$N/$N"; sleep 3; type_ L "command down, shift down" 0.3; sleep 38
+  for N in runde.mp4 runde.mkv; do mkdir -p "$D/$N"; cp "intro/$N" "$D/$N/"; mark; open -a "$APP" "$D/$N/$N"; da_; type_ L "command down, shift down" 0.3; sleep 38
     since | grep "Next round\|Intro ends\|Intro search" | cut -c1-130; L=$(since | grep "Next round" | sed 's/.* at //' | tr '\n' ' '); awk '{x=NF<2; for(i=1;i<=NF;i++) if($i<5.2||$i>6.2) x=1} END{exit x+0}' <<< "$L" && good "$N: jede Runde hinter dem Intro ($L)" || { bad "$N: Runden bei $L"; since | grep -iE "loop|key|Intro|Resume|start=|File loaded" | cut -c1-190 | head -40; }
     key 115 "" 0.6; C=$(since | grep -c "Next round"); main_; part "runde-$N" "$X,$Y,$WW,$HH" 260; sleep 1.5; want "$N: zurück auf 0 bleibt" "$(since | grep -c "Next round")" "$C"; type_ L "command down, shift down" 0.3; closed; done
-  defaults write $ID IINAPro.skipIntro -bool false; fresh; mark; open -a "$APP" "$D/runde.mp4/runde.mp4"; sleep 3; key 115 "" 0.3; type_ L "command down, shift down" 0.3; sleep 36; L=$(since | grep "Next round" | sed 's/.* at //' | head -1); echo "ausgeschaltet: Runde bei $L"; awk '{exit !(NF && $1<1)}' <<< "$L" && good "ausgeschaltet beginnt die Runde bei 0" || bad "ausgeschaltet: $L"; closed; defaults delete $ID IINAPro.skipIntro; fresh
+  defaults write $ID IINAPro.skipIntro -bool false; fresh; mark; open -a "$APP" "$D/runde.mp4/runde.mp4"; da_; key 115 "" 0.3; type_ L "command down, shift down" 0.3; sleep 36; L=$(since | grep "Next round" | sed 's/.* at //' | head -1); echo "ausgeschaltet: Runde bei $L"; awk '{exit !(NF && $1<1)}' <<< "$L" && good "ausgeschaltet beginnt die Runde bei 0" || bad "ausgeschaltet: $L"; closed; defaults delete $ID IINAPro.skipIntro; fresh
 }
 # The calculation behind it on its own, with everything it sees.
 neu_rechnung() {
