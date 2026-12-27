@@ -10,8 +10,11 @@ extern "C" {
 /// Returns 0 if all went well, 1 if macOS can't show this kind of picture, 2 if it was stopped, otherwise a negative number of FFmpeg.
 int pro_remux(const char *source, const char *target, int sound, int (*tick)(void *, double), void *context);
 
-/// 0 if pro_remux would copy all of this film: a picture that macOS knows and not more than one sound, which it knows too.
-int pro_can_repack(const char *source);
+/// The same, but every kind of picture and sound is copied as it is. What the new container doesn't take is an error.
+int pro_copy(const char *source, const char *target, int (*tick)(void *, double), void *context);
+
+/// How many sounds a film has, or a negative number if it is none.
+int pro_sounds(const char *source);
 
 /// The very last picture of a film that macOS can't read, as red, green, blue and one empty byte per point, already in its right shape.
 /// `pixels` belongs to the caller, who gives it back with free(). Returns 0, or a negative number of FFmpeg.

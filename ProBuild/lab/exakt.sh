@@ -1,8 +1,8 @@
 # Cuts without encoding: the files go into the log, so that every single picture can be compared outside.
 S=../Sources; mkdir -p /tmp/ex; cat > /tmp/ex/main.swift <<'M'
 import AVFoundation
-func pro_can_repack(_ a: String) -> Int32 { -1 }
-func pro_remux(_ a: String, _ b: String?, _ c: Int32, _ t: ((UnsafeMutableRawPointer?, Double) -> Int32)?, _ x: UnsafeMutableRawPointer?) -> Int32 { -1 }
+func pro_sounds(_ a: String) -> Int32 { -1 }
+func pro_copy(_ a: String, _ b: String, _ t: ((UnsafeMutableRawPointer?, Double) -> Int32)?, _ x: UnsafeMutableRawPointer?) -> Int32 { -1 }
 func pro_cut(_ a: String, _ b: String, _ c: [Double], _ n: Int32, _ t: (UnsafeMutableRawPointer?, Double) -> Int32, _ x: UnsafeMutableRawPointer) -> Int32 { -1 }
 let out = URL(fileURLWithPath: "/tmp/ex")
 let few = [ProScene(a: 1.234, b: 2.5), ProScene(a: 4.02, b: 4.3), ProScene(a: 6.05, b: 8.11)]

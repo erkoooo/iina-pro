@@ -6,6 +6,16 @@ func tones(_ url: URL, _ n: Int = 0) -> [Int16] {
   while let s = o.copyNextSampleBuffer(), let b = CMSampleBufferGetDataBuffer(s) { var c = [Int16](repeating: 0, count: CMBlockBufferGetDataLength(b) / 2); CMBlockBufferCopyDataBytes(b, atOffset: 0, dataLength: c.count * 2, destination: &c); out += c }
   return out
 }
+func pictures(_ url: URL) -> [UInt64] {
+  let a = AVURLAsset(url: url); guard let t = a.tracks(withMediaType: .video).first, let r = try? AVAssetReader(asset: a) else { return [] }
+  let o = AVAssetReaderTrackOutput(track: t, outputSettings: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarFullRange]); r.add(o); r.startReading(); var all = [UInt64]()
+  while let s = o.copyNextSampleBuffer() { guard let p = CMSampleBufferGetImageBuffer(s) else { continue }
+    CVPixelBufferLockBaseAddress(p, .readOnly); var h: UInt64 = 1469598103934665603
+    for n in 0..<2 { let b = CVPixelBufferGetBaseAddressOfPlane(p, n)!.assumingMemoryBound(to: UInt8.self), row = CVPixelBufferGetBytesPerRowOfPlane(p, n), w = CVPixelBufferGetWidth(p)
+      for y in 0..<CVPixelBufferGetHeightOfPlane(p, n) { for x in 0..<w { h = (h ^ UInt64(b[y * row + x])) &* 1099511628211 } } }
+    CVPixelBufferUnlockBaseAddress(p, .readOnly); all.append(h) }
+  return all
+}
 let a = CommandLine.arguments.dropFirst().map { URL(fileURLWithPath: $0) }, old = pictures(a[0]), new = pictures(a[1])
 var places = [Int](), line = "", foreign = 0
 for h in new { let next = (places.last ?? -2) + 1; places.append(next >= 0 && next < old.count && old[next] == h ? next : old.firstIndex(of: h) ?? -1) }

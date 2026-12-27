@@ -96,11 +96,11 @@ extension ProExact {
     let own = source.pathExtension.lowercased()
     if ["wav", "aif", "aiff", "flac"].contains(own), let made = try? samples(source, parts, temp, goes) { return made }
     guard goes(0) else { throw CocoaError(.userCancelled) }
-    // MKV and films in many pieces are repacked first, that copies everything too. Not if a sound would have to be changed for it.
-    if pro_can_repack(source.path) == 0 {
+    // Films from other containers, and those in many pieces, are repacked first. That only copies too, and then the cuts are exact.
+    if pro_sounds(source.path) == 0 || pro_sounds(source.path) == 1 {
       let middle = temp.appendingPathExtension("whole." + (own == "mov" ? "mov" : "mp4"))
       defer { try? FileManager.default.removeItem(at: middle) }
-      if pro_remux(source.path, middle.path, -1, nil, nil) == 0, let film = try? ProBoxes(middle) { return try film.cut(parts, near: near, temp, goes) }
+      if pro_copy(source.path, middle.path, nil, nil) == 0, let film = try? ProBoxes(middle) { return try film.cut(parts, near: near, temp, goes) }
     }
     guard goes(0) else { throw CocoaError(.userCancelled) }
     return try copied(source, parts, temp, goes)

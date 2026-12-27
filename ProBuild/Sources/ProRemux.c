@@ -27,6 +27,8 @@ typedef struct {
   int64_t written;
   /// Where the film begins, in microseconds. Both streams are moved by the same amount.
   int64_t origin;
+  /// Every picture and sound is copied, also what macOS doesn't know.
+  int any;
 } Job;
 
 static int knows_picture(enum AVCodecID id) {
@@ -138,13 +140,14 @@ static int prepare(Job *j, const char *source, const char *target, int sound) {
   j->picture = av_find_best_stream(j->in, AVMEDIA_TYPE_VIDEO, -1, -1, NULL, 0);
   if (j->picture < 0 || (j->in->streams[j->picture]->disposition & AV_DISPOSITION_ATTACHED_PIC)) return 1;
   AVStream *video = j->in->streams[j->picture];
-  if (!knows_picture(video->codecpar->codec_id)) return 1;
+  if (!j->any && !knows_picture(video->codecpar->codec_id)) return 1;
   if (!target) return 0;
   const int wanted = sound >= 0 && sound < (int)j->in->nb_streams && j->in->streams[sound]->codecpar->codec_type == AVMEDIA_TYPE_AUDIO;
   j->sound = wanted ? sound : av_find_best_stream(j->in, AVMEDIA_TYPE_AUDIO, -1, j->picture, NULL, 0);
   for (unsigned i = 0; i < j->in->nb_streams; i++) if ((int)i != j->picture && (int)i != j->sound) j->in->streams[i]->discard = AVDISCARD_ALL;
 
   if ((bad = avformat_alloc_output_context2(&j->out, NULL, strlen(target) > 4 && !strcmp(target + strlen(target) - 4, ".mp4") ? "mp4" : "mov", target)) < 0) return bad;
+  if (j->any) j->out->strict_std_compliance = FF_COMPLIANCE_EXPERIMENTAL;
   if (!(j->film = avformat_new_stream(j->out, NULL))) return AVERROR(ENOMEM);
   if ((bad = avcodec_parameters_copy(j->film->codecpar, video->codecpar)) < 0) return bad;
   // Apple only takes HEVC with this name.
@@ -157,7 +160,7 @@ static int prepare(Job *j, const char *source, const char *target, int sound) {
     AVStream *audio = j->in->streams[j->sound];
     if (audio->codecpar->sample_rate < 1) j->sound = -1;
     else if (!(j->tone = avformat_new_stream(j->out, NULL))) return AVERROR(ENOMEM);
-    else if (knows_sound(audio->codecpar->codec_id)) {
+    else if (j->any || knows_sound(audio->codecpar->codec_id)) {
       if ((bad = avcodec_parameters_copy(j->tone->codecpar, audio->codecpar)) < 0) return bad;
       j->tone->codecpar->codec_tag = 0;
       j->tone->time_base = audio->time_base;
@@ -220,8 +223,9 @@ static int copy(Job *j, int (*tick)(void *, double), void *context) {
   return bad < 0 ? bad : 0;
 }
 
-int pro_remux(const char *source, const char *target, int sound, int (*tick)(void *, double), void *context) {
+static int repack(const char *source, const char *target, int sound, int any, int (*tick)(void *, double), void *context) {
   Job j = {0};
+  j.any = any;
   j.picture = j.sound = -1;
   int result = AVERROR(ENOMEM);
   if ((j.packet = av_packet_alloc()) && (j.raw = av_packet_alloc()) && (j.frame = av_frame_alloc())) {
@@ -237,16 +241,16 @@ int pro_remux(const char *source, const char *target, int sound, int (*tick)(voi
   return result;
 }
 
-int pro_can_repack(const char *source) {
+int pro_remux(const char *source, const char *target, int sound, int (*tick)(void *, double), void *context) { return repack(source, target, sound, 0, tick, context); }
+int pro_copy(const char *source, const char *target, int (*tick)(void *, double), void *context) { return repack(source, target, -1, 1, tick, context); }
+
+int pro_sounds(const char *source) {
   AVFormatContext *in = NULL;
   int bad = avformat_open_input(&in, source, NULL, NULL), sounds = 0;
   if (bad < 0) return bad;
   if ((bad = avformat_find_stream_info(in, NULL)) >= 0) {
-    const int picture = av_find_best_stream(in, AVMEDIA_TYPE_VIDEO, -1, -1, NULL, 0);
-    bad = picture >= 0 && knows_picture(in->streams[picture]->codecpar->codec_id) ? 0 : 1;
-    for (unsigned i = 0; i < in->nb_streams; i++) if (in->streams[i]->codecpar->codec_type == AVMEDIA_TYPE_AUDIO) {
-      if (++sounds > 1 || !knows_sound(in->streams[i]->codecpar->codec_id)) bad = 1;
-    }
+    for (unsigned i = 0; i < in->nb_streams; i++) sounds += in->streams[i]->codecpar->codec_type == AVMEDIA_TYPE_AUDIO;
+    bad = av_find_best_stream(in, AVMEDIA_TYPE_VIDEO, -1, -1, NULL, 0) >= 0 ? sounds : AVERROR_STREAM_NOT_FOUND;
   }
   avformat_close_input(&in);
   return bad;
