@@ -346,6 +346,7 @@ static int copy(Job *j, int (*tick)(void *, double), void *context) {
   const double length = j->in->duration > 0 ? (double)j->in->duration : 0;
   int bad, begun = 0;
   unsigned round = 0;
+  int64_t count = 0;
   while ((bad = av_read_frame(j->in, j->packet)) >= 0) {
     AVPacket *p = j->packet;
     AVStream *from = j->in->streams[p->stream_index];
@@ -377,6 +378,10 @@ static int copy(Job *j, int (*tick)(void *, double), void *context) {
     if (film) {
       p->pts = even(j, p->pts, from->time_base);
       p->dts = even(j, p->dts, from->time_base);
+      // MKV doesn't tell when the first pictures are read. They are as far ahead as others wait for them.
+      const int wait = from->codecpar->video_delay;
+      if (p->dts == AV_NOPTS_VALUE && wait > 0 && count < wait && j->pace.num) p->dts = av_rescale(count - wait, (int64_t)j->pace.den * j->unit.den, j->pace.num);
+      count++;
       p->duration = av_rescale_q(p->duration, from->time_base, j->unit);
     }
     av_packet_rescale_ts(p, film ? j->unit : from->time_base, to->time_base);
