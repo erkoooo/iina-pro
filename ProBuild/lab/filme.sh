@@ -16,7 +16,7 @@ look("ohne Anmelden")
 if #available(macOS 11, *) { for c in [kCMVideoCodecType_VP9, kCMVideoCodecType_AV1] { VTRegisterSupplementalVideoDecoderIfNeeded(c) } }
 look("mit Anmelden")
 S
-xcrun swiftc -O -target "$(uname -m)-apple-macos15.0" /tmp/filme.swift -o /tmp/filme 2>&1 | grep error; /tmp/filme "$PWD"/filme/*.mov
+xcrun swiftc -O -target "$(uname -m)-apple-macos15.0" /tmp/filme.swift -o /tmp/filme 2>&1 | grep error; /tmp/filme "$PWD"/filme/*.m*
 curl -fsSL --retry 3 https://github.com/iina/iina/releases/download/v1.4.1/IINA.v1.4.1.dmg -o /tmp/iina.dmg; mkdir -p /tmp/mnt; hdiutil attach -readonly -nobrowse -mountpoint /tmp/mnt /tmp/iina.dmg >/dev/null; mkdir -p /tmp/libs; cp -L /tmp/mnt/IINA.app/Contents/Frameworks/*.dylib /tmp/libs/; ls /tmp/libs | tr '\n' ' '; echo
 cat > /tmp/enc.c <<'S'
 #include <dlfcn.h>
