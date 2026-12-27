@@ -257,8 +257,9 @@ func movies(_ raster: URL, _ media: URL, _ work: URL) throws {
     check(back.media.map { $0.hash } == html.media.map { $0.hash } && back.texts == html.texts && abs(again.count - raw.count) < 500, "exportierte Seite vollständig")
     let image = try store.export(page.items.first { page.label($0) == "image1" }!, label: "image1")
     check(image.lastPathComponent == "image1.png" && fm.contentsEqual(atPath: image.path, andPath: media.appendingPathComponent("bild.png").path), "Referenz als Datei")
+    // The whole mark of a PNG. Three letters alone turn up by chance in a few megabytes of encrypted data.
     for f in fm.enumerator(at: root, includingPropertiesForKeys: nil)!.compactMap({ $0 as? URL }) {
-      if let data = try? Data(contentsOf: f) { check(data.range(of: Data("image1 geht".utf8)) == nil && data.range(of: Data("PNG".utf8)) == nil, "kein Klartext in " + f.pathExtension) }
+      if let data = try? Data(contentsOf: f) { check(data.range(of: Data("image1 geht".utf8)) == nil && data.range(of: Data([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A])) == nil, "kein Klartext in " + f.pathExtension) }
     }
     // Renamed, copied, mark lost, replaced, removed
     let moved = work.appendingPathComponent("umbenannt.mp4")
