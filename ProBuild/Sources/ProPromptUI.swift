@@ -1801,7 +1801,8 @@ final class ProProgress: NSObject, NSWindowDelegate {
   @objc private func watch() {
     guard let url = result else { return }
     dismiss()
-    PlayerCore.newPlayerCore.openURL(url)
+    // Only this one. The other films on the desktop don't follow it.
+    PlayerCore.newPlayerCore.openURLs([url], shouldAutoLoad: false)
   }
 
   @objc private func press() {
