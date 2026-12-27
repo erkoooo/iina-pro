@@ -140,7 +140,7 @@ assert 'AVVideoPixelAspectRatioKey' in movies and 'AVVideoCodecType.h264' in mov
 # The only files that are ever deleted here are our own temporary ones.
 copy = movies.split('final class ProCopy')[1].split('class ProMovieTask')[0]
 assert 'folder = FileManager.default.temporaryDirectory' in copy and copy.count('removeItem(at: url)') == 2 and movies.count('removeItem(at: url)') == 2
-assert 'hasPrefix(mark) { try? fm.removeItem(at: file) }' in copy and movies.count('removeItem(at: ') == 5
+assert 'hasPrefix(mark) { try? fm.removeItem(at: file) }' in copy and movies.count('removeItem(at: ') == 6 and 'removeItem(at: piece)' in copy
 assert (src/'iina.xcodeproj/project.pbxproj').read_text().count('ProRemux.c in Sources */') == 2 and 'ProRemux.h' in (src/'iina/ProBridge.h').read_text() and 'ProCopy.install()' in app
 print('OK: crop, tube televisions, merged list')
 
