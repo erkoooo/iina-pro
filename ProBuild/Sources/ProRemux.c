@@ -36,6 +36,10 @@ typedef struct {
   struct SwsContext *scale;
   AVFrame *seen, *clean;
   int64_t last;
+  /// The even pace of the film, 0/1 if there is none, and the unit in which its pictures are written.
+  AVRational pace, unit;
+  /// How far the real places are away from that pace by now, in seconds. Some files tell their pace a little wrong, after an hour that adds up.
+  double drift;
   /// Only the beginning, to find out whether macOS can read it. 0: everything.
   double seconds;
 } Job;
@@ -46,6 +50,33 @@ static int film_of(AVFormatContext *in) {
   if (best < 0 || !(in->streams[best]->disposition & AV_DISPOSITION_ATTACHED_PIC)) return best;
   for (unsigned i = 0; i < in->nb_streams; i++) if (in->streams[i]->codecpar->codec_type == AVMEDIA_TYPE_VIDEO && !(in->streams[i]->disposition & AV_DISPOSITION_ATTACHED_PIC)) return (int)i;
   return AVERROR_STREAM_NOT_FOUND;
+}
+
+/// MKV only knows thousandths of a second, so pictures come 41 or 42 of them after each other. Whoever makes a new film from that would show some pictures twice.
+/// Here every picture gets the place back that it had before. What doesn't fit into an even pace stays where it is.
+static void find_pace(Job *j, AVStream *video) {
+  AVRational r = video->avg_frame_rate;
+  if (r.num < 1 || r.den < 1 || av_q2d(r) < 5 || av_q2d(r) > 240) r = (AVRational){0, 1};
+  // Nearly the pace of all other films: then it is exactly that one.
+  const int usual[] = {24, 25, 30, 50, 60, 120};
+  for (int i = 0; r.num && i < 6; i++) for (int tv = 0; tv < 2; tv++) {
+    const AVRational q = tv ? (AVRational){usual[i] * 1000, 1001} : (AVRational){usual[i], 1};
+    if (fabs(av_q2d(r) / av_q2d(q) - 1) < 1e-4) { r = q; break; }
+  }
+  j->pace = r;
+  j->unit = r.num ? (AVRational){1, r.num * (r.num < 10000 ? 9999 / r.num + 1 : 1)} : video->time_base;
+}
+
+static int64_t even(Job *j, int64_t t, AVRational unit) {
+  if (t == AV_NOPTS_VALUE) return t;
+  if (j->pace.num) {
+    const double at = t * av_q2d(unit), beat = av_q2d(j->pace);
+    const int64_t n = llround((at - j->drift) * beat);
+    const double off = at - n / beat - j->drift;
+    if (fabs(j->drift) > 0.02) j->pace.num = 0;
+    else if (fabs(off) < 0.0011) { j->drift += off * 0.02; return av_rescale(n, (int64_t)j->pace.den * j->unit.den, j->pace.num); }
+  }
+  return av_rescale_q(t, unit, j->unit);
 }
 
 static int knows_picture(enum AVCodecID id) {
@@ -180,7 +211,7 @@ static int open_pictures(Job *j, AVStream *video) {
     c->width = p->width & ~1;
     c->height = p->height & ~1;
     c->pix_fmt = apple ? (ten ? AV_PIX_FMT_P010LE : AV_PIX_FMT_NV12) : (ten ? AV_PIX_FMT_YUV420P10LE : AV_PIX_FMT_YUV420P);
-    c->time_base = video->time_base;
+    c->time_base = j->unit;
     c->framerate = rate;
     c->sample_aspect_ratio = av_guess_sample_aspect_ratio(j->in, video, NULL);
     c->color_range = p->color_range;
@@ -227,7 +258,7 @@ static int again(Job *j, const AVPacket *packet) {
   const int64_t shift = av_rescale_q(j->origin, AV_TIME_BASE_Q, from->time_base);
   while ((bad = avcodec_receive_frame(j->eye, j->seen)) >= 0) {
     AVFrame *s = j->seen, *c = j->clean;
-    int64_t t = s->best_effort_timestamp != AV_NOPTS_VALUE ? s->best_effort_timestamp - shift : j->last == INT64_MIN ? 0 : j->last + 1;
+    int64_t t = s->best_effort_timestamp != AV_NOPTS_VALUE ? even(j, s->best_effort_timestamp - shift, from->time_base) : j->last == INT64_MIN ? 0 : j->last + 1;
     // Pictures from before the first complete one, or two at the same time.
     if (t < 0 || t <= j->last) { av_frame_unref(s); continue; }
     if (!c->data[0]) {
@@ -245,7 +276,7 @@ static int again(Job *j, const AVPacket *packet) {
     sws_setColorspaceDetails(j->scale, table, wide, table, wide, 0, 1 << 16, 1 << 16);
     sws_scale(j->scale, (const uint8_t *const *)s->data, s->linesize, 0, whole ? c->height : s->height, c->data, c->linesize);
     c->pts = j->last = t;
-    c->duration = s->duration;
+    c->duration = av_rescale_q(s->duration, from->time_base, j->unit);
     c->pict_type = AV_PICTURE_TYPE_NONE;
     c->color_range = s->color_range;
     c->color_primaries = s->color_primaries;
@@ -275,9 +306,10 @@ static int prepare(Job *j, const char *source, const char *target, int sound) {
   if ((bad = avformat_alloc_output_context2(&j->out, NULL, strlen(target) > 4 && !strcmp(target + strlen(target) - 4, ".mp4") ? "mp4" : "mov", target)) < 0) return bad;
   if (j->any) j->out->strict_std_compliance = FF_COMPLIANCE_EXPERIMENTAL;
   if (!(j->film = avformat_new_stream(j->out, NULL))) return AVERROR(ENOMEM);
+  find_pace(j, video);
   if (!j->again) {
     if ((bad = avcodec_parameters_copy(j->film->codecpar, video->codecpar)) < 0) return bad;
-    j->film->time_base = video->time_base;
+    j->film->time_base = j->unit;
   } else if ((bad = open_pictures(j, video)) < 0) return bad;
   // Apple only takes HEVC with this name.
   j->film->codecpar->codec_tag = j->film->codecpar->codec_id == AV_CODEC_ID_HEVC ? MKTAG('h', 'v', 'c', '1') : 0;
@@ -342,7 +374,12 @@ static int copy(Job *j, int (*tick)(void *, double), void *context) {
     if (!film && p->pts != AV_NOPTS_VALUE && p->pts < 0) { av_packet_unref(p); continue; }
     p->stream_index = to->index;
     p->pos = -1;
-    av_packet_rescale_ts(p, from->time_base, to->time_base);
+    if (film) {
+      p->pts = even(j, p->pts, from->time_base);
+      p->dts = even(j, p->dts, from->time_base);
+      p->duration = av_rescale_q(p->duration, from->time_base, j->unit);
+    }
+    av_packet_rescale_ts(p, film ? j->unit : from->time_base, to->time_base);
     if ((bad = av_interleaved_write_frame(j->out, p)) < 0 && bad != AVERROR(EINVAL)) return bad;
   }
   if (bad != AVERROR_EOF && !begun) return bad;

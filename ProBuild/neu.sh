@@ -364,7 +364,7 @@ neu_mkv() {
   echo "== Neu: Crop & Cut mit jeder Art von MKV"; local n N i f I; rm -f "$K"/mkv-*
   for n in formate/mkv/*.mkv; do N="mkv-$(basename "$n" .mkv)"; mkdir -p "$W/$N"; cp "$n" "$W/$N/$N.mkv"; opened "$W/$N/$N.mkv"; sleep 1; mark; type_ c "command down, shift down" 0.5
     for i in $(seq 1 80); do t win 'Crop & Cut' | grep -q . && break; sleep 0.5; done; sleep 1.5; shot "$N" 800; t win 'Crop & Cut' | grep -q . || { bad "$N: kein Fenster"; t win | head -3; since | grep -iE "error|fail" | cut -c1-200 | tail -4; key 53 "" 0.5; leer; fresh; continue; }
-    cut_ 79 52 0.6; ev "$SAVE"; for i in $(seq 1 60); do f=$(ls "$K/$N"*cut.mp4 2>/dev/null | head -1); [ -s "$f" ] && break; sleep 0.5; done; sleep 0.5; I=$(t info "$f" 2>/dev/null | tr '\n' ' '); grep -q "640x360.*soun" <<< "$I" && good "$N nach $((i/2)) s: $I" || { bad "$N: $I"; shot "$N-fehler" 800; }; leer; done
+    cut_ 79 52 0.6; ev "$SAVE"; for i in $(seq 1 60); do f=$(ls "$K/$N"*cut.mp4 2>/dev/null | head -1); [ -s "$f" ] && break; sleep 0.5; done; sleep 0.5; I=$(t info "$f" 2>/dev/null | tr '\n' ' '); grep -q "640x360.*23\.97" <<< "$I" && grep -q soun <<< "$I" && good "$N nach $((i/2)) s: $I" || { bad "$N: $I"; shot "$N-fehler" 800; }; leer; done
   sleep 1; [ -z "$(ls "$TMPDIR" | grep iinapro-film)" ] && good "keine Zwischendatei liegt mehr da" || { sleep 6; ls "$TMPDIR" | grep iinapro-film && bad "Zwischendateien liegen noch da"; }; fresh
 }
 neu_keep() {
@@ -374,7 +374,7 @@ neu_keep() {
   file_() { for i in $(seq 1 30); do f=$(ls -t "$K"/$1 2>/dev/null | head -1); [ -n "$f" ] && break; sleep 0.5; done; sleep 0.5; echo "$f"; }
   exakt_() { R_=$(/tmp/gleich "$2" "$3"); echo "$1: $(basename "$3") $R_"; [ -f "$3" ] && grep -q "fremd 0" <<< "$R_" && grep -qE "Unterschied [0-9] %" <<< "$R_" && good "$1: jedes Bild und der Ton sind das Original" || bad "$1: $R_"; }
   rm -f "$K"/keep* ; C="$W/keep.mp4"; cp lab/exakt/a.mp4 "$C"; opened "$C"; place 300 200 960 540; box keep >/dev/null; type_ L "command down, shift down" 0.4; home; mark
-  hold_ 1.6 keep-1 1.2; hold_ 1.4 "" 1; hold_ 0.9 "" 0.4; t move $((X+300)) $((Y+300)); sleep 0.3; t move $((X+480)) $((Y+470)); sleep 0.5; shot keep-leiste 1000; main_; part keep-nah "$X,$((Y+HH-90)),$WW,90" 1400
+  hold_ 1.6 keep-1 1.2; hold_ 1.4 "" 1; hold_ 0.9 "" 0.4; t move $((X+500)) $((Y+HH+22)); sleep 0.8; echo "Leiste: $(t strip)"; shot keep-leiste 1000; part keep-nah "$X,$((Y+HH-20)),$WW,80" 1400
   magic Picture "Digicam Look"; type_ e "command down" 2; shot keep-gespeichert 800; f=$(file_ 'keep?–?Keep.mp4'); exakt_ "drei Szenen, mit Effekt an" "$C" "$f"; magic Picture "Digicam Look"
   type_ k "shift down" 0.5; main_; part keep-null "$X,$((Y)),$WW,$HH" 900; want "nach ⇧K nichts mehr da" "$(type_ e "command down" 1.5; ls "$K" | grep -c '^keep')" 1
   home; hold_ 1.2 "" 0.8; type_ e "command down" 1; f=$(file_ 'keep?–?Keep?2.mp4'); exakt_ "nach ⇧K eine neue Szene" "$C" "$f"
@@ -382,7 +382,7 @@ neu_keep() {
   # Around the end of the loop
   key 119 "" 0.2; for n in 1 2 3; do key 123 "" 0.2; done; sleep 0.6; hold_ 0.1 "" 0.6; home; closed; fresh
   C="$W/keepab.mp4"; cp lab/exakt/a.mp4 "$C"; opened "$C"; box keepab >/dev/null; home; sleep 1; type_ l "" 1.8; type_ l "" 0.6; magic Picture "Digicam Look"; type_ e "command down" 1; f=$(file_ 'keepab*AB.mp4'); exakt_ "A/B mit Effekt an" "$C" "$f"; leer; fresh
-  for n in lang.mkv vp9.webm ton.mp3 ton.flac ton.wav; do [ -f "formate/$n" ] && f="formate/$n" || f="testmedia/$n"; [ -f "$f" ] || { echo "ohne $n"; continue; }; rm -f "$K"/andere*; C="$W/andere-${n%.*}.${n##*.}"; cp "$f" "$C"; opened "$C"; key 115 "" 0.3; hold_ 0.8 "" 0.5; hold_ 0.7 "" 0.3; type_ e "command down" 1; f=$(file_ 'andere*Keep*'); [ -s "$f" ] && good "$n: $(basename "$f") $(t info "$f" 2>/dev/null | tr '\n' ' ')" || { bad "$n: keine Datei"; shot "keep-fehler-${n##*.}" 700; key 53; }; since | grep -iE "error|fail" | cut -c1-160 | tail -3; leer
+  for n in lang.mkv vp9.webm ton.mp3 ton.flac ton.wav; do [ -f "formate/$n" ] && f="formate/$n" || f="testmedia/$n"; [ -f "$f" ] || { echo "ohne $n"; continue; }; rm -f "$K"/andere*; mkdir -p "$W/andere-$n"; C="$W/andere-$n/andere-${n%.*}.${n##*.}"; cp "$f" "$C"; opened "$C"; key 115 "" 0.3; hold_ 0.8 "" 0.5; hold_ 0.7 "" 0.3; type_ e "command down" 1; f=$(file_ 'andere*Keep*'); [ -s "$f" ] && good "$n: $(basename "$f") $(t info "$f" 2>/dev/null | tr '\n' ' ')" || { bad "$n: keine Datei"; shot "keep-fehler-${n##*.}" 700; key 53; }; since | grep -iE "error|fail" | cut -c1-160 | tail -3; leer
     [ -s "$f" ] && { closed; mark; open -a "$APP" "$f"; sleep 2.5; since | grep -oE "Duration: .*|plays this file.*|Apple bleibt.*|mpv plays.*" | head -3; shot "keep-${n##*.}" 500; }; leer; done; fresh
   # Goes on in the next film
   mkdir -p "$W/zwei"; cp lab/exakt/a.mp4 "$W/zwei/z1.mp4"; cp lab/exakt/c.mov "$W/zwei/z2.mov"; open -a "$APP" "$W/zwei/z1.mp4" "$W/zwei/z2.mov"; sleep 3; key 119 "" 0.1; for n in 1; do key 123 "" 0.3; done; hold_ 7 keep-weiter 0.5; type_ e "command down" 1; f=$(file_ 'z2*Keep*'); [ -n "$f" ] && exakt_ "im nächsten Film weiter" "$W/zwei/z2.mov" "$f"; key 123 "command down" 2; type_ e "command down" 1; f=$(file_ 'z1*Keep*'); [ -n "$f" ] && exakt_ "bis zum Ende des ersten" "$W/zwei/z1.mp4" "$f" || bad "im ersten Film fehlt die Szene"; closed; fresh; ls "$K" | tr '\n' ' '
