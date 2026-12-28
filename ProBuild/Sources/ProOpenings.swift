@@ -18,6 +18,8 @@ final class ProOpenings {
     var trace: ProTrace
     /// Shown by hand: how long the intro is, counted from the first moment with something to see. 0: this beginning is no intro. nil: simply a film that was open once.
     var shown: Double?
+    /// The app has found this one by itself.
+    var guessed = false
     var date = Date()
   }
 
@@ -98,7 +100,8 @@ final class ProOpenings {
 
   // MARK: Shown by hand
 
-  enum Answer { case nothing, never, end(Double) }
+  /// `guessed`: nobody has said so, two films had it in common.
+  enum Answer { case nothing, never, end(Double, guessed: Bool) }
 
   /// Has somebody shown this beginning? `more` reads the film again, up to so many seconds.
   func shown(_ film: ProPrelude, more: (Double) -> ProPrelude?) -> Answer {
@@ -115,7 +118,7 @@ final class ProOpenings {
       guard fit == .yes, let long = record.shown else { continue }
       if long == 0 { return .never }
       let at = trace.head + long
-      return .end(ProIntroFinder.splice(whole, at).map { whole.times[$0] } ?? at)
+      return .end(ProIntroFinder.splice(whole, at).map { whole.times[$0] } ?? at, guessed: record.guessed)
     }
     return .nothing
   }
@@ -181,7 +184,7 @@ final class ProOpenings {
     guard several || ProIntroFinder.isSigned(whole, from: mine.head, long: way.at, look(whole)) else { return 0 }
     let exact = whole.times[ProIntroFinder.end(whole, start: end, look(whole))]
     // The next one is recognised at once.
-    if let trace = ProTrace(whole, length: exact - mine.head, fine: true) { keep(Record(name: name, path: url.path, trace: trace, shown: exact - mine.head), whole) }
+    if let trace = ProTrace(whole, length: exact - mine.head, fine: true) { keep(Record(name: name, path: url.path, trace: trace, shown: exact - mine.head, guessed: true), whole) }
     return exact
   }
 }

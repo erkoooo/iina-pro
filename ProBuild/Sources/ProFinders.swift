@@ -278,10 +278,10 @@ enum ProSkip {
         now.async {
           guard !ticket.gone else { return }
           let film = open(url, all: false, until: 25), read = Date().timeIntervalSince(began), said = film.map { shown(url, $0) } ?? .nothing
-          var end = 0.0
+          let end: Double
           switch said {
-          case .end(let time): end = time
-          case .never: break
+          case .end(let time, let guessed): end = guessed ? fair(time, length) : time
+          case .never: end = 0
           case .nothing: end = fair(find(film, ticket), length)
           }
           guard !ticket.gone else { return }
@@ -294,12 +294,12 @@ enum ProSkip {
             }
             soon { others in
               rest.async {
-                var end = 0.0
+                var found = 0.0
                 if ProOption.remember.enabled {
-                  end = ProOpenings.shared.again(url, head, more: { file, seconds in ticket.gone ? nil : open(file, all: true, until: seconds) }) { film in { look(film, $0, $1, ticket) } }
+                  found = ProOpenings.shared.again(url, head, more: { file, seconds in ticket.gone ? nil : open(file, all: true, until: seconds) }) { film in { look(film, $0, $1, ticket) } }
                 }
-                if end == 0, length >= 45 { end = shared(url, head, others, ticket) }
-                end = fair(end, length)
+                if found == 0, length >= 45 { found = shared(url, head, others, ticket) }
+                let end = fair(found, length)
                 guard !ticket.gone else { return }
                 DispatchQueue.main.async {
                   known[name] = end
@@ -321,9 +321,9 @@ enum ProSkip {
         let long = AVURLAsset(url: next).duration.seconds
         guard !ticket.gone, !(long > 0 && long < 12) else { return }
         guard let film = open(next, all: false, until: 25) else { return }
-        var end = 0.0
+        let end: Double
         switch shown(next, film) {
-        case .end(let time): end = time
+        case .end(let time, let guessed): end = guessed && long > 0 ? fair(time, long) : time
         case .never: return
         case .nothing: end = fair(find(film, ticket), long > 0 ? long : .infinity)
         }
