@@ -370,15 +370,15 @@ neu_zu() {
   open -a "$APP" "$D/bild-a.jpg"; sleep 3; main_; t click $((X+WW/2)) $((Y+HH/2)) 2>/dev/null; sleep 1; zu_ "Bild nach einem Klick"
   open -a "$APP" "$D/bild-a.jpg"; sleep 3; main_; t move $((X-60)) $((Y+HH+90)); key 49 "" 3; zu_ "Diashow läuft"
   open -a "$APP" "$D/bild-a.jpg"; sleep 3; main_; key 49 "" 2; t move $((X+WW/2)) $((Y+HH-20)); sleep 1; t click $((X+WW/2)) $((Y+HH-20)) 2>/dev/null; sleep 1; zu_ "Diashow nach einem Klick auf die Leiste"
-  open -a "$APP" "$D/bild-a.jpg"; sleep 3; type_ f "" 3; shot zu-voll 500; zu_ "Bild im Vollbild" 3; [ "$(offen_ | wc -l)" -eq 0 ] && open -a "$APP" "$D/bild-a.jpg" && sleep 3 && shot zu-danach 500 && zu_ "Bild nach dem Vollbild"
-  open -a "$APP" "$D/bild-a.jpg"; sleep 3; type_ f "" 3; key 49 "" 2; zu_ "Diashow im Vollbild" 3
+  open -a "$APP" "$D/bild-a.jpg"; sleep 3; type_ f "" 3; shot zu-voll 500; zu_ "Bild im Vollbild" 4; [ "$(offen_ | wc -l)" -eq 0 ] && open -a "$APP" "$D/bild-a.jpg" && sleep 3 && shot zu-danach 500 && zu_ "Bild nach dem Vollbild"
+  open -a "$APP" "$D/bild-a.jpg"; sleep 3; type_ f "" 3; key 49 "" 2; zu_ "Diashow im Vollbild" 4
   open -a "$APP" "$D/bild-a.jpg"; sleep 3; ev 'click menu item "Close" of menu 1 of menu bar item "File" of menu bar 1'; sleep 1; L=$(offen_); [ -z "$L" ] && good "Datei → Close" || { bad "Datei → Close: $L"; fresh; }
   opened "$(new lang.mp4 zufilm.mp4)"; open -a "$APP" "$D/bild-a.jpg"; sleep 3; type_ w "command down" 1; t win "bild-a" | grep -q . && bad "neben einem Film: das Bild ist noch da" || good "neben einem Film"; t win "zufilm" | grep -q . && good "der Film bleibt" || bad "der Film ging mit zu"; leer; fresh
 }
 # ⌘2: twice as large, in the upper left corner.
 neu_ecke() {
-  echo "== Neu: ⌘2 oben links"; local F
-  for F in lang.mp4 lang.mkv; do opened "$(new $F "ecke-$F")"; place 700 400 480 270; box ecke >/dev/null; type_ 2 "command down" 1.5; box ecke; [ "$X" -le 2 ] && [ "$Y" -ge 20 ] && [ "$Y" -le 45 ] && [ "$WW" -eq 640 ] && good "⌘2 bei $F: $X $Y ${WW}x$HH" || bad "⌘2 bei $F: $X $Y ${WW}x$HH"; shot "ecke-${F##*.}" 500
+  echo "== Neu: ⌘2 oben links"; local N
+  for N in lang.mp4 lang.mkv; do opened "$(new $N "ecke-$N")"; place 700 400 480 270; box ecke >/dev/null; type_ 2 "command down" 1.5; box ecke; [ "$X" -le 2 ] && [ "$Y" -ge 20 ] && [ "$Y" -le 45 ] && [ "$WW" -eq 640 ] && good "⌘2 bei $N: $X $Y ${WW}x$HH" || bad "⌘2 bei $N: $X $Y ${WW}x$HH"; shot "ecke-${N##*.}" 500
     type_ 1 "command down" 1.5; box ecke; [ "$WW" -eq 320 ] && good "⌘1 bleibt, wie es war: $X $Y ${WW}x$HH" || bad "⌘1: ${WW}x$HH"; leer; done; fresh
 }
 # Named sessions: paused or playing.
@@ -394,7 +394,7 @@ neu_lernen() {
   auf_() { mkdir -p "$D/$1"; cp "intro/$1.mp4" "$D/$1/"; mark; open -a "$APP" "$D/$1/$1.mp4"; for i in $(seq 1 "${2:-60}"); do sleep 0.25; since | grep -q "Intro ends\|answer 0.00" && break; done; sleep "${3:-1}"; since | grep "Intro search" | cut -c14-150; E=$(since | grep -o "Intro ends at [0-9.]*" | sed 's/.* //' | head -1); }
   auf_ lern-a; echo "vorher: ${E:-kein Intro}"; key 49 "" 0.4; key 29 "" 0.8; key 124 "" 0.8; key 49 "" 1.2; key 49 "" 0.3; type_ i "" 1; shot lernen-gelernt 700; for i in 1 2 3 4 5 6 7 8; do since | grep -q "Intro learned" && break; sleep 1; done; since | grep "Intro learned" | cut -c14-90; since | grep -q "Intro learned: [56]\.[09]" && good "Taste I lernt das Intro" || bad "Taste I"; leer; fresh
   for N in lern-b lern-c; do auf_ $N; case "$E" in 5.9*|6|6.0*) good "$N beginnt hinter dem gelernten Intro ($E)";; *) bad "$N: ${E:-kein Intro}";; esac; main_; part "lernen-$N" "$X,$Y,$WW,$HH" 300; [ $N = lern-c ] || leer; done
-  ev 'click menu item "This Is Not an Intro" of menu 1 of menu item "Skip Intro" of menu 1 of menu bar item "IINA Pro" of menu bar 1'; sleep 3; shot lernen-nie 700; leer; fresh; auf_ lern-c 40; want "danach wird es nicht mehr übersprungen" "${E:-nichts}" nichts; leer
+  ev 'click menu item "This Is Not an Intro" of menu 1 of menu item "Skip Intro" of menu 1 of (last menu bar item of menu bar 1 whose name is "IINA Pro")'; sleep 3; shot lernen-nie 700; leer; fresh; auf_ lern-c 40; want "danach wird es nicht mehr übersprungen" "${E:-nichts}" nichts; leer
   auf_ selbst-a 60 5; want "das erste Mal kennt sie es nicht" "${E:-nichts}" nichts; leer; auf_ selbst-b 60 1; for i in $(seq 1 60); do since | grep -q "Intro ends" && break; sleep 0.5; done; E=$(since | grep -o "Intro ends at [0-9.]*" | sed 's/.* //' | head -1); [ -n "$E" ] || { echo "zu spät, noch einmal"; leer; auf_ selbst-b; }; case "$E" in 7*) good "von selbst gelernt ($E)";; *) bad "von selbst: ${E:-kein Intro}"; since | grep -i intro | cut -c1-140 | tail -5;; esac; leer
   ls -la "$O" | awk '{print $1,$5}' | tail -8; grep -lE "bplist|lern-|selbst-" "$O"/*.box >/dev/null 2>&1 && bad "lesbar auf der Platte" || good "alles verschlüsselt"; fresh
 }

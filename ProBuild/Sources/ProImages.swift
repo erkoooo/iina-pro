@@ -873,7 +873,16 @@ private final class ProPictureFrame: NSWindow {
   }
   override func keyDown(with event: NSEvent) { if owner?.key(event) != true { super.keyDown(with: event) } }
   /// AppKit only closes a window whose red button can be seen, and here it is hidden most of the time.
-  override func performClose(_ sender: Any?) { if attachedSheet == nil { close() } }
+  override func performClose(_ sender: Any?) {
+    guard attachedSheet == nil else { return }
+    // The way back from the full screen would show the window once more.
+    if styleMask.contains(.fullScreen) { leaving = true; toggleFullScreen(nil) } else { close() }
+  }
+  /// Closed in full screen: it goes as soon as the full screen is left.
+  var leaving = false
+  override func validateMenuItem(_ item: NSMenuItem) -> Bool {
+    item.action == #selector(performClose(_:)) ? attachedSheet == nil : super.validateMenuItem(item)
+  }
 }
 
 /// The name of the picture, only visible with the mouse at the upper edge.
@@ -1507,14 +1516,19 @@ final class ProImageWindow: NSObject, NSWindowDelegate {
   func windowDidResize(_ notification: Notification) { layoutTexts() }
   func windowWillEnterFullScreen(_ notification: Notification) { settled = false; bar.hideNow() }
   func windowDidEnterFullScreen(_ notification: Notification) { settled = true; layoutTexts(); idle() }
-  func windowWillExitFullScreen(_ notification: Notification) { settled = false; bar.hideNow() }
+  func windowWillExitFullScreen(_ notification: Notification) {
+    settled = false
+    bar.hideNow()
+    if (window as? ProPictureFrame)?.leaving == true { stopShow(); window.alphaValue = 0 }
+  }
   func windowDidExitFullScreen(_ notification: Notification) {
+    if (window as? ProPictureFrame)?.leaving == true { window.close(); return }
     settled = true
     if let size = canvas.shown?.size { fit(size) }
     layoutTexts()
   }
   func windowDidFailToEnterFullScreen(_ window: NSWindow) { settled = true }
-  func windowDidFailToExitFullScreen(_ window: NSWindow) { settled = true }
+  func windowDidFailToExitFullScreen(_ window: NSWindow) { settled = true; (window as? ProPictureFrame)?.leaving = false }
   func windowWillMiniaturize(_ notification: Notification) { bar.hideNow() }
 
   func windowWillClose(_ notification: Notification) {
