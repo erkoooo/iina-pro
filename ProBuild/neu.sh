@@ -375,12 +375,6 @@ neu_zu() {
   open -a "$APP" "$D/bild-a.jpg"; sleep 3; ev 'click menu item "Close" of menu 1 of menu bar item "File" of menu bar 1'; sleep 1; L=$(offen_); [ -z "$L" ] && good "Datei → Close" || { bad "Datei → Close: $L"; fresh; }
   opened "$(new lang.mp4 zufilm.mp4)"; open -a "$APP" "$D/bild-a.jpg"; sleep 3; type_ w "command down" 1; t win "bild-a" | grep -q . && bad "neben einem Film: das Bild ist noch da" || good "neben einem Film"; t win "zufilm" | grep -q . && good "der Film bleibt" || bad "der Film ging mit zu"; leer; fresh
 }
-# ⌘2: twice as large, in the upper left corner.
-neu_ecke() {
-  echo "== Neu: ⌘2 oben links"; local N
-  for N in lang.mp4 lang.mkv; do opened "$(new $N "ecke-$N")"; place 700 400 480 270; box ecke >/dev/null; type_ 2 "command down" 1.5; box ecke; [ "$X" -le 2 ] && [ "$Y" -ge 20 ] && [ "$Y" -le 45 ] && [ "$WW" -eq 640 ] && good "⌘2 bei $N: $X $Y ${WW}x$HH" || bad "⌘2 bei $N: $X $Y ${WW}x$HH"; shot "ecke-${N##*.}" 500
-    type_ 1 "command down" 1.5; box ecke; [ "$WW" -eq 320 ] && good "⌘1 bleibt, wie es war: $X $Y ${WW}x$HH" || bad "⌘1: ${WW}x$HH"; leer; done; fresh
-}
 # Named sessions: paused or playing.
 neu_sitzung() {
   echo "== Neu: Sitzung öffnen und spielen"; local A B S='menu 1 of menu item "probe" of menu 1 of menu bar item "Sessions" of menu bar 1'
@@ -473,4 +467,4 @@ neu_rennen() {
     type_ w "command down" 0.8
   done; fresh
 }
-case "$TITLE" in *"[nur"*) for i in bedienung schnitt roehre liste tasten ende rennen last tags intro links kasten bild diashow rechnung runde sort name sprache wechsel keep null mkv zu ecke sitzung lernen; do case "$TITLE" in *"[nur $i]"*) neu_$i;; esac; done;; *) neu_bedienung; neu_schnitt; neu_roehre; neu_liste; neu_tasten; neu_ende; neu_rennen; neu_last; neu_tags; neu_intro; neu_links; neu_kasten; neu_bild; neu_diashow;; esac
+case "$TITLE" in *"[nur"*) for i in bedienung schnitt roehre liste tasten ende rennen last tags intro links kasten bild diashow rechnung runde sort name sprache wechsel keep null mkv zu sitzung lernen; do case "$TITLE" in *"[nur $i]"*) neu_$i;; esac; done;; *) neu_bedienung; neu_schnitt; neu_roehre; neu_liste; neu_tasten; neu_ende; neu_rennen; neu_last; neu_tags; neu_intro; neu_links; neu_kasten; neu_bild; neu_diashow;; esac

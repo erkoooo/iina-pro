@@ -2820,7 +2820,7 @@ index a769ee4..d291109 100644
      /// (although for some reason it is the opposite for `ESC`, `TAB`, `ENTER` or `RETURN`).
      /// Need to add an explicit check here for arrow keys to ensure that they always work when desired.
 diff --git a/iina/MainWindowController.swift b/iina/MainWindowController.swift
-index 17234a4..397629a 100644
+index 17234a4..771ee96 100644
 --- a/iina/MainWindowController.swift
 +++ b/iina/MainWindowController.swift
 @@ -7,6 +7,7 @@
@@ -3169,30 +3169,7 @@ index 17234a4..397629a 100644
  
      if fsState.isFullscreen {
        log("In full screen mode, setting prior window frame")
-@@ -2704,11 +2823,12 @@ class MainWindowController: PlayerWindowController {
-     }
-   }
- 
--  func setWindowScale(_ scale: Double) {
-+  /// `corner`: the window goes to the upper left corner of the screen.
-+  func setWindowScale(_ scale: Double, corner: Bool = false) {
-     guard let window = window, fsState == .windowed else { return }
-     let screenFrame = (window.screen ?? NSScreen.main!).visibleFrame
-     let (videoWidth, videoHeight) = player.videoSizeForDisplay
--    let newFrame: NSRect
-+    var newFrame: NSRect
-     // calculate 1x size
-     let useRetinaSize = Preference.bool(for: .usePhysicalResolution)
-     let logicalFrame = NSRect(x: window.frame.origin.x,
-@@ -2728,6 +2848,7 @@ class MainWindowController: PlayerWindowController {
-       // otherwise, resize the window normally
-       newFrame = window.frame.centeredResize(to: finalSize.satisfyMinSizeWithSameAspectRatio(minSize)).constrain(in: screenFrame)
-     }
-+    if corner { newFrame.origin = NSPoint(x: screenFrame.minX, y: screenFrame.maxY - newFrame.height) }
-     window.setFrame(newFrame, display: true, animate: true)
-   }
- 
-@@ -3135,6 +3256,7 @@ extension MainWindowController: PIPViewControllerDelegate {
+@@ -3135,6 +3254,7 @@ extension MainWindowController: PIPViewControllerDelegate {
  
    func enterPIP() {
      guard pipStatus != .inPIP else { return }
@@ -3200,7 +3177,7 @@ index 17234a4..397629a 100644
      pipStatus = .inPIP
      showUI()
  
-@@ -3257,3 +3379,191 @@ extension MainWindowController: PIPViewControllerDelegate {
+@@ -3257,3 +3377,191 @@ extension MainWindowController: PIPViewControllerDelegate {
  protocol SidebarViewController {
    var downShift: CGFloat { get set }
  }
@@ -3392,19 +3369,6 @@ index 17234a4..397629a 100644
 +    return menu
 +  }
 +}
-diff --git a/iina/MainWindowMenuActions.swift b/iina/MainWindowMenuActions.swift
-index 5a1431c..d7e6ed2 100644
---- a/iina/MainWindowMenuActions.swift
-+++ b/iina/MainWindowMenuActions.swift
-@@ -49,7 +49,7 @@ extension MainWindowController {
-     switch size {
-     // scale
-     case 0, 1, 2:
--      setWindowScale(sizeMap[size])
-+      setWindowScale(sizeMap[size], corner: size == 2)
-       return
-     // fit screen
-     case 3:
 diff --git a/iina/MenuController.swift b/iina/MenuController.swift
 index 567aaf9..e20391a 100644
 --- a/iina/MenuController.swift
