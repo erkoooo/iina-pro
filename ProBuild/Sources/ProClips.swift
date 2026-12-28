@@ -330,11 +330,12 @@ final class ProPrint {
 enum ProLast {
   private static var busy = Set<URL>()
 
-  /// 0 goes back to the start and waits there. S keeps the picture that is seen, together with Shift it is the last one of the film. The command key may be held down as well.
+  /// I learns the intro that has just ended. 0 goes back to the start and waits there. S keeps the picture that is seen, together with Shift it is the last one of the film. The command key may be held down as well.
   /// What somebody has put on these keys himself stays.
   static func keys(_ all: inout [KeyMapping]) {
     for (key, action, own) in [("s", "screenshot", false), ("Meta+s", "screenshot", false), ("S", IINACommand.saveLastFrame.rawValue, true), ("Meta+S", IINACommand.saveLastFrame.rawValue, true),
-                               ("0", IINACommand.backToStart.rawValue, true), ("KP0", IINACommand.backToStart.rawValue, true)] {
+                               ("0", IINACommand.backToStart.rawValue, true), ("KP0", IINACommand.backToStart.rawValue, true),
+                               ("i", IINACommand.learnIntro.rawValue, true)] {
       let new = KeyMapping(rawKey: key, rawAction: action, isIINACommand: own, comment: "IINA Pro")
       if own { all.removeAll { $0.normalizedMpvKey == new.normalizedMpvKey && $0.action.first == "screenshot" } }
       if !all.contains(where: { $0.normalizedMpvKey == new.normalizedMpvKey }) { all.append(new) }

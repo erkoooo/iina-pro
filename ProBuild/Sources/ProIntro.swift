@@ -386,24 +386,157 @@ enum ProIntroFinder {
     let time: Double = Double(split) * tenth
     guard time >= 2, time <= ProPrelude.longest else { return 0 }
     // The same picture in the beginning and then another way is what two versions of one clip look like. An intro ends with a cut, in both films.
-    func splice(_ film: ProPrelude, _ at: Double) -> Int? {
-      let from = max(1, film.index(at - 0.35)), to = min(film.count - 1, film.index(at + 0.35))
-      guard from <= to else { return nil }
-      if let dark = (from...to).last(where: { film.blank[$0 - 1] && !film.blank[$0] }) { return dark }
-      var near = [Double]()
-      for i in max(1, film.index(at - 2))..<max(from, 2) { near.append(step(film, i)) }
-      near.sort()
-      let usual: Double = near.isEmpty ? 1 : near[near.count / 2], best = sharpest(film, from, to)
-      return best.size > 10 && best.size > 3.5 * usual ? best.at : nil
-    }
     guard let end = splice(a, a.times[i] + time), splice(b, b.times[j] + time) != nil else { return 0 }
-    // And somewhere it says whose intro it is.
+    return isSigned(a, from: a.times[i], long: time, look) ? end : 0
+  }
+
+  /// Does it say somewhere whose intro it is?
+  static func isSigned(_ film: ProPrelude, from: Double, long: Double, _ look: Look) -> Bool {
     for part in 0..<8 {
-      let at: Int = a.index(a.times[i] + time * (Double(part) + 0.6) / 8)
-      if a.blank[at] { continue }
+      let at: Int = film.index(from + long * (Double(part) + 0.6) / 8)
+      if film.blank[at] { continue }
       let sight = look(at, .all)
-      if sight == .writing || sight == .brand { return end }
+      if sight == .writing || sight == .brand { return true }
     }
-    return 0
+    return false
+  }
+
+  /// The first picture behind a cut or behind the dark, close to this time.
+  static func splice(_ film: ProPrelude, _ at: Double, before: Double = 0.35, after: Double = 0.35) -> Int? {
+    guard film.count > 2 else { return nil }
+    let from = max(1, film.index(at - before)), to = min(film.count - 1, film.index(at + after))
+    guard from <= to else { return nil }
+    if let dark = (from...to).last(where: { film.blank[$0 - 1] && !film.blank[$0] }) { return dark }
+    var near = [Double]()
+    for i in max(1, film.index(at - 2))..<max(from, 2) { near.append(step(film, i)) }
+    near.sort()
+    let usual: Double = near.isEmpty ? 1 : near[near.count / 2], best = sharpest(film, from, to)
+    return best.size > 10 && best.size > 3.5 * usual ? best.at : nil
+  }
+}
+
+// MARK: - What is remembered
+
+/// How a film begins, so small that hundreds of them can be kept: ten tiny pictures a second, counted from the first moment with something to see.
+struct ProTrace: Codable {
+  static let beat = 0.1, side = 16, other = 9
+  let upright: Bool
+  /// When there is something to see for the first time.
+  let head: Double
+  /// The brightness of 144 fields for each picture, then its blue and its red.
+  private(set) var data = Data()
+  /// Three pictures with all points, for an intro that somebody has shown. Small signs on black look alike otherwise.
+  private(set) var fine = [Data]()
+
+  private static let size = side * other + 2
+  var count: Int { data.count / Self.size }
+  var seconds: Double { Double(count) * Self.beat }
+
+  /// `length`: only so many seconds from the head on.
+  init?(_ film: ProPrelude, length: Double = .infinity, fine wanted: Bool = false) {
+    guard let first = film.blank.firstIndex(of: false), let last = film.times.last else { return nil }
+    upright = film.height > film.width
+    head = film.times[first]
+    let w = film.width, h = film.height, cells = upright ? (x: Self.other, y: Self.side) : (x: Self.side, y: Self.other), a = w / cells.x, b = h / cells.y
+    let long = min(length, last - head), many = max(0, Int(long / Self.beat + 0.001))
+    guard many >= 5 else { return nil }
+    var all = [UInt8]()
+    all.reserveCapacity(many * Self.size)
+    for n in 0..<many {
+      let i = film.index(head + Double(n) * Self.beat), l = film.light[i]
+      for cy in 0..<cells.y {
+        for cx in 0..<cells.x {
+          var sum = 0
+          for y in cy * b..<(cy + 1) * b { for x in cx * a..<(cx + 1) * a { sum += Int(l[y * w + x]) } }
+          all.append(UInt8(sum / (a * b)))
+        }
+      }
+      for tint in [film.blue[i], film.red[i]] { all.append(UInt8(clamping: tint.reduce(0) { $0 + Int($1) } / tint.count + 128)) }
+    }
+    data = Data(all)
+    if wanted { fine = Self.places.map { Data(film.light[film.index(head + long * $0)]) } }
+  }
+
+  private static let places = [0.3, 0.55, 0.8]
+
+  /// Two pictures: 0 is the same, 1 has nothing to do with each other. Measured by how much there is to see at all, so a small sign on black counts as much as a full picture.
+  private static func ratio(_ a: UnsafeBufferPointer<UInt8>, _ b: UnsafeBufferPointer<UInt8>) -> Double {
+    func usual(_ v: UnsafeBufferPointer<UInt8>) -> Int {
+      var many = [Int](repeating: 0, count: 32)
+      for x in v { many[Int(x) >> 3] += 1 }
+      return (many.indices.max { many[$0] < many[$1] } ?? 0) * 8 + 4
+    }
+    let ua = usual(a), ub = usual(b)
+    var off = 0, all = 0
+    for k in a.indices {
+      let x = Int(a[k]), y = Int(b[k]), d = abs(x - y)
+      off += max(0, d - 3)
+      all += max(abs(x - ua), abs(y - ub), abs(x - ub), 2)
+    }
+    return min(1, Double(off) / Double(max(1, all)))
+  }
+
+  /// How different these two moments are. Below 0.3 they are the same, from 0.45 on they are not.
+  private static func gap(_ a: ProTrace, _ i: Int, _ b: ProTrace, _ j: Int) -> Double {
+    a.data.withUnsafeBytes { x in b.data.withUnsafeBytes { y in
+      let n = size - 2, p = x.bindMemory(to: UInt8.self), q = y.bindMemory(to: UInt8.self)
+      let one = UnsafeBufferPointer(rebasing: p[i * size..<i * size + n]), two = UnsafeBufferPointer(rebasing: q[j * size..<j * size + n])
+      let tint = abs(Int(p[i * size + n]) - Int(q[j * size + n])) + abs(Int(p[i * size + n + 1]) - Int(q[j * size + n + 1]))
+      return ratio(one, two) + Double(max(0, tint - 4)) / 40
+    } }
+  }
+
+  /// The same moment, a tenth of a second earlier or later doesn't matter.
+  private func gap(_ other: ProTrace, _ k: Int) -> Double {
+    var least = 9.0
+    for shift in [0, -1, 1] where k + shift >= 0 && k + shift < other.count {
+      least = min(least, Self.gap(self, k, other, k + shift))
+      if least < 0.12 { break }
+    }
+    return least
+  }
+
+  enum Way { case other, same(Double), apart(Double) }
+
+  /// Do both begin the same, and when do they part?
+  func follow(_ other: ProTrace) -> Way {
+    let n = min(count, other.count), first = 24
+    guard upright == other.upright, n >= first else { return .other }
+    var gaps = [Double](), wrong = 0
+    for k in 0..<n {
+      gaps.append(gap(other, k))
+      if k < first, gaps[k] > 0.3 { wrong += 1; if wrong > 2 { return .other } }
+    }
+    for k in gaps.indices where k + 20 <= gaps.count && gaps[k] > 0.35 {
+      if gaps[k..<k + 20].filter({ $0 > 0.45 }).count >= 17 { return .apart(Double(k) * Self.beat) }
+    }
+    return .same(Double(n) * Self.beat)
+  }
+
+  /// Is this film cut at that place?
+  func isCut(_ at: Double) -> Bool {
+    let k = Int((at / Self.beat).rounded()), from = max(1, k - 4), to = min(count - 1, k + 4)
+    guard from <= to else { return false }
+    let near = (max(1, k - 24)..<max(from, 2)).map { Self.gap(self, $0 - 1, self, $0) }.sorted(), usual = near.isEmpty ? 0.05 : near[near.count / 2]
+    let most = (from...to).map { Self.gap(self, $0 - 1, self, $0) }.max() ?? 0
+    return most > 0.3 && most > 2.5 * usual
+  }
+
+  enum Fit { case no, short, yes }
+
+  /// Is this intro, that somebody has shown, the beginning of the film? `short`: so far it is, but more of the film has to be read.
+  func fits(_ film: ProTrace, _ whole: ProPrelude) -> Fit {
+    guard upright == film.upright else { return .no }
+    let n = min(count, film.count)
+    guard n >= 5 else { return .no }
+    var wrong = 0
+    for k in 0..<n where gap(film, k) > 0.3 { wrong += 1; if Double(wrong) > 0.08 * Double(n) + 1 { return .no } }
+    guard film.count >= count else { return .short }
+    let long = Double(count) * Self.beat
+    let same = zip(Self.places, fine).filter { place, mine in
+      let at = whole.index(film.head + long * place)
+      return mine.withUnsafeBytes { a in [at, max(0, at - 1), min(whole.count - 1, at + 1)].contains { i in whole.light[i].withUnsafeBufferPointer { Self.ratio(a.bindMemory(to: UInt8.self), $0) < 0.2 } } }
+    }.count
+    return same >= 2 || fine.isEmpty ? .yes : .no
   }
 }

@@ -48,13 +48,16 @@ Drei trainierte Netze liegen in der App und arbeiten ohne Internet: Robust Video
 
 **Sprache:** Die App ist auf jedem Mac englisch, `build.sh` nimmt alle anderen Sprachen heraus. Nur die Farben der Tags heißen so wie im Finder.
 
-**Skip Intro** (IINA Pro → Settings)
+**Skip Intro** (IINA Pro → Skip Intro)
 
 - Ein Video, das mit Schwarz, einem Logo oder einer Schrifttafel anfängt, beginnt gleich dahinter. Die Datei bleibt, wie sie ist, und wer an den Anfang zurückgeht, sieht alles.
 - Gesucht wird nur am Anfang, höchstens 45 Sekunden weit, und nur in Videos ab 12 Sekunden (`ProIntro.swift`). Ein Bild zählt als Tafel, wenn mindestens 60 % davon genau eine Farbe haben. Vision liest, ob dort Schrift steht, und schaut, ob ein Mensch zu sehen ist: dann ist es kein Intro.
 - Vorspänne aus Filmbildern erkennt die App daran, dass ein anderes Video der Liste genauso anfängt, dort nach demselben Schnitt etwas anderes kommt und irgendwo Schrift steht.
+- **Taste I** gleich nach einem Intro: Die App lernt es. Von da an beginnt jedes Video dahinter, das genauso anfängt, egal in welchem Ordner, in welcher Größe oder mit welchem Namen. Der Schnitt kurz vor dem Tastendruck zählt. „This Is Not an Intro“ nimmt das zurück.
+- Von selbst lernt sie auch: Von jedem geöffneten Video merkt sie sich den Anfang als winzige Bilder (16 × 9 Punkte, `ProOpenings.swift`). Fängt ein anderes später genauso an und geht nach einem Schnitt anders weiter, ist das gemeinsame Stück ein Intro. Dafür muss dort Schrift stehen oder ein drittes Video genauso anfangen.
+- Diese Anfänge liegen verschlüsselt nur auf diesem Mac, höchstens 800, und „Delete Saved File Data …“ löscht sie. Ist „Remember Settings of Each File“ aus, werden nur gelernte Intros gemerkt.
 - Läuft ein Video in der Schleife, beginnt auch jede weitere Runde gleich hinter dem Intro.
-- Im Zweifel beginnt das Video bei 0. Eine gemerkte Stelle und A/B haben Vorrang. Nichts davon wird gespeichert.
+- Im Zweifel beginnt das Video bei 0. Eine gemerkte Stelle und A/B haben Vorrang.
 
 **Links**
 
@@ -183,7 +186,7 @@ Prompt-Kasten aus 1.1 (alte Einträge werden beim ersten Start gelöscht), Stand
 - Beim normalen Start werden die beim Beenden offenen lokalen Videofenster **pausiert** geladen. Zuvor einzeln geschlossene Fenster fallen heraus. Wenn eine Datei direkt geöffnet wird, hat sie Vorrang vor der automatischen Wiederherstellung.
 - Gespeichert werden Fensterrahmen, Bildschirm, Stapelreihenfolge, Minimierung, Vollbild, Fenstersperre und Vordergrundstatus. Bei geändertem Bildschirm wird die Lage angepasst. Vollbild, Spaces und Reihenfolge sind noch praktisch zu prüfen.
 - Die automatische Sitzung wird ungefähr alle 15 Sekunden, beim Schließen eines Fensters und vor dem Beenden gesichert. Eine vorige Version dient als Reserve. Bei einer fehlenden Festplatte können die fehlenden Videos nach dem Anschließen erneut geöffnet werden.
-- Benannte Sitzungen lassen sich sichern, zusätzlich öffnen, mit den offenen Fenstern aktualisieren, umbenennen und löschen. Pro Fenster sind Dateizuordnung, Start bei null, Reihenfolge und Entfernen möglich. Entfernen aus einer Sitzung lässt die Datei unangetastet.
+- Benannte Sitzungen lassen sich sichern, zusätzlich öffnen (angehalten oder gleich spielend), mit den offenen Fenstern aktualisieren, umbenennen und löschen. Pro Fenster sind Dateizuordnung, Start bei null, Reihenfolge und Entfernen möglich. Entfernen aus einer Sitzung lässt die Datei unangetastet.
 - Manuelle lokale Wiedergabelisten und auf Wunsch die Reihenfolge benannter Sitzungen werden anhand der Dateipfade rekonstruiert. Normale Ordnerlisten werden neu eingelesen.
 - Unabhängig von Sitzungen merkt sich die App pro Dateipfad Zeit, A/B-Punkte, Lautstärke, Stummschaltung, Tempo, Zoom, Bildverschiebung, Drehung, Spiegelungen, Beschnittvorgabe, Spur-IDs, Untertitelsichtbarkeit, eine externe Untertiteldatei und Verzögerungen. Vollständig abgespielte Videos starten regulär wieder am Anfang. Sitzungswerte haben Vorrang.
 - A/B-Ausschnitte lassen sich pro Datei benennen, wiederholen, umbenennen und löschen. Dabei werden Zeitmarken gespeichert. Mit ⌘⇧C lässt sich der aktive A/B-Bereich exportieren.

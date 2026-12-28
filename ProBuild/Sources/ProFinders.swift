@@ -277,18 +277,29 @@ enum ProSkip {
       } else {
         now.async {
           guard !ticket.gone else { return }
-          let film = open(url, all: false, until: 25), read = Date().timeIntervalSince(began), end = find(film, ticket)
+          let film = open(url, all: false, until: 25), read = Date().timeIntervalSince(began), said = film.map { shown(url, $0) } ?? .nothing
+          var end = 0.0
+          switch said {
+          case .end(let time): end = time
+          case .never: break
+          case .nothing: end = fair(find(film, ticket), length)
+          }
           guard !ticket.gone else { return }
           p.log(String(format: "Intro search: %.1f s of the film in %.2f s, answer %.2f after %.2f s", film?.times.last ?? -1, read, end, Date().timeIntervalSince(began)))
           DispatchQueue.main.async {
-            guard end == 0, length >= 45, let head = film else {
+            guard case .nothing = said, end == 0, let head = film else {
               known[name] = end
               jump(p, url, end, ticket, began)
               return
             }
             soon { others in
               rest.async {
-                let end = shared(url, head, others, ticket)
+                var end = 0.0
+                if ProOption.remember.enabled {
+                  end = ProOpenings.shared.again(url, head, more: { file, seconds in ticket.gone ? nil : open(file, all: true, until: seconds) }) { film in { look(film, $0, $1, ticket) } }
+                }
+                if end == 0, length >= 45 { end = shared(url, head, others, ticket) }
+                end = fair(end, length)
                 guard !ticket.gone else { return }
                 DispatchQueue.main.async {
                   known[name] = end
@@ -309,16 +320,69 @@ enum ProSkip {
         // 0 when only mpv can read it.
         let long = AVURLAsset(url: next).duration.seconds
         guard !ticket.gone, !(long > 0 && long < 12) else { return }
-        let end = find(open(next, all: false, until: 25), ticket)
+        guard let film = open(next, all: false, until: 25) else { return }
+        var end = 0.0
+        switch shown(next, film) {
+        case .end(let time): end = time
+        case .never: return
+        case .nothing: end = fair(find(film, ticket), long > 0 ? long : .infinity)
+        }
         // Without one it is looked at again together with its neighbours.
         if end > 0 { DispatchQueue.main.async { known[name] = end } }
       }
     }
   }
 
+  /// Nobody has shown this one, so it has to be the smaller part of the film.
+  private static func fair(_ end: Double, _ length: Double) -> Double { length > end * 2 && length > end + 5 ? end : 0 }
+
+  private static func shown(_ url: URL, _ film: ProPrelude) -> ProOpenings.Answer {
+    ProOpenings.shared.shown(film) { open(url, all: true, until: min(ProPrelude.window + 30, $0)) }
+  }
+
+  // MARK: Shown by hand
+
+  /// The key I: the intro ends here. From now on every film that begins like this one starts behind it.
+  static func learn(_ p: PlayerCore) {
+    let at = p.mpv.getDouble(MPVProperty.timePos)
+    guard let url = p.info.currentURL, url.isFileURL, p.info.vid != 0, at >= 0.7, at <= 90 else {
+      p.magic.tell("Press I right after the intro")
+      return
+    }
+    teach(p, url, until: at + 1) { film in
+      guard let end = ProOpenings.shared.learn(url, film, at: at) else { return nil }
+      return (end, "Intro learned · " + ProGlass.time(end))
+    }
+  }
+
+  /// Something was skipped that belongs to the film.
+  static func never(_ p: PlayerCore) {
+    guard let url = p.info.currentURL, url.isFileURL, p.info.vid != 0 else { return }
+    teach(p, url, until: 11) { film in
+      ProOpenings.shared.never(url, film)
+      return (0, "This beginning is never skipped")
+    }
+    p.seek(absoluteSecond: 0)
+  }
+
+  private static func teach(_ p: PlayerCore, _ url: URL, until: Double, _ what: @escaping (ProPrelude) -> (Double, String)?) {
+    now.async {
+      let answer = open(url, all: true, until: until).flatMap(what)
+      DispatchQueue.main.async {
+        guard let (end, text) = answer else { p.magic.tell("This beginning can’t be learned"); return }
+        // The answers for all other films may be different now.
+        known = [key(url): end]
+        p.log("Intro learned: \(end)")
+        guard p.info.currentURL == url else { return }
+        if let ticket = tickets[ObjectIdentifier(p)] { ticket.end = end; ticket.done = true; p.engine.lapMoved() }
+        p.magic.tell(text + (ProOption.skipIntro.enabled ? "" : " · Skip Intro is off"))
+      }
+    }
+  }
+
   private static func jump(_ p: PlayerCore, _ url: URL, _ end: Double, _ ticket: Ticket, _ began: Date) {
     let length = p.info.videoDuration?.second ?? 0
-    guard end > 0, !ticket.gone, !ticket.done, length > end * 2, length > end + 5 else { return }
+    guard end > 0, !ticket.gone, !ticket.done, length > end + 2 else { return }
     // Even if the answer is too late for this round, the next one begins behind the intro.
     ticket.end = end
     defer { p.engine.lapMoved() }

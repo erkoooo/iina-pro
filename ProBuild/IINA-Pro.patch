@@ -49,10 +49,10 @@ index 6a19a57..6cddabb 100644
 -SWIFT_OBJC_BRIDGING_HEADER = $(TARGET_NAME)/$(TARGET_NAME)-Bridging-Header.h
 +SWIFT_OBJC_BRIDGING_HEADER = $(TARGET_NAME)/ProBridge.h
 diff --git a/iina.xcodeproj/project.pbxproj b/iina.xcodeproj/project.pbxproj
-index 0172cd5..d3a3a2d 100644
+index 0172cd5..a628f24 100644
 --- a/iina.xcodeproj/project.pbxproj
 +++ b/iina.xcodeproj/project.pbxproj
-@@ -213,6 +213,35 @@
+@@ -213,6 +213,36 @@
  		8418A2F5213F5791003166AC /* OpenURLWindowController.xib in Resources */ = {isa = PBXBuildFile; fileRef = 8418A2F7213F5791003166AC /* OpenURLWindowController.xib */; };
  		841A599D1E1FF5800079E177 /* SleepPreventer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 841A599C1E1FF5800079E177 /* SleepPreventer.swift */; };
  		841B14281E941DFF00744AB8 /* TimeLabelOverflowedStackView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 841B14271E941DFF00744AB8 /* TimeLabelOverflowedStackView.swift */; };
@@ -76,6 +76,7 @@ index 0172cd5..d3a3a2d 100644
 +		CB7A053A289C0D285FC1869C /* ProTags.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF85CECAEB3482C4AC725913 /* ProTags.swift */; };
 +		CB7A053A289C0D285FC1F0A1 /* ProSort.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF85CECAEB3482C4AC72F0A2 /* ProSort.swift */; };
 +		CB7A053A289C0D285FC1F0B0 /* ProKeep.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF85CECAEB3482C4AC72F0C0 /* ProKeep.swift */; };
++		BC53D164DD2F55080B9DDEA7 /* ProOpenings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 80CD7B7A6DC053DF59CA79BF /* ProOpenings.swift */; };
 +		CB7A053A289C0D285FC1F0B1 /* ProExact.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF85CECAEB3482C4AC72F0C1 /* ProExact.swift */; };
 +		CB7A053A289C0D285FC1F0B2 /* ProBoxes.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF85CECAEB3482C4AC72F0C2 /* ProBoxes.swift */; };
 +		CB7A053A289C0D285FC1869D /* ProLinks.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF85CECAEB3482C4AC725914 /* ProLinks.swift */; };
@@ -88,7 +89,7 @@ index 0172cd5..d3a3a2d 100644
  		842904E21F0EC01600478376 /* AutoFileMatcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 842904E11F0EC01600478376 /* AutoFileMatcher.swift */; };
  		842F55A51EA17E7E0081D475 /* IINACommand.swift in Sources */ = {isa = PBXBuildFile; fileRef = 842F55A41EA17E7E0081D475 /* IINACommand.swift */; };
  		8434BAA71D5DF2DA003BECF2 /* Extensions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8434BAA61D5DF2DA003BECF2 /* Extensions.swift */; };
-@@ -296,6 +325,7 @@
+@@ -296,6 +326,7 @@
  		84E5221323FF3D080006FDA1 /* JavascriptAPIPlaylist.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84E5221223FF3D080006FDA1 /* JavascriptAPIPlaylist.swift */; };
  		84E745D61DFDD4FD00588DED /* KeyCodeHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84E745D51DFDD4FD00588DED /* KeyCodeHelper.swift */; };
  		84EB1EDA1D2F51D3004FA5A1 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84EB1ED91D2F51D3004FA5A1 /* AppDelegate.swift */; };
@@ -96,7 +97,7 @@ index 0172cd5..d3a3a2d 100644
  		84EB1EDC1D2F51D3004FA5A1 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 84EB1EDB1D2F51D3004FA5A1 /* Assets.xcassets */; };
  		84EB1F051D2F5C5B004FA5A1 /* AppData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84EB1F041D2F5C5B004FA5A1 /* AppData.swift */; };
  		84EB1F071D2F5E76004FA5A1 /* Utility.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84EB1F061D2F5E76004FA5A1 /* Utility.swift */; };
-@@ -1380,6 +1410,35 @@
+@@ -1380,6 +1411,36 @@
  		8418A2F8213F5794003166AC /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/OpenURLWindowController.strings"; sourceTree = "<group>"; };
  		841A599C1E1FF5800079E177 /* SleepPreventer.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = SleepPreventer.swift; sourceTree = "<group>"; };
  		841B14271E941DFF00744AB8 /* TimeLabelOverflowedStackView.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = TimeLabelOverflowedStackView.swift; sourceTree = "<group>"; };
@@ -120,6 +121,7 @@ index 0172cd5..d3a3a2d 100644
 +		CF85CECAEB3482C4AC725913 /* ProTags.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ProTags.swift; sourceTree = "<group>"; };
 +		CF85CECAEB3482C4AC72F0A2 /* ProSort.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ProSort.swift; sourceTree = "<group>"; };
 +		CF85CECAEB3482C4AC72F0C0 /* ProKeep.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ProKeep.swift; sourceTree = "<group>"; };
++		80CD7B7A6DC053DF59CA79BF /* ProOpenings.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ProOpenings.swift; sourceTree = "<group>"; };
 +		CF85CECAEB3482C4AC72F0C1 /* ProExact.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ProExact.swift; sourceTree = "<group>"; };
 +		CF85CECAEB3482C4AC72F0C2 /* ProBoxes.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ProBoxes.swift; sourceTree = "<group>"; };
 +		CF85CECAEB3482C4AC725914 /* ProLinks.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ProLinks.swift; sourceTree = "<group>"; };
@@ -132,7 +134,7 @@ index 0172cd5..d3a3a2d 100644
  		842904E11F0EC01600478376 /* AutoFileMatcher.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = AutoFileMatcher.swift; sourceTree = "<group>"; };
  		842F55A41EA17E7E0081D475 /* IINACommand.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = IINACommand.swift; sourceTree = "<group>"; };
  		8434BAA61D5DF2DA003BECF2 /* Extensions.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = Extensions.swift; sourceTree = "<group>"; };
-@@ -1681,6 +1740,7 @@
+@@ -1681,6 +1742,7 @@
  		84EA52E22404E83C00F7617A /* ca */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = ca; path = ca.lproj/KeyBinding.strings; sourceTree = "<group>"; };
  		84EB1ED61D2F51D3004FA5A1 /* IINA.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = IINA.app; sourceTree = BUILT_PRODUCTS_DIR; };
  		84EB1ED91D2F51D3004FA5A1 /* AppDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
@@ -140,7 +142,7 @@ index 0172cd5..d3a3a2d 100644
  		84EB1EDB1D2F51D3004FA5A1 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
  		84EB1EE01D2F51D3004FA5A1 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
  		84EB1F041D2F5C5B004FA5A1 /* AppData.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = AppData.swift; sourceTree = "<group>"; };
-@@ -2366,6 +2426,7 @@
+@@ -2366,6 +2428,7 @@
  				6100FF2A1EDF9806002CF0FB /* dsa_pub.pem */,
  				C78987311E34EF170005769F /* InfoPlist.strings */,
  				84E745D71DFDE8C100588DED /* config */,
@@ -148,7 +150,7 @@ index 0172cd5..d3a3a2d 100644
  				84EB1EDB1D2F51D3004FA5A1 /* Assets.xcassets */,
  				84EB1EE01D2F51D3004FA5A1 /* Info.plist */,
  				845AC09E1E1AE6C10080B614 /* Localizable.strings */,
-@@ -2473,6 +2534,35 @@
+@@ -2473,6 +2536,36 @@
  				84C6D3611EAF8D63009BF721 /* HistoryController.swift */,
  				84FBCB361EEACDDD0076C77C /* FFmpegController.h */,
  				84FBCB371EEACDDD0076C77C /* FFmpegController.m */,
@@ -172,6 +174,7 @@ index 0172cd5..d3a3a2d 100644
 +				CF85CECAEB3482C4AC725913 /* ProTags.swift */,
 +				CF85CECAEB3482C4AC72F0A2 /* ProSort.swift */,
 +				CF85CECAEB3482C4AC72F0C0 /* ProKeep.swift */,
++				80CD7B7A6DC053DF59CA79BF /* ProOpenings.swift */,
 +				CF85CECAEB3482C4AC72F0C1 /* ProExact.swift */,
 +				CF85CECAEB3482C4AC72F0C2 /* ProBoxes.swift */,
 +				CF85CECAEB3482C4AC725914 /* ProLinks.swift */,
@@ -184,7 +187,7 @@ index 0172cd5..d3a3a2d 100644
  				842904E11F0EC01600478376 /* AutoFileMatcher.swift */,
  				846121BC1F35FCA500ABB39C /* DraggingDetect.swift */,
  				5114FA932DC704CE00D02435 /* NowPlayingInfoManager.swift */,
-@@ -2996,6 +3086,7 @@
+@@ -2996,6 +3089,7 @@
  				1326717E20852D0D000FA7E2 /* SubChooseViewController.xib in Resources */,
  				84C3AB8B1E7BF22300FEFB7A /* MPVCommandFormat.strings in Resources */,
  				8400D5C91E1AB2F9006785F5 /* QuickSettingViewController.xib in Resources */,
@@ -192,7 +195,7 @@ index 0172cd5..d3a3a2d 100644
  				84EB1EDC1D2F51D3004FA5A1 /* Assets.xcassets in Resources */,
  				E374161120F3C0AB00B4F7F9 /* PrefUtilsViewController.xib in Resources */,
  				8400D5E41E1AB333006785F5 /* PrefControlViewController.xib in Resources */,
-@@ -3160,6 +3251,35 @@
+@@ -3160,6 +3254,36 @@
  				E3383689202651CF00ABC812 /* PrefOSCToolbarDraggingItemViewController.swift in Sources */,
  				519872FF26879B9B00F84BCC /* AccessibilityPreferences.swift in Sources */,
  				511BF43E2E1305C800E9721E /* MiniPlaySlider.swift in Sources */,
@@ -216,6 +219,7 @@ index 0172cd5..d3a3a2d 100644
 +				CB7A053A289C0D285FC1869C /* ProTags.swift in Sources */,
 +				CB7A053A289C0D285FC1F0A1 /* ProSort.swift in Sources */,
 +				CB7A053A289C0D285FC1F0B0 /* ProKeep.swift in Sources */,
++				BC53D164DD2F55080B9DDEA7 /* ProOpenings.swift in Sources */,
 +				CB7A053A289C0D285FC1F0B1 /* ProExact.swift in Sources */,
 +				CB7A053A289C0D285FC1F0B2 /* ProBoxes.swift in Sources */,
 +				CB7A053A289C0D285FC1869D /* ProLinks.swift in Sources */,
@@ -242,7 +246,7 @@ index 46752d0..ecc3269 100644
    }
  
 diff --git a/iina/AppDelegate.swift b/iina/AppDelegate.swift
-index b391c1f..9a27287 100644
+index b391c1f..a5cf420 100644
 --- a/iina/AppDelegate.swift
 +++ b/iina/AppDelegate.swift
 @@ -1,3 +1,4 @@
@@ -409,7 +413,7 @@ index b391c1f..9a27287 100644
    }
  
    // MARK: - FFmpeg version parsing
-@@ -1328,3 +1351,937 @@ class RemoteCommandController {
+@@ -1328,3 +1351,951 @@ class RemoteCommandController {
        remoteCommand.togglePlayPauseCommand]
    }
  }
@@ -577,6 +581,7 @@ index b391c1f..9a27287 100644
 +    menu.addItem(.separator())
 +    for name in named.keys.sorted() {
 +      let sub = branch(menu,name)
++      _ = entry(sub,"Open and Play",#selector(playNamed(_:)),name)
 +      _ = entry(sub,"Open Paused",#selector(loadNamed(_:)),name)
 +      let windows = branch(sub,"Edit Single Windows")
 +      for (index,video) in (named[name] ?? []).enumerated() {
@@ -854,12 +859,17 @@ index b391c1f..9a27287 100644
 +    _ = restore(videos)
 +  }
 +
++  @objc private func playNamed(_ item: NSMenuItem) {
++    guard let name = item.representedObject as? String, let videos = named[name] else { return }
++    _ = restore(videos, play: true)
++  }
++
 +  func restoreLast() -> Bool {
 +    touched = true
 +    return ProOption.autoRestore.enabled && restore(last, automatic: true)
 +  }
 +
-+  private func restore(_ videos: [ProVideo], automatic: Bool = false) -> Bool {
++  private func restore(_ videos: [ProVideo], automatic: Bool = false, play: Bool = false) -> Bool {
 +    var opened = false
 +    var missing = [String]()
 +    let batch = UUID()
@@ -872,7 +882,7 @@ index b391c1f..9a27287 100644
 +        continue
 +      }
 +      let p = PlayerCore.newPlayerCore
-+      p.proResumeMove = false
++      p.proResumeMove = play
 +      p.proBatch = batch
 +      p.proRank = rank
 +      p.proPending = v
@@ -981,13 +991,18 @@ index b391c1f..9a27287 100644
 +    keys.state = ProSort.on ? .on : .off
 +    ProSort.row = keys
 +    _ = entry(sort, "Choose Folders …", #selector(openSort))
++    let intro = branch(root, "Skip Intro")
++    let skip = entry(intro, "Skip Intro", #selector(toggle(_:)), ProOption.skipIntro.rawValue)
++    skip.state = ProOption.skipIntro.enabled ? .on : .off
++    entry(intro, "The Intro Ends Here (I)", #selector(learnIntro)).toolTip = "From now on every video that begins like this one starts right here"
++    entry(intro, "This Is Not an Intro", #selector(neverIntro)).toolTip = "Videos that begin like this one always start at 0"
 +    let links = entry(root, "yt-dlp: Play Copied Link", #selector(playLink))
 +    links.toolTip = "Copy the address of a video in the browser and click here"
 +    let options = branch(root, "Settings")
 +    _ = entry(options,"Key for the A/B Loop …",#selector(changeLoopKey))
 +    _ = entry(options,"Update yt-dlp Now",#selector(renewLinks))
 +    options.addItem(.separator())
-+    for option in ProOption.allCases {
++    for option in ProOption.allCases where option != .skipIntro {
 +      let row = entry(options, option.title, #selector(toggle(_:)), option.rawValue)
 +      if option == .autoRestore { autoRow = row }
 +      row.state = option.enabled ? .on : .off
@@ -1038,7 +1053,8 @@ index b391c1f..9a27287 100644
 +    return a.runModal() == .alertSecondButtonReturn
 +  }
 +  @objc private func clearMemory() {
-+    if confirm("Delete the saved file data and A/B clips? Named sessions are kept.") {
++    if confirm("Delete the saved file data, A/B clips and learned intros? Named sessions are kept.") {
++      ProOpenings.shared.wipe()
 +      files.removeAll()
 +      PlayerCore.playerCores.forEach { $0.proLastVideo = nil }
 +      markers.removeAll()
@@ -1186,6 +1202,8 @@ index b391c1f..9a27287 100644
 +extension ProSessions {
 +  @objc private func openEdit() { PlayerCore.active.openProEditor() }
 +  @objc private func exportLoop() { ProProgress.exportLoop() }
++  @objc private func learnIntro() { ProSkip.learn(PlayerCore.active) }
++  @objc private func neverIntro() { ProSkip.never(PlayerCore.active) }
 +  @objc private func resetKeep() { PlayerCore.active.keep.reset() }
 +  @objc private func comparePrompts() {
 +    guard let store = ProPrompts.shared.store else { return }
@@ -1600,15 +1618,16 @@ index 15017ea..c0ea584 100644
              loadExternalSubFile(url)
              loadedSubtitle = true
 diff --git a/iina/IINACommand.swift b/iina/IINACommand.swift
-index ed5a8f1..1656f4f 100644
+index ed5a8f1..e0f89dc 100644
 --- a/iina/IINACommand.swift
 +++ b/iina/IINACommand.swift
-@@ -31,6 +31,8 @@ enum IINACommand: String {
+@@ -31,6 +31,9 @@ enum IINACommand: String {
  
    case saveCurrentPlaylist = "save-playlist"
    case showCurrentFileInFinder = "show-current-file-in-finder"
 +  case saveLastFrame = "save-last-frame"
 +  case backToStart = "back-to-start"
++  case learnIntro = "learn-intro"
    case deleteCurrentFile = "delete-current-file"
    case deleteCurrentFileHard = "delete-current-file-hard"
  
@@ -2801,7 +2820,7 @@ index a769ee4..d291109 100644
      /// (although for some reason it is the opposite for `ESC`, `TAB`, `ENTER` or `RETURN`).
      /// Need to add an explicit check here for arrow keys to ensure that they always work when desired.
 diff --git a/iina/MainWindowController.swift b/iina/MainWindowController.swift
-index 17234a4..771ee96 100644
+index 17234a4..397629a 100644
 --- a/iina/MainWindowController.swift
 +++ b/iina/MainWindowController.swift
 @@ -7,6 +7,7 @@
@@ -3150,7 +3169,30 @@ index 17234a4..771ee96 100644
  
      if fsState.isFullscreen {
        log("In full screen mode, setting prior window frame")
-@@ -3135,6 +3254,7 @@ extension MainWindowController: PIPViewControllerDelegate {
+@@ -2704,11 +2823,12 @@ class MainWindowController: PlayerWindowController {
+     }
+   }
+ 
+-  func setWindowScale(_ scale: Double) {
++  /// `corner`: the window goes to the upper left corner of the screen.
++  func setWindowScale(_ scale: Double, corner: Bool = false) {
+     guard let window = window, fsState == .windowed else { return }
+     let screenFrame = (window.screen ?? NSScreen.main!).visibleFrame
+     let (videoWidth, videoHeight) = player.videoSizeForDisplay
+-    let newFrame: NSRect
++    var newFrame: NSRect
+     // calculate 1x size
+     let useRetinaSize = Preference.bool(for: .usePhysicalResolution)
+     let logicalFrame = NSRect(x: window.frame.origin.x,
+@@ -2728,6 +2848,7 @@ class MainWindowController: PlayerWindowController {
+       // otherwise, resize the window normally
+       newFrame = window.frame.centeredResize(to: finalSize.satisfyMinSizeWithSameAspectRatio(minSize)).constrain(in: screenFrame)
+     }
++    if corner { newFrame.origin = NSPoint(x: screenFrame.minX, y: screenFrame.maxY - newFrame.height) }
+     window.setFrame(newFrame, display: true, animate: true)
+   }
+ 
+@@ -3135,6 +3256,7 @@ extension MainWindowController: PIPViewControllerDelegate {
  
    func enterPIP() {
      guard pipStatus != .inPIP else { return }
@@ -3158,7 +3200,7 @@ index 17234a4..771ee96 100644
      pipStatus = .inPIP
      showUI()
  
-@@ -3257,3 +3377,191 @@ extension MainWindowController: PIPViewControllerDelegate {
+@@ -3257,3 +3379,191 @@ extension MainWindowController: PIPViewControllerDelegate {
  protocol SidebarViewController {
    var downShift: CGFloat { get set }
  }
@@ -3350,6 +3392,19 @@ index 17234a4..771ee96 100644
 +    return menu
 +  }
 +}
+diff --git a/iina/MainWindowMenuActions.swift b/iina/MainWindowMenuActions.swift
+index 5a1431c..d7e6ed2 100644
+--- a/iina/MainWindowMenuActions.swift
++++ b/iina/MainWindowMenuActions.swift
+@@ -49,7 +49,7 @@ extension MainWindowController {
+     switch size {
+     // scale
+     case 0, 1, 2:
+-      setWindowScale(sizeMap[size])
++      setWindowScale(sizeMap[size], corner: size == 2)
+       return
+     // fit screen
+     case 3:
 diff --git a/iina/MenuController.swift b/iina/MenuController.swift
 index 567aaf9..e20391a 100644
 --- a/iina/MenuController.swift
@@ -4117,7 +4172,7 @@ index e64bd6f..2758ec9 100644
 +  }
 +}
 diff --git a/iina/PlayerWindowController.swift b/iina/PlayerWindowController.swift
-index 0661590..0ed7a6d 100644
+index 0661590..807e87b 100644
 --- a/iina/PlayerWindowController.swift
 +++ b/iina/PlayerWindowController.swift
 @@ -264,6 +264,9 @@ class PlayerWindowController: NSWindowController, NSWindowDelegate {
@@ -4135,11 +4190,11 @@ index 0661590..0ed7a6d 100644
        arguments: keyEventArgs(event), handler: {
        if let kb = PlayerCore.keyBindings[normalizedKeyCode] {
 +        // One picture for one stroke, however long the key is held down.
-+        if event.isARepeat, [MPVCommand.screenshot.rawValue, IINACommand.saveLastFrame.rawValue, IINACommand.backToStart.rawValue].contains(kb.action.first) { return true }
++        if event.isARepeat, [MPVCommand.screenshot.rawValue, IINACommand.saveLastFrame.rawValue, IINACommand.backToStart.rawValue, IINACommand.learnIntro.rawValue].contains(kb.action.first) { return true }
          self.handleKeyBinding(kb)
          return true
        }
-@@ -697,6 +702,10 @@ class PlayerWindowController: NSWindowController, NSWindowDelegate {
+@@ -697,6 +702,12 @@ class PlayerWindowController: NSWindowController, NSWindowDelegate {
        menuActionHandler.menuDeleteCurrentFile(.dummy)
      case .deleteCurrentFileHard:
        menuActionHandler.menuDeleteCurrentFileHard(.dummy)
@@ -4147,6 +4202,8 @@ index 0661590..0ed7a6d 100644
 +      ProLast.save(player)
 +    case .backToStart:
 +      player.backToStart()
++    case .learnIntro:
++      ProSkip.learn(player)
      default:
        break
      }

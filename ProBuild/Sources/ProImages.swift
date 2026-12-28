@@ -872,6 +872,8 @@ private final class ProPictureFrame: NSWindow {
     return super.performKeyEquivalent(with: event)
   }
   override func keyDown(with event: NSEvent) { if owner?.key(event) != true { super.keyDown(with: event) } }
+  /// AppKit only closes a window whose red button can be seen, and here it is hidden most of the time.
+  override func performClose(_ sender: Any?) { if attachedSheet == nil { close() } }
 }
 
 /// The name of the picture, only visible with the mouse at the upper edge.
