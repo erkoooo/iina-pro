@@ -361,6 +361,20 @@ neu_null() {
   key 119 "" 0.3; type_ " " "" 2.5; key 29 "" 0.8; A=$(nr); sleep 0.8; B=$(nr); [ "$A" -le 1 ] && [ "$A" = "$B" ] && good "auch am Ende des Films" || bad "am Ende: $A, dann $B"; leer
   opened "$(new lang.mkv null.mkv)"; place 300 200 960 540; box null >/dev/null; sleep 1.5; mark; key 29 "" 1; since | grep -iE "seek|pause" | cut -c1-150 | head -6; t move $((X+300)) $((Y+300)); sleep 0.3; t move $((X+480)) $((Y+470)); sleep 0.5; shot null-mkv 900; leer; fresh
 }
+# A picture is a window like a film: the same key closes it, whatever it is doing.
+neu_zu() {
+  echo "== Neu: Bilder schließen mit ⌘W"; local D="$W/zu" L; rm -rf "$D"; mkdir -p "$D"; cp effekte/bild-a.jpg effekte/bild-b.jpg "$D/"
+  offen_() { t win | awk '$3>150 && $4>100' | head -3; }
+  zu_() { L=$(offen_); [ -n "$L" ] || { bad "$1: es war gar kein Bild da"; return; }; type_ w "command down" "${2:-1.2}"; L=$(offen_); [ -z "$L" ] && good "$1" || { bad "$1: $L"; shot "zu-$(tr -cd 'a-z' <<< "$1")" 700; fresh; }; }
+  open -a "$APP" "$D/bild-a.jpg"; sleep 4; zu_ "Bild"
+  open -a "$APP" "$D/bild-a.jpg"; sleep 3; main_; t click $((X+WW/2)) $((Y+HH/2)) 2>/dev/null; sleep 1; zu_ "Bild nach einem Klick"
+  open -a "$APP" "$D/bild-a.jpg"; sleep 3; main_; t move $((X-60)) $((Y+HH+90)); key 49 "" 3; zu_ "Diashow läuft"
+  open -a "$APP" "$D/bild-a.jpg"; sleep 3; main_; key 49 "" 2; t move $((X+WW/2)) $((Y+HH-20)); sleep 1; t click $((X+WW/2)) $((Y+HH-20)) 2>/dev/null; sleep 1; zu_ "Diashow nach einem Klick auf die Leiste"
+  open -a "$APP" "$D/bild-a.jpg"; sleep 3; type_ f "" 3; shot zu-voll 500; zu_ "Bild im Vollbild" 3; [ "$(offen_ | wc -l)" -eq 0 ] && open -a "$APP" "$D/bild-a.jpg" && sleep 3 && shot zu-danach 500 && zu_ "Bild nach dem Vollbild"
+  open -a "$APP" "$D/bild-a.jpg"; sleep 3; type_ f "" 3; key 49 "" 2; zu_ "Diashow im Vollbild" 3
+  open -a "$APP" "$D/bild-a.jpg"; sleep 3; ev 'click menu item "Close" of menu 1 of menu bar item "File" of menu bar 1'; sleep 1; L=$(offen_); [ -z "$L" ] && good "Datei → Close" || { bad "Datei → Close: $L"; fresh; }
+  opened "$(new lang.mp4 zufilm.mp4)"; open -a "$APP" "$D/bild-a.jpg"; sleep 3; type_ w "command down" 1; t win "bild-a" | grep -q . && bad "neben einem Film: das Bild ist noch da" || good "neben einem Film"; t win "zufilm" | grep -q . && good "der Film bleibt" || bad "der Film ging mit zu"; leer; fresh
+}
 # Crop & Cut for every kind of MKV. Some are only repacked, others have to be converted.
 neu_mkv() {
   echo "== Neu: Crop & Cut mit jeder Art von MKV"; local n N i f I; rm -f "$K"/mkv-*
@@ -436,4 +450,4 @@ neu_rennen() {
     type_ w "command down" 0.8
   done; fresh
 }
-case "$TITLE" in *"[nur"*) for i in bedienung schnitt roehre liste tasten ende rennen last tags intro links kasten bild diashow rechnung runde sort name sprache wechsel keep null mkv; do case "$TITLE" in *"[nur $i]"*) neu_$i;; esac; done;; *) neu_bedienung; neu_schnitt; neu_roehre; neu_liste; neu_tasten; neu_ende; neu_rennen; neu_last; neu_tags; neu_intro; neu_links; neu_kasten; neu_bild; neu_diashow;; esac
+case "$TITLE" in *"[nur"*) for i in bedienung schnitt roehre liste tasten ende rennen last tags intro links kasten bild diashow rechnung runde sort name sprache wechsel keep null mkv zu; do case "$TITLE" in *"[nur $i]"*) neu_$i;; esac; done;; *) neu_bedienung; neu_schnitt; neu_roehre; neu_liste; neu_tasten; neu_ende; neu_rennen; neu_last; neu_tags; neu_intro; neu_links; neu_kasten; neu_bild; neu_diashow;; esac
