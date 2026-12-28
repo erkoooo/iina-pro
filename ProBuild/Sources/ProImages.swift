@@ -876,7 +876,7 @@ private final class ProPictureFrame: NSWindow {
   override func performClose(_ sender: Any?) {
     guard attachedSheet == nil else { return }
     // The way back from the full screen would show the window once more.
-    if styleMask.contains(.fullScreen) { leaving = true; toggleFullScreen(nil) } else { close() }
+    if owner?.moving == true { leaving = true } else if styleMask.contains(.fullScreen) { leaving = true; toggleFullScreen(nil) } else { close() }
   }
   /// Closed in full screen: it goes as soon as the full screen is left.
   var leaving = false
@@ -991,6 +991,9 @@ final class ProImageWindow: NSObject, NSWindowDelegate {
   }
 
   private var settled = true
+  /// On the way into the full screen or out of it. AppKit does nothing else until that is over.
+  fileprivate var moving: Bool { !settled }
+  private var leaving: Bool { (window as? ProPictureFrame)?.leaving == true }
 
   private func begin() {
     load(index, resize: true)
@@ -1515,19 +1518,24 @@ final class ProImageWindow: NSObject, NSWindowDelegate {
   func windowDidEndLiveResize(_ notification: Notification) { if !window.styleMask.contains(.fullScreen) { reference = window.frame.size } }
   func windowDidResize(_ notification: Notification) { layoutTexts() }
   func windowWillEnterFullScreen(_ notification: Notification) { settled = false; bar.hideNow() }
-  func windowDidEnterFullScreen(_ notification: Notification) { settled = true; layoutTexts(); idle() }
+  func windowDidEnterFullScreen(_ notification: Notification) {
+    settled = true
+    layoutTexts()
+    idle()
+    if leaving { DispatchQueue.main.async { self.window.toggleFullScreen(nil) } }
+  }
   func windowWillExitFullScreen(_ notification: Notification) {
     settled = false
     bar.hideNow()
-    if (window as? ProPictureFrame)?.leaving == true { stopShow(); window.alphaValue = 0 }
+    if leaving { stopShow(); window.alphaValue = 0 }
   }
   func windowDidExitFullScreen(_ notification: Notification) {
-    if (window as? ProPictureFrame)?.leaving == true { window.close(); return }
+    if leaving { window.close(); return }
     settled = true
     if let size = canvas.shown?.size { fit(size) }
     layoutTexts()
   }
-  func windowDidFailToEnterFullScreen(_ window: NSWindow) { settled = true }
+  func windowDidFailToEnterFullScreen(_ window: NSWindow) { settled = true; if leaving { window.close() } }
   func windowDidFailToExitFullScreen(_ window: NSWindow) { settled = true; (window as? ProPictureFrame)?.leaving = false }
   func windowWillMiniaturize(_ notification: Notification) { bar.hideNow() }
 

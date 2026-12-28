@@ -370,8 +370,8 @@ neu_zu() {
   open -a "$APP" "$D/bild-a.jpg"; sleep 3; main_; t click $((X+WW/2)) $((Y+HH/2)) 2>/dev/null; sleep 1; zu_ "Bild nach einem Klick"
   open -a "$APP" "$D/bild-a.jpg"; sleep 3; main_; t move $((X-60)) $((Y+HH+90)); key 49 "" 3; zu_ "Diashow läuft"
   open -a "$APP" "$D/bild-a.jpg"; sleep 3; main_; key 49 "" 2; t move $((X+WW/2)) $((Y+HH-20)); sleep 1; t click $((X+WW/2)) $((Y+HH-20)) 2>/dev/null; sleep 1; zu_ "Diashow nach einem Klick auf die Leiste"
-  open -a "$APP" "$D/bild-a.jpg"; sleep 3; type_ f "" 3; shot zu-voll 500; zu_ "Bild im Vollbild" 4; [ "$(offen_ | wc -l)" -eq 0 ] && open -a "$APP" "$D/bild-a.jpg" && sleep 3 && shot zu-danach 500 && zu_ "Bild nach dem Vollbild"
-  open -a "$APP" "$D/bild-a.jpg"; sleep 3; type_ f "" 3; key 49 "" 2; zu_ "Diashow im Vollbild" 4
+  open -a "$APP" "$D/bild-a.jpg"; sleep 3; type_ f "" 8; shot zu-voll 500; zu_ "Bild im Vollbild" 7; [ "$(offen_ | wc -l)" -eq 0 ] && open -a "$APP" "$D/bild-a.jpg" && sleep 3 && shot zu-danach 500 && zu_ "Bild nach dem Vollbild"
+  open -a "$APP" "$D/bild-a.jpg"; sleep 3; type_ f "" 8; key 49 "" 2; zu_ "Diashow im Vollbild" 7; open -a "$APP" "$D/bild-a.jpg"; sleep 3; type_ f "" 0.3; zu_ "mitten auf dem Weg ins Vollbild" 14
   open -a "$APP" "$D/bild-a.jpg"; sleep 3; ev 'click menu item "Close" of menu 1 of menu bar item "File" of menu bar 1'; sleep 1; L=$(offen_); [ -z "$L" ] && good "Datei → Close" || { bad "Datei → Close: $L"; fresh; }
   opened "$(new lang.mp4 zufilm.mp4)"; open -a "$APP" "$D/bild-a.jpg"; sleep 3; type_ w "command down" 1; t win "bild-a" | grep -q . && bad "neben einem Film: das Bild ist noch da" || good "neben einem Film"; t win "zufilm" | grep -q . && good "der Film bleibt" || bad "der Film ging mit zu"; leer; fresh
 }
