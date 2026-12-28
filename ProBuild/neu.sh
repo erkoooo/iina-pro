@@ -220,16 +220,16 @@ neu_links() {
   [ -x "$L/yt-dlp" ] && good "yt-dlp ist da" || bad "yt-dlp fehlt"; [ -x "$L/deno" ] && good "Deno ist da" || bad "Deno fehlt"
   for i in 1 2 3; do /usr/bin/time -p "$L/yt-dlp" --version 2>&1 | tr '\n' ' '; done; echo; "$APP/Contents/MacOS/youtube-dl" --version
   open -a "$APP"; sleep 5; export PATH="$L:$PATH"; pick_() { for U in "$@"; do lim 60 "$L/yt-dlp" --simulate --no-playlist --socket-timeout 15 -- "$U" > /tmp/yt.txt 2>&1 && { echo "geht hier: $U"; return 0; }; echo "geht hier nicht: $U: $(tail -1 /tmp/yt.txt | cut -c1-200)"; done; U=""; }
-  menu_link() { printf '%s' "$1" | pbcopy; mark; ev 'click menu item "yt-dlp: Play Copied Link" of menu 1 of (last menu bar item of menu bar 1 whose name is "IINA Pro")'; }
+  menu_link() { printf '%s' "$1" | pbcopy; mark; ev 'click menu item "yt-dlp: Play Copied Link" of menu 1 of (last menu bar item of menu bar 1 whose name is "Tools")'; }
   for i in "https://www.youtube.com/watch?v=jNQXAC9IVRw https://www.youtube.com/watch?v=aqz-KE-bpKQ" "https://www.dailymotion.com/video/x5kesuj https://www.dailymotion.com/video/x2jvvep" "https://vimeo.com/76979871 https://vimeo.com/22439234" "https://archive.org/details/BigBuckBunny_124"; do
     pick_ $i; [ -n "$U" ] || continue; menu_link "$U"; for k in $(seq 1 45); do sleep 1; since | grep -q "File loaded" && break; done; sleep 3; main_; echo "$U nach $k s: $X $Y $WW $HH"; shot "link-$(sed 's#https://\(www.\)\{0,1\}##; s/\..*//' <<< "$U")" 700
     since | grep -q "File loaded" && good "Link spielt: $U" || { bad "Link spielt nicht: $U"; since | grep -iE "ytdl|error" | cut -c1-200 | tail -12; }; closed; done
   # One without a film
   menu_link "https://example.com/gibt/es/nicht"; sleep 25; shot link-kaputt 700; key 36 "" 1
-  printf 'nur ein Text' | pbcopy; ev 'click menu item "yt-dlp: Play Copied Link" of menu 1 of (last menu bar item of menu bar 1 whose name is "IINA Pro")'; sleep 0.8; shot link-ohne 700
+  printf 'nur ein Text' | pbcopy; ev 'click menu item "yt-dlp: Play Copied Link" of menu 1 of (last menu bar item of menu bar 1 whose name is "Tools")'; sleep 0.8; shot link-ohne 700
   # The first link comes while nothing is there yet.
   pick_ "https://vimeo.com/76979871" "https://archive.org/details/BigBuckBunny_124"; if [ -n "$U" ]; then pkill -x "IINA Pro"; sleep 1; rm -rf "$L"; defaults delete $ID ProLinksChecked; open -a "$APP"; sleep 4; menu_link "$U"; sleep 1; shot link-erster 700; for k in $(seq 1 100); do sleep 1; since | grep -q "File loaded" && break; done; since | grep -q "File loaded" && good "erster Link wartet auf yt-dlp ($k s)" || bad "erster Link"; closed; fi
-  ev 'click menu item "Update yt-dlp Now" of menu 1 of menu item "Settings" of menu 1 of (last menu bar item of menu bar 1 whose name is "IINA Pro")'; sleep 4; shot link-neu 700
+  ev 'click menu item "Update yt-dlp Now" of menu 1 of menu item "Settings" of menu 1 of (last menu bar item of menu bar 1 whose name is "Tools")'; sleep 4; shot link-neu 700
 }
 # A picture moves its window, a zoomed one moves inside it, and at the upper edge the window can be held again.
 neu_bild() {
@@ -292,7 +292,7 @@ raise SystemExit(0 if (e==s=='-') or (e!='-' and s!='-' and abs(float(e)-float(s
 # Quick Sort: a number sends the clip to its folder and the next one plays.
 neu_sort() {
   echo "== Neu: Quick Sort"
-  local D="$HOME/Movies/Sort" n A B C I T N; T='menu 1 of menu item "Quick Sort" of menu 1 of (last menu bar item of menu bar 1 whose name is "IINA Pro")'
+  local D="$HOME/Movies/Sort" n A B C I T N; T='menu 1 of menu item "Quick Sort" of menu 1 of (last menu bar item of menu bar 1 whose name is "Tools")'
   rm -rf "$D"; mkdir -p "$D/clips" "$D/good" "$D/maybe" "$D/trash box"; for n in 1 2 3 4 5 6; do cp formate/lang.mp4 "$D/clips/clip-$n.mp4"; sleep 0.3; done
   cur_() { t win | grep -o 'clip-[0-9]' | head -1; }
   in_() { ls "$D/$1" | tr '\n' ' '; }
@@ -336,7 +336,7 @@ neu_name() {
 neu_sprache() {
   echo "== Neu: Sprache"; local C m; fresh; C="$(new lang.mp4 deutsch.mp4)"; open -a "$APP" "$C" --args -AppleLanguages '(de)' -AppleLocale de_DE; sleep 6
   for m in $(seq 2 14); do ev "get name of every menu item of menu 1 of menu bar item $m of menu bar 1"; done > /tmp/menus.txt 2>&1
-  for m in $(ev 'get count of menu items of menu 1 of (last menu bar item of menu bar 1 whose name is "IINA Pro")') ; do for i in $(seq 1 $m); do ev "get name of every menu item of menu 1 of menu item $i of menu 1 of (last menu bar item of menu bar 1 whose name is \"IINA Pro\")"; done; done 2>/dev/null >> /tmp/menus.txt
+  for m in $(ev 'get count of menu items of menu 1 of (last menu bar item of menu bar 1 whose name is "Tools")') ; do for i in $(seq 1 $m); do ev "get name of every menu item of menu 1 of menu item $i of menu 1 of (last menu bar item of menu bar 1 whose name is \"IINA Pro\")"; done; done 2>/dev/null >> /tmp/menus.txt
   cut -c1-700 /tmp/menus.txt; want "kein Deutsch in den Menüs" "$(grep -icE "[äöüß]|widerrufen|wiederholen|öffnen|schließen|fenster|ablage|bearbeiten|wiedergabe|untertitel|einstellungen|beenden|vorspulen|ansicht" <<< "$(sed 's/⌘Ä//g' /tmp/menus.txt)")" 0
   type_ , "command down" 2.5; shot sprache-einstellungen 900; type_ w "command down" 0.8; type_ o "command down" 2.5; shot sprache-oeffnen 900; key 53 "" 1; closed; fresh
 }
@@ -394,7 +394,7 @@ neu_lernen() {
   auf_() { mkdir -p "$D/$1"; cp "intro/$1.mp4" "$D/$1/"; mark; open -a "$APP" "$D/$1/$1.mp4"; for i in $(seq 1 "${2:-60}"); do sleep 0.25; since | grep -q "Intro ends\|answer 0.00" && break; done; sleep "${3:-1}"; since | grep "Intro search" | cut -c14-150; E=$(since | grep -o "Intro ends at [0-9.]*" | sed 's/.* //' | head -1); }
   auf_ lern-a; echo "vorher: ${E:-kein Intro}"; key 49 "" 0.4; key 29 "" 0.8; key 124 "" 0.8; key 49 "" 1.2; key 49 "" 0.3; type_ i "" 1; shot lernen-gelernt 700; for i in 1 2 3 4 5 6 7 8; do since | grep -q "Intro learned" && break; sleep 1; done; since | grep "Intro learned" | cut -c14-90; since | grep -q "Intro learned: [56]\.[09]" && good "Taste I lernt das Intro" || bad "Taste I"; leer; fresh
   for N in lern-b lern-c; do auf_ $N; case "$E" in 5.9*|6|6.0*) good "$N beginnt hinter dem gelernten Intro ($E)";; *) bad "$N: ${E:-kein Intro}";; esac; main_; part "lernen-$N" "$X,$Y,$WW,$HH" 300; [ $N = lern-c ] || leer; done
-  ev 'click menu item "This Is Not an Intro" of menu 1 of menu item "Skip Intro" of menu 1 of (last menu bar item of menu bar 1 whose name is "IINA Pro")'; sleep 3; shot lernen-nie 700; leer; fresh; auf_ lern-c 40; want "danach wird es nicht mehr übersprungen" "${E:-nichts}" nichts; leer
+  ev 'click menu item "This Is Not an Intro" of menu 1 of menu item "Skip Intro" of menu 1 of (last menu bar item of menu bar 1 whose name is "Tools")'; sleep 3; shot lernen-nie 700; leer; fresh; auf_ lern-c 40; want "danach wird es nicht mehr übersprungen" "${E:-nichts}" nichts; leer
   auf_ selbst-a 60 5; want "das erste Mal kennt sie es nicht" "${E:-nichts}" nichts; leer; auf_ selbst-b 60 1; for i in $(seq 1 60); do since | grep -q "Intro ends" && break; sleep 0.5; done; E=$(since | grep -o "Intro ends at [0-9.]*" | sed 's/.* //' | head -1); [ -n "$E" ] || { echo "zu spät, noch einmal"; leer; auf_ selbst-b; }; case "$E" in 7*) good "von selbst gelernt ($E)";; *) bad "von selbst: ${E:-kein Intro}"; since | grep -i intro | cut -c1-140 | tail -5;; esac; leer
   ls -la "$O" | awk '{print $1,$5}' | tail -8; grep -lE "bplist|lern-|selbst-" "$O"/*.box >/dev/null 2>&1 && bad "lesbar auf der Platte" || good "alles verschlüsselt"; fresh
 }
@@ -408,7 +408,7 @@ neu_mkv() {
 }
 neu_keep() {
   echo "== Neu: Keep"; local C f n R_; xcrun swiftc -O -swift-version 5 vergleich.swift -o /tmp/gleich 2>&1 | grep error:
-  ROOT_='menu 1 of (last menu bar item of menu bar 1 whose name is "IINA Pro")'; magic() { ev "click menu item \"$2\" of menu 1 of menu item \"$1\" of $ROOT_"; sleep "${3:-1.5}"; }
+  ROOT_='menu 1 of (last menu bar item of menu bar 1 whose name is "Tools")'; magic() { ev "click menu item \"$2\" of menu 1 of menu item \"$1\" of $ROOT_"; sleep "${3:-1.5}"; }
   hold_() { ev 'key down "k"'; sleep "$1"; [ -n "${2:-}" ] && shot "$2" 900; ev 'key up "k"'; sleep "${3:-0.4}"; }
   file_() { for i in $(seq 1 30); do f=$(ls -t "$K"/$1 2>/dev/null | head -1); [ -n "$f" ] && break; sleep 0.5; done; sleep 0.5; echo "$f"; }
   exakt_() { R_=$(/tmp/gleich "$2" "$3"); echo "$1: $(basename "$3") $R_"; [ -f "$3" ] && grep -q "fremd 0" <<< "$R_" && grep -qE "Unterschied [0-9] %" <<< "$R_" && good "$1: jedes Bild und der Ton sind das Original" || bad "$1: $R_"; }

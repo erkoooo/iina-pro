@@ -246,7 +246,7 @@ index 46752d0..ecc3269 100644
    }
  
 diff --git a/iina/AppDelegate.swift b/iina/AppDelegate.swift
-index b391c1f..a5cf420 100644
+index b391c1f..439845b 100644
 --- a/iina/AppDelegate.swift
 +++ b/iina/AppDelegate.swift
 @@ -1,3 +1,4 @@
@@ -969,7 +969,7 @@ index b391c1f..a5cf420 100644
 +
 +  func installOptions() {
 +    guard let main = NSApp.mainMenu else { return }
-+    let root = branch(main, "IINA Pro")
++    let root = branch(main, "Tools")
 +    ProMagicMenu.install(root)
 +    let cut = entry(root,"Crop & Cut …",#selector(openEdit))
 +    cut.keyEquivalent = "c"

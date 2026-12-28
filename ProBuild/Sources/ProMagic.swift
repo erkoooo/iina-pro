@@ -425,7 +425,7 @@ final class ProMagic {
 
 // MARK: - Menu
 
-/// The three groups at the top of the menu "IINA Pro". Everything can be switched on and off on its own.
+/// The three groups at the top of the menu "Tools". Everything can be switched on and off on its own.
 final class ProMagicMenu: NSObject, NSMenuDelegate {
   static let shared = ProMagicMenu()
 

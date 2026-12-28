@@ -6,7 +6,7 @@ Die Nummer steht nur in `build.sh`. Große Neuerungen: 1.3 → 1.4. Kleine Ände
 
 ## Bild, Fenster und Clips
 
-Alles steht im Menü „IINA Pro“ und im Rechtsklick auf die Leiste. Jeder Eintrag hat einen Haken und lässt sich einzeln schalten. Die Datei selbst wird nie verändert. Effekte gehören zu einem Video: Das nächste fängt bei null an oder bekommt zurück, was bei ihm zuletzt an war.
+Alles steht im Menü „Tools“ und im Rechtsklick auf die Leiste. Jeder Eintrag hat einen Haken und lässt sich einzeln schalten. Die Datei selbst wird nie verändert. Effekte gehören zu einem Video: Das nächste fängt bei null an oder bekommt zurück, was bei ihm zuletzt an war.
 
 **Picture**
 
@@ -15,7 +15,7 @@ Alles steht im Menü „IINA Pro“ und im Rechtsklick auf die Leiste. Jeder Ein
 - **3D View** schätzt bei einem angehaltenen Video oder einem Bild, was vorne und was hinten ist. Das Bild folgt dann ein wenig der Maus.
 - **Save as 4K** malt jedes Bild mit einem Netz neu (Real-ESRGAN, `ProFine.swift`, ab macOS 13). Dasselbe Netz arbeitet bei „Sharper 4K“, sobald das Video angehalten ist. Bei langen Videos fragt die App, ob es schneller ohne Netz gehen soll.
 - **Before – After** zieht eine Linie durch das Bild: links ohne Effekte, rechts mit.
-- „Save with Effects“ (IINA Pro → Picture) speichert, was man sieht: Look, Smooth Playback, Follow, Zuschnitt, Spiegelung und Drehung. Ohne A und B das ganze Video. Bis 2560 Pixel als H.264, darüber als HEVC. ⌘E nimmt nie einen Effekt mit.
+- „Save with Effects“ (Tools → Picture) speichert, was man sieht: Look, Smooth Playback, Follow, Zuschnitt, Spiegelung und Drehung. Ohne A und B das ganze Video. Bis 2560 Pixel als H.264, darüber als HEVC. ⌘E nimmt nie einen Effekt mit.
 
 **Window**
 
@@ -40,7 +40,7 @@ Drei trainierte Netze liegen in der App und arbeiten ohne Internet: Robust Video
 - Keine Konvertierung: In MP4 und MOV werden die Bilder und Töne Byte für Byte kopiert. Vor einem Schnitt liegen die Bilder seit dem letzten Vollbild mit in der Datei, die Schnittliste (`elst`) blendet sie aus. Bei Keep wird ein Vollbild genommen, das höchstens drei Bilder entfernt ist, dann ist nichts versteckt. A und B sind immer genau.
 - MKV, WebM, TS und MP4 in vielen Stücken werden vorher in MP4 umgepackt, auch das ist nur Kopieren. Was MP4 nicht aufnimmt oder mehrere Töne hat, bleibt in seinem Format und beginnt am Vollbild davor.
 
-**Quick Sort** (IINA Pro → Quick Sort, `ProSort.swift`)
+**Quick Sort** (Tools → Quick Sort, `ProSort.swift`)
 
 - Eingeschaltet legt eine Zahl von 1 bis 9 das laufende Video in den Ordner, der für sie gewählt ist, und das nächste Video des alten Ordners spielt sofort. Ausgeschaltet tun die Zahlen nichts.
 - „Choose Folders …“ zeigt die neun Ordner. Ein Klick wählt einen, das Kreuz leert ihn. Oben steht, ob verschoben oder kopiert wird. Alles bleibt gespeichert, auch wenn ein Ordner später anders heißt.
@@ -48,7 +48,7 @@ Drei trainierte Netze liegen in der App und arbeiten ohne Internet: Robust Video
 
 **Sprache:** Die App ist auf jedem Mac englisch, `build.sh` nimmt alle anderen Sprachen heraus. Nur die Farben der Tags heißen so wie im Finder.
 
-**Skip Intro** (IINA Pro → Skip Intro)
+**Skip Intro** (Tools → Skip Intro)
 
 - Ein Video, das mit Schwarz, einem Logo oder einer Schrifttafel anfängt, beginnt gleich dahinter. Die Datei bleibt, wie sie ist, und wer an den Anfang zurückgeht, sieht alles.
 - Gesucht wird nur am Anfang, höchstens 45 Sekunden weit, und nur in Videos ab 12 Sekunden (`ProIntro.swift`). Ein Bild zählt als Tafel, wenn mindestens 60 % davon genau eine Farbe haben. Vision liest, ob dort Schrift steht, und schaut, ob ein Mensch zu sehen ist: dann ist es kein Intro.
@@ -61,7 +61,7 @@ Drei trainierte Netze liegen in der App und arbeiten ohne Internet: Robust Video
 
 **Links**
 
-- „IINA Pro → yt-dlp: Play Copied Link“ öffnet mit einem Klick die Adresse, die zuletzt kopiert wurde. ⌘⇧O geht weiterhin.
+- „Tools → yt-dlp: Play Copied Link“ öffnet mit einem Klick die Adresse, die zuletzt kopiert wurde. ⌘⇧O geht weiterhin.
 - yt-dlp und Deno (ohne das liest yt-dlp YouTube nicht mehr) liegen in `~/Library/Application Support/local.iinapro.player/yt-dlp`. Die App schaut jeden Tag nach einer neuen Fassung, prüft sie mit der Prüfsumme des Herstellers, startet sie einmal zur Probe und nimmt sie erst dann (`ProLinks.swift`).
 - Öffnet sich ein Link nicht, sucht die App erst eine neuere Fassung und versucht es noch einmal. Hilft das nicht, sagt sie den Grund.
 
@@ -97,7 +97,7 @@ Drei trainierte Netze liegen in der App und arbeiten ohne Internet: Robust Video
 - Im Vollbild liegt sie im schwarzen Rand. Gibt es keinen, wird das Bild kurz etwas kleiner.
 - Die Balken für Lautstärke und Zeit sind immer genau gleich lang (`ProBarPlan`). In kleinen Fenstern werden die Knöpfe kleiner, in den kleinsten entfällt die Restzeit.
 - Der Glastropfen erscheint nur unter der Maus, bei der Zeit oder bei der Lautstärke. A und B lassen sich verschieben. Mausrad über dem Ton ändert die Lautstärke.
-- Skins: „IINA Pro Light“, „IINA Pro Dark“, „IINA Original“. Rechtsklick auf die Leiste, Menü „IINA Pro → Leiste“ oder Einstellungen → IINA Pro.
+- Skins: „IINA Pro Light“, „IINA Pro Dark“, „IINA Original“. Rechtsklick auf die Leiste, Menü „Tools → Leiste“ oder Einstellungen → IINA Pro.
 - Name und Fensterknöpfe erscheinen mit der Maus ganz oben. Die Dateileiste (Finder, Tags, Verschieben, Kopieren, Papierkorb) kommt erst, wenn das Bild einmal angeklickt wurde, und gilt bis zum nächsten Video.
 - Rechtsklick auf das Video hält an und spielt weiter. Das Menü liegt auf der Leiste.
 
@@ -209,7 +209,7 @@ Prompt-Kasten aus 1.1 (alte Einträge werden beim ersten Start gelöscht), Stand
 - Für den Papierkorb prüft der Code unter anderem Fokus, Dialoge, Textfelder, Datei-Identität, Wiederholung und laufende Dateiaktionen. Der bisherige Befehl zum endgültigen Löschen der aktuellen Videodatei wird ebenfalls zum Papierkorb umgeleitet.
 - Rückgängig über das Fenster und bis zu 20 wiederherstellbare Einträge im Dateimenü während eines App-Laufs, sofern macOS die nötigen Dateiinformationen liefert. Zielname und Ursprungsordner werden geprüft. Diese Zahl bezieht sich auf die Rückholfunktion, nicht auf die Größe des Mac-Papierkorbs.
 
-## Alle 19 Schalter unter IINA Pro → Settings
+## Alle 19 Schalter unter Tools → Settings
 
 | Einstellung | Vorgabe |
 |---|---|
@@ -235,13 +235,13 @@ Prompt-Kasten aus 1.1 (alte Einträge werden beim ersten Start gelöscht), Stand
 
 ## Einfache Galerie · Modus B
 
-„IINA Pro → Ordnergalerie …“ oder ⌘G zeigt den aktuellen Ordner in der gewählten Reihenfolge mit bis zu drei Spalten. Das Kürzel ist vorläufig. Nach 0,4 Sekunden über einer Kachel startet eine stumme Vorschau in Schleife. Bei einer Minute Laufzeit zeigt sie die Sekunden 0–5, 20–25 und 55–60. Bei kurzen Videos verkürzen sich die Abschnitte. Verlässt die Maus die Kachel, stoppt die Vorschau.
+„Tools → Ordnergalerie …“ oder ⌘G zeigt den aktuellen Ordner in der gewählten Reihenfolge mit bis zu drei Spalten. Das Kürzel ist vorläufig. Nach 0,4 Sekunden über einer Kachel startet eine stumme Vorschau in Schleife. Bei einer Minute Laufzeit zeigt sie die Sekunden 0–5, 20–25 und 55–60. Bei kurzen Videos verkürzen sich die Abschnitte. Verlässt die Maus die Kachel, stoppt die Vorschau.
 
 Klick öffnet das Video im bisherigen Player, ⌘-Klick in einem neuen Fenster. Esc schließt die Galerie. Die Vorschau läuft nur in IINA Pro. Finder-Symbole bleiben unverändert.
 
 ## Duplikate und Ausschnitte · Stufe 3
 
-Wähle „IINA Pro → Duplikate und Ausschnitte suchen …“ und einen oder mehrere Ordner. Die Suche berücksichtigt direkt enthaltene Videos und überspringt Unterordner und versteckte Dateien. Sie löscht nichts.
+Wähle „Tools → Duplikate und Ausschnitte suchen …“ und einen oder mehrere Ordner. Die Suche berücksichtigt direkt enthaltene Videos und überspringt Unterordner und versteckte Dateien. Sie löscht nichts.
 
 - „Identical file contents“ bedeutet, dass die Dateiinhalte übereinstimmen.
 - „Mögliche Übereinstimmung“ beruht auf einem Bildvergleich pro Sekunde. Die Liste zeigt beide Pfade, die geschätzte Länge und die Startzeiten. So kann auch ein kürzerer Ausschnitt mit anderer Auflösung oder Kompression auffallen. Eine direkte Gegenüberstellung mit zwei Playern steht noch aus.

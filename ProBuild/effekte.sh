@@ -1,7 +1,7 @@
 # Everything that is new in 1.5: the menu "IINA Pro" with Bild, Fenster and Clips. Part of engine.sh.
 E="$W/effekte"; rm -rf "$E"; mkdir -p "$E"
 fx() { local X_="${1##*.}"; mkdir -p "$E/$2"; cp "effekte/$1" "$E/$2/$2.$X_"; echo "$E/$2/$2.$X_"; }
-ROOT_='menu 1 of (last menu bar item of menu bar 1 whose name is "IINA Pro")'
+ROOT_='menu 1 of (last menu bar item of menu bar 1 whose name is "Tools")'
 magic() { ev "click menu item \"$2\" of menu 1 of menu item \"$1\" of $ROOT_"; sleep "${3:-1.5}"; }
 # The entries with a tick
 ticks() { lim 12 osascript -e "tell application \"System Events\" to tell process \"IINA Pro\"
