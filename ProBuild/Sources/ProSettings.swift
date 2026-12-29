@@ -146,9 +146,9 @@ enum ProDefaults {
 // MARK: - Page in the settings
 
 /// Everything in these pages is built from the same few pieces: a heading, a box with lines, and on each line a switch, a button or a slider.
-class ProPage: NSViewController, PreferenceWindowEmbeddable {
+class ProPrefPage: NSViewController, PreferenceWindowEmbeddable {
   enum Kind: Int, CaseIterable { case playback, bar, memory, folders, tools, images }
-  static let kinds: [ProPage] = [ProPlaybackPage(), ProBarPage(), ProMemoryPage(), ProFoldersPage(), ProToolsPage(), ProImagesPage()]
+  static let kinds: [ProPrefPage] = [ProPlaybackPage(), ProBarPage(), ProMemoryPage(), ProFoldersPage(), ProToolsPage(), ProImagesPage()]
 
   var name: String { "" }
   var sign: String { "gear" }
@@ -325,11 +325,11 @@ final class ProSlide: NSSlider {
 
 // MARK: Playback
 
-final class ProPlaybackPage: ProPage {
+final class ProPlaybackPage: ProPrefPage {
   override var name: String { "Playback" }
   override var sign: String { "play.fill" }
   override func build() {
-    let version = ProPage.label("", 12, .secondaryLabelColor)
+    let version = ProPrefPage.label("", 12, .secondaryLabelColor)
     always { version.stringValue = ProLinks.version ?? "" }
     box("Videos", [option(.wrap), row("Key for the A/B Loop", nil, [button("Change …") { ProSessions.shared.changeLoopKey() }])])
     box("Windows", [option(.adapt), option(.gap), option(.groups, nil, "⌘A plays or pauses all videos, ⌘\u{C4} starts all of them at 00:00")])
@@ -408,7 +408,7 @@ private final class ProSkinCard: NSView {
   }
 }
 
-final class ProBarPage: ProPage {
+final class ProBarPage: ProPrefPage {
   override var name: String { "Bar" }
   override var sign: String { "slider.horizontal.below.rectangle" }
   private var cards = [ProSkinCard](), dots = [ProSkin: NSButton](), slides = [ProSkin: ProSlide](), numbers = [ProSkin: NSTextField]()
@@ -419,13 +419,13 @@ final class ProBarPage: ProPage {
     for skin in ProSkin.allCases {
       let dot = NSButton(radioButtonWithTitle: skin.title, target: self, action: #selector(choose(_:)))
       dot.tag = skin.rawValue
-      let card = ProSkinCard(skin), number = ProPage.label("", 12, .secondaryLabelColor)
+      let card = ProSkinCard(skin), number = ProPrefPage.label("", 12, .secondaryLabelColor)
       number.font = .monospacedDigitSystemFont(ofSize: 12, weight: .regular)
       number.alignment = .right
       number.widthAnchor.constraint(equalToConstant: 42).isActive = true
       let slide = ProSlide { skin.opacity = CGFloat($0 / 100) }
       slide.setAccessibilityLabel("Opacity of \(skin.title)")
-      let line = NSStackView(views: [slide, number]), opacity = NSStackView(views: [ProPage.label("Opacity", 11, .secondaryLabelColor), line])
+      let line = NSStackView(views: [slide, number]), opacity = NSStackView(views: [ProPrefPage.label("Opacity", 11, .secondaryLabelColor), line])
       line.spacing = 6
       opacity.orientation = .vertical
       opacity.alignment = .leading
@@ -465,7 +465,7 @@ final class ProBarPage: ProPage {
 
 // MARK: Memory
 
-final class ProMemoryPage: ProPage {
+final class ProMemoryPage: ProPrefPage {
   override var name: String { "Memory" }
   override var sign: String { "clock.arrow.circlepath" }
   override func build() {
@@ -481,7 +481,7 @@ final class ProMemoryPage: ProPage {
 
 // MARK: Folders
 
-final class ProFoldersPage: ProPage {
+final class ProFoldersPage: ProPrefPage {
   override var name: String { "Folders" }
   override var sign: String { "folder.fill" }
   override func build() {
@@ -497,7 +497,7 @@ final class ProFoldersPage: ProPage {
 
 // MARK: Tools
 
-final class ProToolsPage: ProPage {
+final class ProToolsPage: ProPrefPage {
   override var name: String { "Tools" }
   override var sign: String { "wrench.and.screwdriver.fill" }
   override func build() {
@@ -510,10 +510,10 @@ final class ProToolsPage: ProPage {
 
 // MARK: Images
 
-final class ProImagesPage: ProPage {
+final class ProImagesPage: ProPrefPage {
   override var name: String { "Images" }
   override var sign: String { "photo.fill" }
-  private let state = ProPage.label("", 11, .secondaryLabelColor), space = ProPage.label("", 11, .secondaryLabelColor)
+  private let state = ProPrefPage.label("", 11, .secondaryLabelColor), space = ProPrefPage.label("", 11, .secondaryLabelColor)
   private lazy var opener = button("Open All Images with IINA Pro") { [weak self] in self?.takePictures() }
 
   override func build() {

@@ -250,7 +250,7 @@ index 46752d0..ecc3269 100644
    }
  
 diff --git a/iina/AppDelegate.swift b/iina/AppDelegate.swift
-index b391c1f..4ab4dae 100644
+index b391c1f..f5551a4 100644
 --- a/iina/AppDelegate.swift
 +++ b/iina/AppDelegate.swift
 @@ -1,3 +1,4 @@
@@ -281,11 +281,11 @@ index b391c1f..4ab4dae 100644
      }
 -    return PreferenceWindowController(viewControllers: list)
 +    // The pages of IINA Pro come first.
-+    return PreferenceWindowController(viewControllers: ProPage.kinds + list)
++    return PreferenceWindowController(viewControllers: ProPrefPage.kinds + list)
    }()
  
 +  /// Opens the settings at one of the own pages.
-+  func showProPage(_ page: ProPage.Kind) {
++  func showProPage(_ page: ProPrefPage.Kind) {
 +    preferenceWindowController.showWindow(self)
 +    preferenceWindowController.openPage(page.rawValue)
 +  }

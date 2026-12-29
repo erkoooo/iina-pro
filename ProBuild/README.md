@@ -1,4 +1,4 @@
-# IINA Pro 1.5.3
+# IINA Pro 1.6
 
 Basis: IINA 1.4.1 mit dem Patch `IINA-Pro.patch` und den Dateien in `Sources`. Gebaut wird von Hand über „Actions → IINA Pro“ oder beim Ändern von `bauen.txt` im Zweig `iina-pro-1.5`. Die Zweige älterer Fassungen bleiben unverändert.
 
@@ -6,7 +6,7 @@ Die Nummer steht nur in `build.sh`. Große Neuerungen: 1.3 → 1.4. Kleine Ände
 
 ## Bild, Fenster und Clips
 
-Alles steht im Menü „Tools“ und im Rechtsklick auf die Leiste. Jeder Eintrag hat einen Haken und lässt sich einzeln schalten. Die Datei selbst wird nie verändert. Effekte gehören zu einem Video: Das nächste fängt bei null an oder bekommt zurück, was bei ihm zuletzt an war.
+Die Effekte stehen einzeln oben im Menü „Video“, alles andere im Menü „Tools“ (`ProTools.swift`). Beides gibt es auch im Rechtsklick auf die Leiste. Welche Einträge in „Tools“ stehen und welche Tasten von IINA Pro gelten, wählt die Seite „Tools“ in den Einstellungen. Die Datei selbst wird nie verändert. Effekte gehören zu einem Video: Das nächste fängt bei null an oder bekommt zurück, was bei ihm zuletzt an war.
 
 **Picture**
 
@@ -15,7 +15,7 @@ Alles steht im Menü „Tools“ und im Rechtsklick auf die Leiste. Jeder Eintra
 - **3D View** schätzt bei einem angehaltenen Video oder einem Bild, was vorne und was hinten ist. Das Bild folgt dann ein wenig der Maus.
 - **Save as 4K** malt jedes Bild mit einem Netz neu (Real-ESRGAN, `ProFine.swift`, ab macOS 13). Dasselbe Netz arbeitet bei „Sharper 4K“, sobald das Video angehalten ist. Bei langen Videos fragt die App, ob es schneller ohne Netz gehen soll.
 - **Before – After** zieht eine Linie durch das Bild: links ohne Effekte, rechts mit.
-- „Save with Effects“ (Tools → Picture) speichert, was man sieht: Look, Smooth Playback, Follow, Zuschnitt, Spiegelung und Drehung. Ohne A und B das ganze Video. Bis 2560 Pixel als H.264, darüber als HEVC. ⌘E nimmt nie einen Effekt mit.
+- „Save with Effects“ (Menü „Video“) speichert, was man sieht: Look, Smooth Playback, Follow, Zuschnitt, Spiegelung und Drehung. Ohne A und B das ganze Video. Bis 2560 Pixel als H.264, darüber als HEVC. ⌘E nimmt nie einen Effekt mit.
 
 **Window**
 
@@ -29,35 +29,41 @@ Alles steht im Menü „Tools“ und im Rechtsklick auf die Leiste. Jeder Eintra
 - **On the Beat** wechselt Clips und Bilder aus der Galerie auf die Schläge eines Liedes.
 - **More Like This** zeigt in der Galerie zuerst, was dem aktuellen Clip ähnlich sieht. Verglichen wird nur auf diesem Mac.
 
-Mit gedrückter ⌥-Taste steht im Menü „Picture“ zusätzlich **Measurements …**: fünf Sekunden messen, wie viele Bilder gezeigt und gerechnet werden und wie lange der Grafikchip braucht.
+Mit gedrückter ⌥-Taste steht im Menü „Video“ statt „All Effects Off“ **Measurements …**: fünf Sekunden messen, wie viele Bilder gezeigt und gerechnet werden und wie lange der Grafikchip braucht.
 
 Drei trainierte Netze liegen in der App und arbeiten ohne Internet: Robust Video Matting (GPL 3.0) für das Hologramm, Depth Anything V2 Small in der Fassung von Apple (Apache 2.0) für den 3D-Blick und „realesr-general-wdn-x4v3“ von Real-ESRGAN (BSD 3-Clause, `netz/LICENSE-Real-ESRGAN.txt`) für 4K. Die ersten beiden lädt `build.sh` und vergleicht ihre Prüfsummen, das dritte liegt fertig umgewandelt in `netz` (`netz.py`). „Sharper 4K“ rechnet nach AMD FidelityFX Super Resolution 1.0 (MIT). Die Testvideos `gehen`, `frau` und `laden` in `effekte` und die Bilder in `lab/bilder` stammen aus den „sample-videos“ von Intel (CC BY 4.0), gekürzt.
 
-**Keep** (`ProKeep.swift`, `ProExact.swift`, `ProBoxes.swift`)
+**Keep und Delete** (`ProKeep.swift`, `ProExact.swift`, `ProBoxes.swift`)
 
-- K gedrückt halten, solange eine gute Szene läuft. Loslassen beendet sie. Beim nächsten Mal kommt eine Szene dazu, auch weiter vorne oder im nächsten Video. ⇧K setzt alles auf 0 zurück. Mehr gibt es nicht. Die Zeitleiste zeigt alles in Grün.
-- ⌘E klebt die Szenen in der Reihenfolge des Videos zusammen und legt „Name – Keep“ auf den Schreibtisch. Die Markierungen bleiben bis ⇧K. Wer nach der letzten Szene A und B setzt, speichert A/B.
+- **K** gedrückt halten, solange eine gute Szene läuft (grün). ⌘E klebt die Szenen in der Reihenfolge des Videos zusammen und legt „Name – Keep“ auf den Schreibtisch. ⌘K setzt auf 0 zurück.
+- **D** gedrückt halten, solange etwas läuft, das weg soll, zum Beispiel ein Intro (rot). ⌘E fragt einmal und nimmt diese Stücke aus dem laufenden Clip selbst heraus. Der alte Clip geht in den Papierkorb, der neue behält Namen, Tags, Prompt und Datum und spielt an derselben Stelle weiter. ⌘D setzt auf 0 zurück.
+- Beides zusammen geht nicht: Solange von dem einen etwas markiert ist, tut die andere Taste nichts. Mit → bei gehaltener Taste springt das Band mit.
+- Wer nach der letzten Szene A und B setzt, speichert A/B.
 - Keine Konvertierung: In MP4 und MOV werden die Bilder und Töne Byte für Byte kopiert. Vor einem Schnitt liegen die Bilder seit dem letzten Vollbild mit in der Datei, die Schnittliste (`elst`) blendet sie aus. Bei Keep wird ein Vollbild genommen, das höchstens drei Bilder entfernt ist, dann ist nichts versteckt. A und B sind immer genau.
-- MKV, WebM, TS und MP4 in vielen Stücken werden vorher in MP4 umgepackt, auch das ist nur Kopieren. Was MP4 nicht aufnimmt oder mehrere Töne hat, bleibt in seinem Format und beginnt am Vollbild davor.
+- MKV, WebM, TS und MP4 in vielen Stücken werden vorher in MP4 umgepackt, auch das ist nur Kopieren. Bei mehreren Sprachen bleibt die, die gerade läuft. Untertitel in der Datei gehen dabei verloren. Was MP4 nicht aufnimmt, bleibt in seinem Format und beginnt am Vollbild davor.
 
-**Quick Sort** (Tools → Quick Sort, `ProSort.swift`)
+**Leuchten statt Kästen** (`ProGlow.swift`)
+
+- Eine dünne Linie um das Bild leuchtet kurz auf: rot, wenn R den roten Tag gesetzt hat (zweimal, wenn er schon da war), weiß nach einem Screenshot mit S, grün nach ⌘E. Kommt keine Linie, hat es nicht geklappt. Eine Meldung gibt es nicht.
+
+**Quick Sort** (Tools → Sort with the Keys 1 to 9, `ProSort.swift`)
 
 - Eingeschaltet legt eine Zahl von 1 bis 9 das laufende Video in den Ordner, der für sie gewählt ist, und das nächste Video des alten Ordners spielt sofort. Ausgeschaltet tun die Zahlen nichts.
-- „Choose Folders …“ zeigt die neun Ordner. Ein Klick wählt einen, das Kreuz leert ihn. Oben steht, ob verschoben oder kopiert wird. Alles bleibt gespeichert, auch wenn ein Ordner später anders heißt.
+- „Quick Sort Folders …“ und die Seite „Folders“ in den Einstellungen zeigen die neun Ordner. Ein Klick wählt einen, das Kreuz leert ihn. Oben steht, ob verschoben oder kopiert wird. Alles bleibt gespeichert, auch wenn ein Ordner später anders heißt.
 - Nichts wird ersetzt: Gibt es den Namen schon, bekommt die Datei eine Zahl dahinter. ⌘Z holt das letzte Video zurück und spielt es. Für Bilder gilt dasselbe.
 
 **Sprache:** Die App ist auf jedem Mac englisch, `build.sh` nimmt alle anderen Sprachen heraus. Nur die Farben der Tags heißen so wie im Finder.
 
-**Skip Intro** (Tools → Skip Intro)
+**Leisten** (`ProBar.swift`, `ProQuick.swift`)
 
-- Ein Video, das mit Schwarz, einem Logo oder einer Schrifttafel anfängt, beginnt gleich dahinter. Die Datei bleibt, wie sie ist, und wer an den Anfang zurückgeht, sieht alles.
-- Gesucht wird nur am Anfang, höchstens 45 Sekunden weit, und nur in Videos ab 12 Sekunden (`ProIntro.swift`). Ein Bild zählt als Tafel, wenn mindestens 60 % davon genau eine Farbe haben. Vision liest, ob dort Schrift steht, und schaut, ob ein Mensch zu sehen ist: dann ist es kein Intro.
-- Vorspänne aus Filmbildern erkennt die App daran, dass ein anderes Video der Liste genauso anfängt, dort nach demselben Schnitt etwas anderes kommt und irgendwo Schrift steht.
-- **Taste I** gleich nach einem Intro: Die App lernt es. Von da an beginnt jedes Video dahinter, das genauso anfängt, egal in welchem Ordner, in welcher Größe oder mit welchem Namen. Der Schnitt kurz vor dem Tastendruck zählt. „This Is Not an Intro“ nimmt das zurück.
-- Von selbst lernt sie auch: Von jedem geöffneten Video merkt sie sich den Anfang als winzige Bilder (16 × 9 Punkte, `ProOpenings.swift`). Fängt ein anderes später genauso an und geht nach einem Schnitt anders weiter, ist das gemeinsame Stück ein Intro. Dafür muss dort Schrift stehen oder ein drittes Video genauso anfangen.
-- Diese Anfänge liegen verschlüsselt nur auf diesem Mac, höchstens 800, und „Delete Saved File Data …“ löscht sie. Ist „Remember Settings of Each File“ aus, werden nur gelernte Intros gemerkt.
-- Läuft ein Video in der Schleife, beginnt auch jede weitere Runde gleich hinter dem Intro.
-- Im Zweifel beginnt das Video bei 0. Eine gemerkte Stelle und A/B haben Vorrang.
+- IINA Original, IINA Pro Light, IINA Pro Dark und Original QuickTime. Jede hat in den Einstellungen („Bar“) eine eigene Deckkraft von 0 bis 100 %.
+- „Original QuickTime“ ist selbst gezeichnet, mit dem Glas und den Symbolen von macOS. Sie liegt auf dem Bild, kommt nur mit der Maus an ihrem Platz und lässt sich verschieben.
+
+**Maus**
+
+- Das Mausrad über dem Video macht das Fenster größer und kleiner. Umstellen lässt sich das unter „Control“.
+- Die Titelleiste kommt nur mit der Maus nahe am oberen Rand. Die Knöpfe Finder, Tags, Move, Copy und Trash kommen genau dann, wenn die Maus auf ihnen steht. In schmalen Fenstern sind es Zeichen statt Wörter.
+- Im Vollbild kommt nie das Dock.
 
 **Links**
 
@@ -209,7 +215,7 @@ Prompt-Kasten aus 1.1 (alte Einträge werden beim ersten Start gelöscht), Stand
 - Für den Papierkorb prüft der Code unter anderem Fokus, Dialoge, Textfelder, Datei-Identität, Wiederholung und laufende Dateiaktionen. Der bisherige Befehl zum endgültigen Löschen der aktuellen Videodatei wird ebenfalls zum Papierkorb umgeleitet.
 - Rückgängig über das Fenster und bis zu 20 wiederherstellbare Einträge im Dateimenü während eines App-Laufs, sofern macOS die nötigen Dateiinformationen liefert. Zielname und Ursprungsordner werden geprüft. Diese Zahl bezieht sich auf die Rückholfunktion, nicht auf die Größe des Mac-Papierkorbs.
 
-## Alle 19 Schalter unter Tools → Settings
+## Alle 18 Schalter in den Einstellungen
 
 | Einstellung | Vorgabe |
 |---|---|
@@ -231,7 +237,6 @@ Prompt-Kasten aus 1.1 (alte Einträge werden beim ersten Start gelöscht), Stand
 | Keep the Window Diagonal for the Next Video | Ein |
 | Hide the File Bar | Aus |
 | Save the Order in Named Sessions | Ein |
-| Skip Intro | Ein |
 
 ## Einfache Galerie · Modus B
 
