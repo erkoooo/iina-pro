@@ -89,6 +89,7 @@ gross r1890x1070 1890 1070 1700 962 10 700 30 6
 L
   echo "-- der Zuschnitt gehört nur zu diesem Video"
   A=$(film r1890x1070 liste-1); B=$(film r1080x1920 liste-2); mark; open -a "$APP" "$A" "$B"; sleep 4; size 945 535; video_ Crop 1:1; exact "erstes Video" "$A" 1890 1070 410 410 0 0; key 124 "command down" 2.5; exact "nächstes Video ist ganz" "$B" 1080 1920 0 0 0 0
+  [ "${WW}x$HH" = 371x660 ] || since | grep -iE "Setting window frame|File started|File loaded|Apple plays|mpv plays|crop|vf |Run command|Resized|full screen" | cut -c1-170 | tail -30
   key 123 "command down" 2.5; main_; echo "zurück beim ersten: Fenster ${WW}x$HH"; shot neu-liste-zurueck 700; sleep 4; exact "beim ersten ist der Zuschnitt noch da" "$A" 1890 1070 410 410 0 0; type_ w "command down" 1
   opened "$(film mini neues)"; exact "neu geöffnetes Video ist ganz" "$R/neues/neues.mp4" 320 180 0 0 0 0; type_ w "command down" 1
   echo "-- nach dem Beenden"
@@ -192,9 +193,11 @@ neu_last() {
 tagged() { xattr -px com.apple.metadata:_kMDItemUserTags "$1" 2>/dev/null | xxd -r -p | plutil -convert json -o - - 2>/dev/null; }
 neu_tags() {
   echo "== Neu: Tags"
-  local C PX PY PW PH; C="$(new lang.mp4 tags.mp4)"; opened "$C"; place 500 200 640 360; box tags >/dev/null; key 49 "" 0.4; t click $((X+300)) $((Y+200)); sleep 0.5; t move $((X+WW-120)) $((Y+30)); sleep 0.8
+  local C PX PY PW PH; C="$(new lang.mp4 tags.mp4)"; opened "$C"; place 500 200 640 360; box tags >/dev/null; key 49 "" 0.4; t move $((X+WW-60)) $((Y+52)); sleep 0.8
+  # The mouse goes to the button like a hand would.
+  strip_() { local P; P=$(lim 12 osascript -e 'tell application "System Events" to tell process "IINA Pro" to get {position, size} of (first button of window 1 whose name is "'"$1"'")' 2>&1 | tr -d ' '); IFS=, read -r BX BY BW BH <<< "$P"; echo "Knopf $1: $P"; t move $((BX+BW/2)) $((BY+BH/2)); sleep 0.5; t click $((BX+BW/2)) $((BY+BH/2)); }
   list_() { read -r PX PY PW PH _ <<< "$(t win | awk '$3==252{print;exit}')"; }
-  ev 'click (first button of window 1 whose name is "Tags")'; sleep 1.5; list_; echo "Liste: $PX $PY $PW x $PH"; shot tags-1 1100
+  strip_ Tags; sleep 1.5; list_; echo "Liste: $PX $PY $PW x $PH"; shot tags-1 1100
   [ -n "$PX" ] && good "die Liste ist da" || bad "keine Liste"
   t click $((PX+90)) $((PY+22)); sleep 0.5; echo "Datei: $(tagged "$C")"; want "erste Zeile ist die rote Farbe" "$(tagged "$C" | grep -c '\\n6')" 1
   t click $((PX+90)) $((PY+22+29*3)); sleep 0.5; want "zwei Tags" "$(tagged "$C" | grep -o 'n[0-9]"' | tr '\n' ' ')" 'n6" n2" '
@@ -474,7 +477,7 @@ neu_einst() {
 }
 neu_menue() {
   echo "== Neu: Menüs"; opened "$(new lang.mp4 menue.mp4)"; place 100 400 480 270; ev 'get name of every menu item of menu 1 of menu bar item "Video" of menu bar 1'; ev 'click menu bar item "Video" of menu bar 1'; sleep 1; shot menue-video 1100; key 53 "" 0.6; ev 'click (last menu bar item of menu bar 1 whose name is "Tools")'; sleep 1; shot menue-tools 1200; key 53 "" 0.6
-  look_ "Digicam Look" 2; shot menue-digicam 700; look_ "All Effects Off" 1.5; ev 'click menu item "Rename …" of menu 1 of (last menu bar item of menu bar 1 whose name is "Tools")'; sleep 1.2; shot menue-name 700; key 53 "" 0.6; ev 'click menu item "Two Columns" of menu 1 of menu item "Arrange Windows" of menu 1 of (last menu bar item of menu bar 1 whose name is "Tools")'; sleep 1.2; main_; echo "angeordnet: $X $Y $WW $HH"; type_ L "command down, shift down" 0.3; place 100 200 640 360; main_; type_ a "command down" 0.6; A=$(nr); sleep 0.6; want "⌘A hält an" "$(nr)" "$A"; type_ a "command down" 0.8; B=$(nr); [ "$B" != "$A" ] && good "⌘A spielt weiter ($A, $B)" || bad "⌘A: $A $B"; ev 'get value of attribute "AXMenuItemCmdChar" of menu item "Select All" of menu 1 of menu bar item "Edit" of menu bar 1'; leer; fresh
+  look_ "Digicam Look" 2; shot menue-digicam 700; look_ "All Effects Off" 1.5; ev 'click menu item "Rename …" of menu 1 of (last menu bar item of menu bar 1 whose name is "Tools")'; sleep 1.2; shot menue-name 700; key 53 "" 0.6; leer; opened "$(new lang.mp4 menue2.mp4)"; ev 'click menu item "Two Columns" of menu 1 of menu item "Arrange Windows" of menu 1 of (last menu bar item of menu bar 1 whose name is "Tools")'; sleep 1.2; main_; echo "angeordnet: $X $Y $WW $HH"; type_ L "command down, shift down" 0.3; place 100 200 640 360; main_; type_ a "command down" 0.6; A=$(nr); sleep 0.6; want "⌘A hält an" "$(nr)" "$A"; type_ a "command down" 0.8; B=$(nr); [ "$B" != "$A" ] && good "⌘A spielt weiter ($A, $B)" || bad "⌘A: $A $B"; ev 'get value of attribute "AXMenuItemCmdChar" of menu item "Select All" of menu 1 of menu bar item "Edit" of menu bar 1'; leer; fresh
 }
 # The Dock stays away in full screen.
 neu_dock() {

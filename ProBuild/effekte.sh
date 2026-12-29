@@ -5,9 +5,9 @@ ROOT_='menu 1 of (last menu bar item of menu bar 1 whose name is "Tools")'
 VIDEO_='menu 1 of menu bar item "Video" of menu bar 1'
 magic() { local M="$ROOT_"; [ "$1" = Picture ] && M="$VIDEO_"; ev "click menu item \"$2\" of $M"; sleep "${3:-1.5}"; }
 # The entries with a tick
-ticks() { lim 12 osascript -e "tell application \"System Events\" to tell process \"IINA Pro\"
+ticks() { local M="$ROOT_"; [ "$1" = Picture ] && M="$VIDEO_"; lim 12 osascript -e "tell application \"System Events\" to tell process \"IINA Pro\"
 set L to {}
-repeat with m in menu items of $VIDEO_
+repeat with m in menu items of $M
 if value of attribute \"AXMenuItemMarkChar\" of m is not missing value then set end of L to name of m
 end repeat
 return L
