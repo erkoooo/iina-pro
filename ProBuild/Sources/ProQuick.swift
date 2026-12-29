@@ -183,7 +183,7 @@ private final class ProQuickFace: NSView {
   override func draw(_ dirtyRect: NSRect) {
     let s = state
     func light(_ part: Part) -> CGFloat { pressed == part ? 1 : 0.8 }
-    sign(s.muted || s.silent ? "speaker.slash.fill" : "speaker.wave.3.fill", NSPoint(x: 27, y: top), 12.6, pressed == .speaker ? 0.8 : 0.52)
+    sign(s.muted || s.silent ? "speaker.slash.fill" : "speaker.wave.3.fill", NSPoint(x: 26.5, y: top), 11.4, pressed == .speaker ? 0.8 : 0.52)
     track(sound, s.muted ? 0 : s.volume)
     drop(sound, s.muted ? 0 : s.volume)
     sign("backward.end.alt.fill", NSPoint(x: 188, y: top), 13.3, light(.previous))

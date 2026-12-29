@@ -202,7 +202,7 @@ class ProPrefPage: NSViewController, PreferenceWindowEmbeddable {
     frame.cornerRadius = 10
     frame.borderWidth = 0.5
     frame.borderColor = .separatorColor
-    frame.fillColor = NSColor(name: nil) { $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? NSColor(white: 1, alpha: 0.045) : NSColor(white: 1, alpha: 0.75) }
+    frame.fillColor = NSColor(name: nil) { $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? NSColor(white: 1, alpha: 0.045) : NSColor(white: 0, alpha: 0.022) }
     frame.contentViewMargins = .zero
     frame.titlePosition = .noTitle
     lines.orientation = .vertical
@@ -329,9 +329,13 @@ final class ProPlaybackPage: ProPrefPage {
   override var name: String { "Playback" }
   override var sign: String { "play.fill" }
   override func build() {
-    let version = ProPrefPage.label("", 12, .secondaryLabelColor)
-    always { version.stringValue = ProLinks.version ?? "" }
-    box("Videos", [option(.wrap), row("Key for the A/B Loop", nil, [button("Change …") { ProSessions.shared.changeLoopKey() }])])
+    let version = ProPrefPage.label("", 12, .secondaryLabelColor), letter = ProPrefPage.label("", 12, .secondaryLabelColor)
+    func write() {
+      version.stringValue = ProLinks.version ?? ""
+      letter.stringValue = (UserDefaults.standard.string(forKey: "ProLoopKey") ?? "l").uppercased()
+    }
+    always { write() }
+    box("Videos", [option(.wrap), row("Key for the A/B Loop", nil, [letter, button("Change …") { ProSessions.shared.changeLoopKey(); write() }])])
     box("Windows", [option(.adapt), option(.gap), option(.groups, nil, "⌘A plays or pauses all videos, ⌘\u{C4} starts all of them at 00:00")])
     box("Links", [row("yt-dlp", "Plays videos from copied addresses", [version, button("Update Now") { ProSessions.shared.renewLinks() }])])
   }
@@ -430,12 +434,14 @@ final class ProBarPage: ProPrefPage {
       opacity.orientation = .vertical
       opacity.alignment = .leading
       opacity.spacing = 3
-      let row = NSStackView(views: [dot, card, opacity])
+      let rest = NSView(), row = NSStackView(views: [dot, card, rest, opacity])
       row.spacing = 14
       row.alignment = .centerY
       row.distribution = .fill
       row.edgeInsets = NSEdgeInsets(top: 9, left: 14, bottom: 9, right: 14)
-      dot.setContentHuggingPriority(.defaultLow, for: .horizontal)
+      dot.widthAnchor.constraint(equalToConstant: 152).isActive = true
+      rest.setContentHuggingPriority(.init(1), for: .horizontal)
+      opacity.setHuggingPriority(.required, for: .horizontal)
       cards.append(card)
       (dots[skin], slides[skin], numbers[skin]) = (dot, slide, number)
       rows.append(row)

@@ -152,6 +152,8 @@ final class ProToolMenu: NSObject, NSMenuDelegate {
 
   // Keys that work in another way are only written behind the entry while the menu is open, otherwise they would work twice.
   func menuWillOpen(_ menu: NSMenu) {
+    // AppKit writes a shortcut only behind the first entry that has it, and ⌘A also selects all text.
+    if let edit = Self.selectAll(NSApp.mainMenu), !edit.keyEquivalent.isEmpty, ProTool.playAll.key != nil { edit.keyEquivalent = "" }
     for (tool, row) in Self.rows {
       if let key = tool.key, key.told { (row.keyEquivalent, row.keyEquivalentModifierMask) = (key.letter, key.flags) }
       if row.submenu != nil, let look = (row as? ProMenuItem)?.look { row.state = look().on ? .on : .off }
@@ -159,6 +161,14 @@ final class ProToolMenu: NSObject, NSMenuDelegate {
   }
   func menuDidClose(_ menu: NSMenu) {
     for (tool, row) in Self.rows where tool.key?.told ?? true { row.keyEquivalent = "" }
+    Self.selectAll(NSApp.mainMenu)?.keyEquivalent = "a"
+  }
+  private static func selectAll(_ menu: NSMenu?) -> NSMenuItem? {
+    for item in menu?.items ?? [] {
+      if item.action == #selector(NSResponder.selectAll(_:)) { return item }
+      if let found = selectAll(item.submenu) { return found }
+    }
+    return nil
   }
 }
 
