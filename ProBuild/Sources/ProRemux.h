@@ -13,7 +13,7 @@ extern "C" {
 int pro_remux(const char *source, const char *target, int sound, int again, double seconds, int (*tick)(void *, double), void *context);
 
 /// The same, but every kind of picture and sound is copied as it is. What the new container doesn't take is an error.
-int pro_copy(const char *source, const char *target, int (*tick)(void *, double), void *context);
+int pro_copy(const char *source, const char *target, int sound, int (*tick)(void *, double), void *context);
 
 /// How many sounds a film has, or a negative number if it is none.
 int pro_sounds(const char *source);
@@ -21,10 +21,6 @@ int pro_sounds(const char *source);
 /// The very last picture of a film that macOS can't read, as red, green, blue and one empty byte per point, already in its right shape.
 /// `pixels` belongs to the caller, who gives it back with free(). Returns 0, or a negative number of FFmpeg.
 int pro_last_picture(const char *source, unsigned char **pixels, int *width, int *height);
-
-/// Hands over the first pictures of such a film one after the other, small: blue, green, red and one empty byte per point, `width` x `height`.
-/// The time begins at 0. `use` answers 0 when it has seen enough.
-int pro_first_pictures(const char *source, double seconds, int width, int height, int (*use)(void *who, const unsigned char *pixels, int row, double time), void *who);
 
 /// Copies parts of a film or a sound into a new file of the same kind, one after the other. Nothing is encoded.
 /// `parts` holds the beginning and the end of each one in seconds, in the order of the film. Pictures begin with a full one at or before the wanted place.

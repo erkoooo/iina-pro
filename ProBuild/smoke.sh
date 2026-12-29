@@ -45,8 +45,8 @@ check() {
   echo "FEHLER: App hängt bei $1: $(cat /tmp/menus)"; where_
   pkill -9 -x "IINA Pro"; sleep 2
 }
-pro() { ev "click menu item \"$1\" of menu 1 of (last menu bar item of menu bar 1 whose name is \"IINA Pro\")"; sleep 1; }
-skin() { ev "click menu item \"$1\" of menu 1 of menu item \"Bar\" of menu 1 of (last menu bar item of menu bar 1 whose name is \"IINA Pro\")"; sleep 1; }
+pro() { ev "click menu item \"$1\" of menu 1 of (last menu bar item of menu bar 1 whose name is \"Tools\")"; sleep 1; }
+skin() { ev "click menu item \"$1\" of menu 1 of menu item \"Bar\" of menu 1 of (last menu bar item of menu bar 1 whose name is \"Tools\")"; sleep 1; }
 place() { ev "set size of window 1 to {$3, $4}"; ev "set position of window 1 to {$1, $2}"; sleep 1; }
 home() { t move 30 500; sleep 1; }
 fresh() { quit_; pkill -9 -x "IINA Pro" && sleep 1; }

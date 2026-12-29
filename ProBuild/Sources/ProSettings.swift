@@ -2,7 +2,7 @@
 //  ProSettings.swift
 //  IINA Pro
 //
-//  The own settings page, and everything of IINA that IINA Pro leaves out.
+//  The own pages in the settings, and everything of IINA that IINA Pro leaves out.
 //
 
 import Cocoa
@@ -21,7 +21,28 @@ enum ProTrim {
       || words.contains { $0 == "sub" || $0 == "sid" || $0.hasPrefix("sub-") || $0.hasPrefix("secondary-s") }
   }
 
+  /// Keys that nobody needs here. Only with the job that IINA gave them, somebody may have put something else on them.
+  static func dropped(_ key: String, _ action: String) -> Bool {
+    let words = action.lowercased().split(separator: " ").map(String.init), one = words.first ?? "", two = words.count > 1 ? words[1] : ""
+    if two == "audio-delay" { return ["add", "set"].contains(one) && "()_".contains(where: { key.hasSuffix(String($0)) }) }
+    switch key {
+    case "q", "Q": return one.hasPrefix("quit")
+    case "p", "P": return one == "cycle" && two == "pause"
+    case "E": return one == "cycle" && two == "edition"
+    default: break
+    }
+    if one == "cycle", two == "video", key.contains("Meta") { return true }
+    if one == "seek", ["600", "-600", "+600"].contains(two) { return key.contains("PG") }
+    return one == "multiply" && two == "speed" && key.contains("Alt+") && key.contains("Meta+")
+  }
+
   static func preferences() {
+    let d = UserDefaults.standard
+    // The wheel changes the size of the window from now on. Who wants something else can choose it in the settings again.
+    if !d.bool(forKey: "ProWheelIsSize") {
+      d.set(true, forKey: "ProWheelIsSize")
+      d.set(Preference.ScrollAction.windowSize.rawValue, forKey: Preference.Key.verticalScrollAction.rawValue)
+    }
     let off: [Preference.Key] = [.recordPlaybackHistory, .recordRecentFiles, .trackAllFilesInRecentOpenMenu, .enableThumbnailPreview,
                                  .autoSwitchToMusicMode, .playlistShowMetadataInMusicMode, .autoSearchOnlineSub, .receiveBetaUpdate, .iinaEnablePluginSystem]
     off.forEach { UserDefaults.standard.set(false, forKey: $0.rawValue) }
@@ -36,6 +57,10 @@ enum ProTrim {
     DispatchQueue.global(qos: .utility).async {
       let fm = FileManager.default
       try? fm.removeItem(at: history)
+      // What older versions had learned about intros.
+      if let id = Bundle.main.bundleIdentifier {
+        try? fm.removeItem(at: fm.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent(id).appendingPathComponent("openings"))
+      }
       for file in (try? fm.contentsOfDirectory(at: thumbs, includingPropertiesForKeys: nil)) ?? [] { try? fm.removeItem(at: file) }
     }
   }
@@ -50,6 +75,7 @@ enum ProTrim {
         let action = item.action.map { NSStringFromSelector($0) } ?? ""
         let recent = item.submenu?.items.contains { $0.action.map { NSStringFromSelector($0) } == "clearRecentDocuments:" } ?? false
         if recent || ["showHistoryWindow:", "checkForUpdates:", "showHighlights:"].contains(action) { hide(item) }
+        if ["showVideoFilterWindow:", "showAudioFilterWindow:", "showLogWindow:"].contains(action) { item.keyEquivalent = "" }
         if let sub = item.submenu { walk(sub) }
       }
     }
@@ -119,17 +145,208 @@ enum ProDefaults {
 
 // MARK: - Page in the settings
 
+/// Everything in these pages is built from the same few pieces: a heading, a box with lines, and on each line a switch, a button or a slider.
+class ProPage: NSViewController, PreferenceWindowEmbeddable {
+  enum Kind: Int, CaseIterable { case playback, bar, memory, folders, tools, images }
+  static let kinds: [ProPage] = [ProPlaybackPage(), ProBarPage(), ProMemoryPage(), ProFoldersPage(), ProToolsPage(), ProImagesPage()]
+
+  var name: String { "" }
+  var sign: String { "gear" }
+  var preferenceTabTitle: String { name }
+  var preferenceTabImage: NSImage {
+    let image = NSImage(systemSymbolName: sign, accessibilityDescription: nil) ?? NSImage()
+    return image.withSymbolConfiguration(.init(pointSize: 18, weight: .bold)) ?? image
+  }
+
+  private let stack = NSStackView()
+  private var updates = [() -> Void]()
+
+  init() { super.init(nibName: nil, bundle: nil) }
+  required init?(coder: NSCoder) { return nil }
+
+  override func loadView() {
+    stack.orientation = .vertical
+    stack.alignment = .leading
+    stack.spacing = 8
+    stack.edgeInsets = NSEdgeInsets(top: 0, left: 0, bottom: 20, right: 0)
+    stack.translatesAutoresizingMaskIntoConstraints = false
+    view = stack
+    build()
+  }
+  func build() {}
+
+  override func viewWillAppear() {
+    super.viewWillAppear()
+    refresh()
+  }
+  func refresh() { updates.forEach { $0() } }
+
+  // MARK: Pieces
+
+  static func label(_ text: String, _ size: CGFloat = 13, _ color: NSColor = .labelColor, bold: Bool = false) -> NSTextField {
+    let l = NSTextField(wrappingLabelWithString: text)
+    l.font = bold ? .boldSystemFont(ofSize: size) : .systemFont(ofSize: size)
+    l.textColor = color
+    l.isSelectable = false
+    l.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+    return l
+  }
+
+  /// A heading and below it a box with these lines.
+  func box(_ title: String, _ rows: [NSView], note: String? = nil) {
+    let head = Self.label(title, 13, .labelColor, bold: true)
+    if let last = stack.arrangedSubviews.last { stack.setCustomSpacing(20, after: last) }
+    stack.addArrangedSubview(head)
+    let frame = NSBox(), lines = NSStackView()
+    frame.boxType = .custom
+    frame.cornerRadius = 10
+    frame.borderWidth = 0.5
+    frame.borderColor = .separatorColor
+    frame.fillColor = NSColor(name: nil) { $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? NSColor(white: 1, alpha: 0.045) : NSColor(white: 1, alpha: 0.75) }
+    frame.contentViewMargins = .zero
+    frame.titlePosition = .noTitle
+    lines.orientation = .vertical
+    lines.alignment = .leading
+    lines.spacing = 0
+    for (i, row) in rows.enumerated() {
+      if i > 0 {
+        let line = NSBox()
+        line.boxType = .custom
+        line.borderWidth = 0
+        line.fillColor = .separatorColor
+        lines.addArrangedSubview(line)
+        line.heightAnchor.constraint(equalToConstant: 0.5).isActive = true
+        line.leadingAnchor.constraint(equalTo: lines.leadingAnchor, constant: 14).isActive = true
+        line.trailingAnchor.constraint(equalTo: lines.trailingAnchor).isActive = true
+      }
+      lines.addArrangedSubview(row)
+      row.widthAnchor.constraint(equalTo: lines.widthAnchor).isActive = true
+    }
+    lines.translatesAutoresizingMaskIntoConstraints = false
+    frame.contentView?.addSubview(lines)
+    if let inner = frame.contentView {
+      NSLayoutConstraint.activate([lines.leadingAnchor.constraint(equalTo: inner.leadingAnchor), lines.trailingAnchor.constraint(equalTo: inner.trailingAnchor),
+                                   lines.topAnchor.constraint(equalTo: inner.topAnchor), lines.bottomAnchor.constraint(equalTo: inner.bottomAnchor)])
+    }
+    stack.addArrangedSubview(frame)
+    frame.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
+    if let note = note {
+      let small = Self.label(note, 11, .secondaryLabelColor)
+      stack.addArrangedSubview(small)
+      small.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -8).isActive = true
+    }
+  }
+
+  /// A line: the words on the left, whatever belongs to them on the right.
+  func row(_ title: String, _ note: String? = nil, _ controls: [NSView] = []) -> NSView {
+    let words = NSStackView(views: [Self.label(title)])
+    words.orientation = .vertical
+    words.alignment = .leading
+    words.spacing = 2
+    if let note = note { words.addArrangedSubview(Self.label(note, 11, .secondaryLabelColor)) }
+    let line = NSStackView(views: [words] + controls)
+    line.orientation = .horizontal
+    line.alignment = .centerY
+    line.distribution = .fill
+    line.spacing = 10
+    line.edgeInsets = NSEdgeInsets(top: 8, left: 14, bottom: 8, right: 14)
+    words.setContentHuggingPriority(.defaultLow, for: .horizontal)
+    words.setHuggingPriority(.defaultLow, for: .horizontal)
+    controls.forEach { $0.setContentHuggingPriority(.required, for: .horizontal); $0.setContentCompressionResistancePriority(.required, for: .horizontal) }
+    line.heightAnchor.constraint(greaterThanOrEqualToConstant: 38).isActive = true
+    return line
+  }
+
+  func toggle(_ title: String, _ note: String? = nil, key: String? = nil, _ get: @escaping () -> Bool, _ set: @escaping (Bool) -> Void) -> NSView {
+    let button = ProSwitch(set)
+    button.setAccessibilityLabel(title)
+    updates.append { [weak button] in button?.state = get() ? .on : .off }
+    var parts = [NSView]()
+    if let key = key {
+      let l = Self.label(key, 12, .secondaryLabelColor)
+      l.alignment = .right
+      parts.append(l)
+    }
+    return row(title, note, parts + [button])
+  }
+
+  func option(_ option: ProOption, _ title: String? = nil, _ note: String? = nil) -> NSView {
+    toggle(title ?? option.title, note, { option.enabled }) { ProSessions.shared.set(option, $0) }
+  }
+
+  func button(_ title: String, _ work: @escaping () -> Void) -> ProPress { ProPress(title, work) }
+
+  /// Runs each time the page comes up.
+  func always(_ work: @escaping () -> Void) { updates.append(work) }
+}
+
+final class ProSwitch: NSSwitch {
+  private let work: (Bool) -> Void
+  init(_ work: @escaping (Bool) -> Void) {
+    self.work = work
+    super.init(frame: .zero)
+    controlSize = .small
+    target = self
+    action = #selector(turn)
+  }
+  required init?(coder: NSCoder) { return nil }
+  @objc private func turn() { work(state == .on) }
+}
+
+final class ProPress: NSButton {
+  private let work: () -> Void
+  init(_ title: String, _ work: @escaping () -> Void) {
+    self.work = work
+    super.init(frame: .zero)
+    self.title = title
+    bezelStyle = .rounded
+    target = self
+    action = #selector(press)
+  }
+  required init?(coder: NSCoder) { return nil }
+  @objc private func press() { work() }
+}
+
+final class ProSlide: NSSlider {
+  private let work: (Double) -> Void
+  init(_ work: @escaping (Double) -> Void) {
+    self.work = work
+    super.init(frame: .zero)
+    minValue = 0
+    maxValue = 100
+    isContinuous = true
+    target = self
+    action = #selector(slide)
+    widthAnchor.constraint(equalToConstant: 150).isActive = true
+  }
+  required init?(coder: NSCoder) { return nil }
+  @objc private func slide() { work(doubleValue) }
+}
+
+// MARK: Playback
+
+final class ProPlaybackPage: ProPage {
+  override var name: String { "Playback" }
+  override var sign: String { "play.fill" }
+  override func build() {
+    let version = ProPage.label("", 12, .secondaryLabelColor)
+    always { version.stringValue = ProLinks.version ?? "" }
+    box("Videos", [option(.wrap), row("Key for the A/B Loop", nil, [button("Change …") { ProSessions.shared.changeLoopKey() }])])
+    box("Windows", [option(.adapt), option(.gap), option(.groups, nil, "⌘A plays or pauses all videos, ⌘\u{C4} starts all of them at 00:00")])
+    box("Links", [row("yt-dlp", "Plays videos from copied addresses", [version, button("Update Now") { ProSessions.shared.renewLinks() }])])
+  }
+}
+
+// MARK: Bar
+
 private final class ProSkinCard: NSView {
   let skin: ProSkin
-  private var over = false
-  private var area: NSTrackingArea?
-
   init(_ skin: ProSkin) {
     self.skin = skin
-    super.init(frame: NSRect(x: 0, y: 0, width: 150, height: 122))
+    super.init(frame: NSRect(x: 0, y: 0, width: 128, height: 76))
     translatesAutoresizingMaskIntoConstraints = false
-    widthAnchor.constraint(equalToConstant: 150).isActive = true
-    heightAnchor.constraint(equalToConstant: 122).isActive = true
+    widthAnchor.constraint(equalToConstant: 128).isActive = true
+    heightAnchor.constraint(equalToConstant: 76).isActive = true
     setAccessibilityElement(true)
     setAccessibilityRole(.button)
     setAccessibilityLabel(skin.title)
@@ -137,106 +354,183 @@ private final class ProSkinCard: NSView {
   required init?(coder: NSCoder) { return nil }
   override var isFlipped: Bool { true }
   override func accessibilityPerformPress() -> Bool { ProSkin.current = skin; return true }
-  override func updateTrackingAreas() {
-    super.updateTrackingAreas()
-    if let old = area { removeTrackingArea(old) }
-    let next = NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: self, userInfo: nil)
-    addTrackingArea(next)
-    area = next
-  }
-  override func mouseEntered(with event: NSEvent) { over = true; needsDisplay = true }
-  override func mouseExited(with event: NSEvent) { over = false; needsDisplay = true }
   override func mouseDown(with event: NSEvent) {}
   override func mouseUp(with event: NSEvent) { if bounds.contains(convert(event.locationInWindow, from: nil)) { ProSkin.current = skin } }
 
   override func draw(_ dirtyRect: NSRect) {
-    let box = NSRect(x: 2, y: 2, width: bounds.width - 4, height: 92), shape = NSBezierPath(roundedRect: box, xRadius: 10, yRadius: 10)
+    let box = bounds.insetBy(dx: 2, dy: 2), shape = NSBezierPath(roundedRect: box, xRadius: 8, yRadius: 8)
     NSColor(pro: 0x0B0E1C).setFill()
     shape.fill()
-    let film = NSRect(x: 14, y: 12, width: bounds.width - 28, height: 56), picture = NSBezierPath(roundedRect: film, xRadius: 4, yRadius: 4)
-    ProGlass.gradient([(NSColor(pro: 0x5C6FA8), 0), (NSColor(pro: 0xC98F7B), 0.65), (NSColor(pro: 0x3D3350), 1)], picture, 90)
-    func line(_ r: NSRect, _ colors: [NSColor]) {
+    let below = skin == .light || skin == .dark, film = NSRect(x: 9, y: 8, width: bounds.width - 18, height: below ? 43 : 60)
+    ProGlass.gradient([(NSColor(pro: 0x5C6FA8), 0), (NSColor(pro: 0xC98F7B), 0.65), (NSColor(pro: 0x3D3350), 1)], NSBezierPath(roundedRect: film, xRadius: 4, yRadius: 4), 90)
+    func line(_ r: NSRect, _ colors: [NSColor], _ part: CGFloat = 0.45) {
       NSColor(white: 1, alpha: 0.25).setFill()
-      NSBezierPath(roundedRect: r, xRadius: 1, yRadius: 1).fill()
-      NSGradient(colors: colors)?.draw(in: NSBezierPath(roundedRect: NSRect(x: r.minX, y: r.minY, width: r.width * 0.45, height: r.height), xRadius: 1, yRadius: 1), angle: 0)
+      NSBezierPath(roundedRect: r, xRadius: r.height / 2, yRadius: r.height / 2).fill()
+      NSGradient(colors: colors)?.draw(in: NSBezierPath(roundedRect: NSRect(x: r.minX, y: r.minY, width: r.width * part, height: r.height), xRadius: r.height / 2, yRadius: r.height / 2), angle: 0)
     }
-    if skin == .original {
-      let bar = NSRect(x: film.midX - 38, y: film.maxY - 24, width: 76, height: 18)
-      NSColor(white: 0.12, alpha: 0.85).setFill()
+    // The bar as strong as it is set.
+    guard let c = NSGraphicsContext.current?.cgContext else { return }
+    c.saveGState()
+    c.setAlpha(skin.opacity)
+    c.beginTransparencyLayer(auxiliaryInfo: nil)
+    switch skin {
+    case .original:
+      let bar = NSRect(x: film.midX - 36, y: film.maxY - 24, width: 72, height: 18)
+      NSColor(white: 0.13, alpha: 0.92).setFill()
       NSBezierPath(roundedRect: bar, xRadius: 4, yRadius: 4).fill()
       ProGlass.draw(.play, NSPoint(x: bar.midX, y: bar.minY + 6), 9, .white)
       line(NSRect(x: bar.minX + 6, y: bar.maxY - 5, width: bar.width - 12, height: 2), [.white, .white])
-    } else {
+    case .quick:
+      let bar = NSRect(x: film.midX - 44, y: film.maxY - 28, width: 88, height: 22)
+      NSColor(pro: 0x1E2026, 0.86).setFill()
+      NSBezierPath(roundedRect: bar, xRadius: 6, yRadius: 6).fill()
+      ProGlass.draw(.play, NSPoint(x: bar.midX, y: bar.minY + 7), 9, NSColor(white: 0.85, alpha: 1))
+      for (x, back) in [(bar.midX - 11, true), (bar.midX + 11, false)] { ProGlass.draw(.next, NSPoint(x: x, y: bar.minY + 7), 6.5, NSColor(white: 0.85, alpha: 1), mirror: back) }
+      line(NSRect(x: bar.minX + 7, y: bar.minY + 6, width: 17, height: 2), [.lightGray, .lightGray], 0.7)
+      let r = NSRect(x: bar.minX + 9, y: bar.maxY - 7, width: bar.width - 18, height: 2)
+      line(r, [.lightGray, .lightGray])
+      NSColor.white.setFill()
+      NSBezierPath(roundedRect: NSRect(x: r.minX + r.width * 0.45 - 3, y: r.midY - 2.5, width: 6, height: 5), xRadius: 2.4, yRadius: 2.4).fill()
+    default:
       let bar = NSRect(x: film.minX, y: film.maxY + 5, width: film.width, height: 12)
       ProGlass.capsule(bar, dark: skin == .dark)
-      ProGlass.draw(.play, NSPoint(x: bar.minX + 11, y: bar.midY), 8, .white)
-      line(NSRect(x: bar.minX + 22, y: bar.midY - 1, width: bar.width - 34, height: 2),
-           skin == .dark ? [NSColor(pro: 0xA98BFF), NSColor(pro: 0x4FD5F3)] : [.white, .white])
+      ProGlass.draw(.play, NSPoint(x: bar.minX + 10, y: bar.midY), 8, .white)
+      line(NSRect(x: bar.minX + 20, y: bar.midY - 1, width: bar.width - 30, height: 2), skin == .dark ? [NSColor(pro: 0xA98BFF), NSColor(pro: 0x4FD5F3)] : [.white, .white])
     }
-    let on = ProSkin.current == skin
-    if on || over {
-      let ring = NSBezierPath(roundedRect: box.insetBy(dx: 1, dy: 1), xRadius: 9, yRadius: 9)
-      ring.lineWidth = on ? 3 : 1.5
-      (on ? NSColor(pro: 0x6E9BFF) : NSColor.secondaryLabelColor).setStroke()
+    c.endTransparencyLayer()
+    c.restoreGState()
+    if ProSkin.current == skin {
+      let ring = NSBezierPath(roundedRect: box.insetBy(dx: 1, dy: 1), xRadius: 7.5, yRadius: 7.5)
+      ring.lineWidth = 2.5
+      NSColor.controlAccentColor.setStroke()
       ring.stroke()
     }
-    ProGlass.text((on ? "✓ " : "") + skin.title, NSRect(x: 0, y: 97, width: bounds.width, height: 20), .systemFont(ofSize: 12, weight: on ? .semibold : .regular),
-                  .labelColor, .center)
   }
 }
 
-final class ProSettingsController: NSViewController, PreferenceWindowEmbeddable {
-  var preferenceTabTitle: String { "IINA Pro" }
-  var preferenceTabImage: NSImage { NSImage(systemSymbolName: "play.rectangle.fill", accessibilityDescription: nil) ?? NSImage() }
-  private let state = NSTextField(wrappingLabelWithString: "")
-  private let button = NSButton(title: "Open all images with IINA Pro", target: nil, action: nil)
-  private let space = NSTextField(wrappingLabelWithString: "")
-  private var cards = [ProSkinCard]()
-  private var observer: NSObjectProtocol?
+final class ProBarPage: ProPage {
+  override var name: String { "Bar" }
+  override var sign: String { "slider.horizontal.below.rectangle" }
+  private var cards = [ProSkinCard](), dots = [ProSkin: NSButton](), slides = [ProSkin: ProSlide](), numbers = [ProSkin: NSTextField]()
+  private var watchers = [NSObjectProtocol]()
 
-  init() { super.init(nibName: nil, bundle: nil) }
-  required init?(coder: NSCoder) { return nil }
-
-  override func loadView() {
-    func head(_ text: String) -> NSTextField {
-      let l = NSTextField(labelWithString: text)
-      l.font = .boldSystemFont(ofSize: 13)
-      return l
+  override func build() {
+    var rows = [NSView]()
+    for skin in ProSkin.allCases {
+      let dot = NSButton(radioButtonWithTitle: skin.title, target: self, action: #selector(choose(_:)))
+      dot.tag = skin.rawValue
+      let card = ProSkinCard(skin), number = ProPage.label("", 12, .secondaryLabelColor)
+      number.font = .monospacedDigitSystemFont(ofSize: 12, weight: .regular)
+      number.alignment = .right
+      number.widthAnchor.constraint(equalToConstant: 42).isActive = true
+      let slide = ProSlide { skin.opacity = CGFloat($0 / 100) }
+      slide.setAccessibilityLabel("Opacity of \(skin.title)")
+      let line = NSStackView(views: [slide, number]), opacity = NSStackView(views: [ProPage.label("Opacity", 11, .secondaryLabelColor), line])
+      line.spacing = 6
+      opacity.orientation = .vertical
+      opacity.alignment = .leading
+      opacity.spacing = 3
+      let row = NSStackView(views: [dot, card, opacity])
+      row.spacing = 14
+      row.alignment = .centerY
+      row.distribution = .fill
+      row.edgeInsets = NSEdgeInsets(top: 9, left: 14, bottom: 9, right: 14)
+      dot.setContentHuggingPriority(.defaultLow, for: .horizontal)
+      cards.append(card)
+      (dots[skin], slides[skin], numbers[skin]) = (dot, slide, number)
+      rows.append(row)
     }
-    func small(_ text: String) -> NSTextField {
-      let l = NSTextField(wrappingLabelWithString: text)
-      l.font = .systemFont(ofSize: 12)
-      l.textColor = .secondaryLabelColor
-      return l
-    }
-    cards = ProSkin.allCases.map { ProSkinCard($0) }
-    let row = NSStackView(views: cards)
-    row.spacing = 12
-    button.bezelStyle = .rounded
-    button.target = self
-    button.action = #selector(takePictures)
-    for l in [state, space] { l.font = .systemFont(ofSize: 12); l.textColor = .secondaryLabelColor }
-    let stack = NSStackView(views: [
-      head("Bar"), row, small("You can also change it with a right-click on the bar."), NSBox.horizontalLine(),
-      head("Images"), button, state, NSBox.horizontalLine(),
-      head("Saved prompts"), space
+    box("Bar", rows, note: "IINA Original and Original QuickTime lie on the picture, the other two below it. You can also change the bar with a right-click on it. 100 % is as it is made, 0 % can’t be seen.")
+    box("Upper Edge", [
+      toggle("Buttons Finder, Tags, Move, Copy and Trash", "They come as soon as the mouse is on their place", { !ProOption.disableBar.enabled }) { ProSessions.shared.set(.disableBar, !$0) },
+      option(.position)
     ])
-    stack.orientation = .vertical
-    stack.alignment = .leading
-    stack.spacing = 10
-    stack.edgeInsets = NSEdgeInsets(top: 4, left: 4, bottom: 20, right: 4)
-    for line in stack.arrangedSubviews where line is NSBox { line.widthAnchor.constraint(equalTo: stack.widthAnchor, constant: -8).isActive = true }
-    stack.translatesAutoresizingMaskIntoConstraints = false
-    view = stack
-    observer = NotificationCenter.default.addObserver(forName: .proSkinChanged, object: nil, queue: .main) { [weak self] _ in self?.cards.forEach { $0.needsDisplay = true } }
+    for name in [Notification.Name.proSkinChanged, .proOpacityChanged] {
+      watchers.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in self?.show() })
+    }
+    always { [weak self] in self?.show() }
   }
 
-  override func viewWillAppear() {
-    super.viewWillAppear()
-    refresh()
+  private func show() {
+    for (skin, dot) in dots { dot.state = skin == ProSkin.current ? .on : .off }
+    for (skin, slide) in slides {
+      let value = Double(skin.opacity * 100).rounded()
+      if abs(slide.doubleValue - value) >= 1 { slide.doubleValue = value }
+      numbers[skin]?.stringValue = "\(Int(value)) %"
+    }
+    cards.forEach { $0.needsDisplay = true }
+  }
+  @objc private func choose(_ dot: NSButton) { ProSkin.current = ProSkin(rawValue: dot.tag) ?? .light }
+}
+
+// MARK: Memory
+
+final class ProMemoryPage: ProPage {
+  override var name: String { "Memory" }
+  override var sign: String { "clock.arrow.circlepath" }
+  override func build() {
+    box("Every Video", [option(.remember), option(.rememberView), option(.rememberSound), option(.rememberTracks), option(.resumeTime)],
+        note: "The first switch counts for all the others.")
+    box("Sessions", [option(.autoRestore), option(.rememberList)])
+    box("Delete", [
+      row("Saved File Data", "Also deletes the A/B clips. Named sessions are kept", [button("Delete …") { ProSessions.shared.clearMemory() }]),
+      row("Automatic Session", "Also turns off that it opens again", [button("Delete …") { [weak self] in ProSessions.shared.clearLast(); self?.refresh() }])
+    ])
+  }
+}
+
+// MARK: Folders
+
+final class ProFoldersPage: ProPage {
+  override var name: String { "Folders" }
+  override var sign: String { "folder.fill" }
+  override func build() {
+    box("Opening", [option(.recursive), option(.monitor)])
+    box("Afterwards", [option(.advanceMove), option(.advanceCopy), option(.advanceTrash)])
+    let sort = ProSortList(420)
+    let row = NSStackView(views: [sort.view])
+    row.edgeInsets = NSEdgeInsets(top: 12, left: 14, bottom: 12, right: 14)
+    box("Quick Sort", [row])
+    always { sort.refresh() }
+  }
+}
+
+// MARK: Tools
+
+final class ProToolsPage: ProPage {
+  override var name: String { "Tools" }
+  override var sign: String { "wrench.and.screwdriver.fill" }
+  override func build() {
+    for group in ProTool.Group.allCases {
+      box(group.rawValue, group.tools.map { tool in toggle(tool.title, key: tool.key?.text, { tool.on }) { tool.on = $0 } },
+          note: group == .keys ? "A key that is switched off does nothing." : group == ProTool.Group.menu.last ? "What is switched off is gone from the menu “Tools”, and so is its shortcut." : nil)
+    }
+  }
+}
+
+// MARK: Images
+
+final class ProImagesPage: ProPage {
+  override var name: String { "Images" }
+  override var sign: String { "photo.fill" }
+  private let state = ProPage.label("", 11, .secondaryLabelColor), space = ProPage.label("", 11, .secondaryLabelColor)
+  private lazy var opener = button("Open All Images with IINA Pro") { [weak self] in self?.takePictures() }
+
+  override func build() {
+    func words(_ views: [NSView]) -> NSView {
+      let s = NSStackView(views: views)
+      s.orientation = .vertical
+      s.alignment = .leading
+      s.spacing = 8
+      s.edgeInsets = NSEdgeInsets(top: 12, left: 14, bottom: 12, right: 14)
+      return s
+    }
+    box("Double-Click", [words([opener, state])])
+    box("Saved Prompts", [words([space])])
   }
 
-  private func refresh() {
+  override func refresh() {
+    super.refresh()
     let asks = ProDefaults.asks ? " macOS asks once for every format. Click the button with “IINA Pro” each time." : ""
     state.stringValue = ProDefaults.active ? "Double-clicking an image opens IINA Pro."
       : "JPG, PNG, WebP, HEIC and GIF then open with IINA Pro by double-click, the rare formats too if you like." + asks
@@ -246,7 +540,7 @@ final class ProSettingsController: NSViewController, PreferenceWindowEmbeddable 
     }
   }
 
-  @objc private func takePictures() {
+  private func takePictures() {
     // Where macOS stays silent everything goes at once.
     let first = (ProDefaults.asks ? ProDefaults.common : ProDefaults.common + ProDefaults.rare).filter { !ProDefaults.own($0) }
     take(first) { [weak self] in self?.offerRare() }
@@ -256,19 +550,19 @@ final class ProSettingsController: NSViewController, PreferenceWindowEmbeddable 
 
   private func take(_ types: [UTType], then: @escaping () -> Void) {
     guard !types.isEmpty else { then(); return }
-    button.isEnabled = false
+    opener.isEnabled = false
     round += 1
     let mine = round
     ProDefaults.take(types, step: { [weak self] i, type in
       guard ProDefaults.asks, self?.round == mine else { return }
       // If the question of macOS never comes, the button must not stay grey.
-      DispatchQueue.main.asyncAfter(deadline: .now() + 25) { if self?.round == mine { self?.button.isEnabled = true } }
+      DispatchQueue.main.asyncAfter(deadline: .now() + 25) { if self?.round == mine { self?.opener.isEnabled = true } }
       let name = type.preferredFilenameExtension?.uppercased() ?? type.identifier
       self?.state.stringValue = "\(name), \(i + 1) of \(types.count): in the question from macOS, click the button with “IINA Pro”."
     }) { [weak self] refused in
       guard let self = self, self.round == mine else { return }
       self.round += 1
-      self.button.isEnabled = true
+      self.opener.isEnabled = true
       self.refresh()
       // A few rare formats belong to macOS itself, they do not spoil the rest.
       if refused == 0 || !ProDefaults.asks && ProDefaults.active { then() } else {

@@ -24,6 +24,17 @@ enum ProExact {
   }
 
   static func total(_ parts: [ProScene]) -> Double { parts.reduce(0) { $0 + $1.length } }
+
+  /// What stays of a film when these parts go. A blink between two of them goes as well.
+  static func rest(_ gone: [ProScene], _ length: Double) -> [ProScene] {
+    var out = [ProScene](), at = 0.0
+    for one in tidy(gone, length: length) {
+      if one.a - at > 0.1 { out.append(ProScene(a: at, b: one.a)) }
+      at = one.b
+    }
+    if length - at > 0.1 { out.append(ProScene(a: at, b: length)) }
+    return out
+  }
 }
 
 // MARK: - Everything
@@ -85,16 +96,17 @@ extension ProExact {
   }
 
   /// The best way for each kind of file.
-  static func cut(_ source: URL, _ parts: [ProScene], near: Bool, _ temp: URL, _ goes: @escaping (Double) -> Bool) throws -> URL {
+  /// `sound`: the number of the sound that plays. A film that has to be repacked keeps only this one, and then every cut is exact.
+  static func cut(_ source: URL, _ parts: [ProScene], near: Bool, _ temp: URL, sound: Int = -1, _ goes: @escaping (Double) -> Bool) throws -> URL {
     if let film = try? ProBoxes(source) { return try film.cut(parts, near: near, temp, goes) }
     let own = source.pathExtension.lowercased()
     if ["wav", "aif", "aiff", "flac"].contains(own), let made = try? samples(source, parts, temp, goes) { return made }
     guard goes(0) else { throw CocoaError(.userCancelled) }
     // Films from other containers, and those in many pieces, are repacked first. That only copies too, and then the cuts are exact.
-    if pro_sounds(source.path) == 0 || pro_sounds(source.path) == 1 {
+    if pro_sounds(source.path) >= 0 {
       let middle = temp.appendingPathExtension("whole." + (own == "mov" ? "mov" : "mp4"))
       defer { try? FileManager.default.removeItem(at: middle) }
-      if pro_copy(source.path, middle.path, nil, nil) == 0, let film = try? ProBoxes(middle) { return try film.cut(parts, near: near, temp, goes) }
+      if pro_copy(source.path, middle.path, Int32(clamping: sound), nil, nil) == 0, let film = try? ProBoxes(middle) { return try film.cut(parts, near: near, temp, goes) }
     }
     guard goes(0) else { throw CocoaError(.userCancelled) }
     return try copied(source, parts, temp, goes)

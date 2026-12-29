@@ -1448,9 +1448,16 @@ final class ProPageWindow: NSObject, NSWindowDelegate {
   }
 }
 
-final class ProMenuItem: NSMenuItem {
+final class ProMenuItem: NSMenuItem, NSMenuItemValidation {
   var work: (() -> Void)?
+  /// Whether there is a tick and whether it can be chosen, asked each time the menu opens.
+  var look: (() -> (on: Bool, enabled: Bool))?
   @objc func fire() { work?() }
+  func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+    guard let now = look?() else { return isEnabled }
+    menuItem.state = now.on ? .on : .off
+    return now.enabled
+  }
 }
 
 // MARK: - Where a file was used
@@ -1725,11 +1732,25 @@ final class ProProgress: NSObject, NSWindowDelegate {
     }
   }
 
+  private static var silent = 0
+
+  /// The same without any box. Whoever asked for it shows whether it worked.
+  static func still(_ job: ProTask, _ done: @escaping (Result<URL, Error>) -> Void) {
+    let awake = ProcessInfo.processInfo.beginActivity(options: .userInitiated, reason: "Saving a video")
+    silent += 1
+    job.start(progress: { _ in }) { outcome in
+      silent -= 1
+      ProcessInfo.processInfo.endActivity(awake)
+      if case .failure(let error) = outcome { Logger.log("Not saved: \(error.localizedDescription)", level: .error) }
+      done(outcome)
+    }
+  }
+
   /// Asks before a new movie would be lost. True: the app may quit.
   static func mayQuit() -> Bool {
     // Files that are still on their way to another disk arrive first.
     ProSort.queue.sync {}
-    let running = open.filter { !$0.finished && !$0.quiet }.count
+    let running = open.filter { !$0.finished && !$0.quiet }.count + silent
     guard running > 0 else { return true }
     let alert = NSAlert()
     alert.messageText = running == 1 ? "A video is still being saved" : "\(running) videos are still being saved"
@@ -1815,26 +1836,5 @@ final class ProProgress: NSObject, NSWindowDelegate {
   private func dismiss() {
     window.orderOut(nil)
     Self.open.removeAll { $0 === self }
-  }
-}
-
-extension ProProgress {
-  /// ⌘E: the scenes that were held with K, or the part between A and B, as a new file on the desktop. Always the original, copied and without any effect.
-  static func exportLoop() {
-    guard ProImageWindow.active == nil else { NSSound.beep(); return }
-    let p = PlayerCore.active
-    guard ProFiles.source(p) != nil, let url = p.info.currentURL else { NSSound.beep(); return }
-    p.keep.stop()
-    let a = p.abLoopA, b = p.abLoopB, scenes = p.keep.parts, keeps = !scenes.isEmpty && !p.keep.isOlder(than: a, b)
-    guard keeps || a > 0 && b > 0 else {
-      p.sendOSD(.custom("Hold K for the good scenes, or set A and B with L"))
-      return
-    }
-    let parts = keeps ? scenes : [ProScene(a: min(a, b), b: max(a, b))]
-    guard ProExact.total(parts) >= 0.1 else { p.sendOSD(.custom(ProMovieError.tooShort.localizedDescription)); return }
-    do {
-      let job = ProCutJob(url, parts, near: keeps, stem: url.deletingPathExtension().lastPathComponent + (keeps ? " – Keep" : " – AB"), folder: try desktop())
-      run(keeps ? "Save Kept Scenes" : "Save A/B Range", job)
-    } catch { ProMedia.notify(error.localizedDescription) }
   }
 }

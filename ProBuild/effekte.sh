@@ -2,11 +2,12 @@
 E="$W/effekte"; rm -rf "$E"; mkdir -p "$E"
 fx() { local X_="${1##*.}"; mkdir -p "$E/$2"; cp "effekte/$1" "$E/$2/$2.$X_"; echo "$E/$2/$2.$X_"; }
 ROOT_='menu 1 of (last menu bar item of menu bar 1 whose name is "Tools")'
-magic() { ev "click menu item \"$2\" of menu 1 of menu item \"$1\" of $ROOT_"; sleep "${3:-1.5}"; }
+VIDEO_='menu 1 of menu bar item "Video" of menu bar 1'
+magic() { local M="$ROOT_"; [ "$1" = Picture ] && M="$VIDEO_"; ev "click menu item \"$2\" of $M"; sleep "${3:-1.5}"; }
 # The entries with a tick
 ticks() { lim 12 osascript -e "tell application \"System Events\" to tell process \"IINA Pro\"
 set L to {}
-repeat with m in menu items of menu 1 of menu item \"$1\" of $ROOT_
+repeat with m in menu items of $VIDEO_
 if value of attribute \"AXMenuItemMarkChar\" of m is not missing value then set end of L to name of m
 end repeat
 return L
@@ -24,7 +25,7 @@ still_() { defaults write $ID pauseWhenOpen -bool "$1"; fresh; }
 e_bild() {
   echo "== 1.5: Menü und Bild"; still_ true
   opened "$(fx frau.mp4 frau)"; place 260 140 768 432; box frau >/dev/null; home; for i in 1 2 3; do key 124 "" 0.3; done; sleep 1
-  ev "get name of every menu item of $ROOT_"; for g in Picture Window Clips; do ev "get name of every menu item of menu 1 of menu item \"$g\" of $ROOT_"; done
+  ev "get name of every menu item of $ROOT_"; ev "get name of every menu item of $VIDEO_"
   sleep 2; view e-ohne; want "am Anfang ist nichts an" "$(ticks Picture)" ""
   local n s i=0; while read -r n s <&4; do
     magic Picture "$s" 3.5; view "e-$n"; echo "$n: $(t compare "$OUT/e-ohne.png" "$OUT/e-$n.png")"; want "Haken bei $s" "$(ticks Picture)" "$s"; pic "e-$n" 760 70
@@ -80,7 +81,7 @@ e_3d() {
   mkdir -p "$E/bild"; sips -s format png -Z 768 "$OUT/d-384.png" --out "$E/bild/bild.png" >/dev/null; open -a "$APP" "$E/bild/bild.png"; sleep 5; main_; echo "Bild: $X $Y $WW $HH"; magic Picture "3D View" 20; for p in 20 80; do t move $((X+WW*p/100)) $((Y+HH/2)); sleep 2.5; shot "d-bild-$p" 700; done; echo "Bild links gegen rechts: $(t compare "$OUT/d-bild-20.png" "$OUT/d-bild-80.png")"; type_ w "command down" 1; fresh
 }
 
-holo_() { ev "click menu item \"$1\" of menu 1 of menu item \"Hologram\" of menu 1 of menu item \"Window\" of $ROOT_"; sleep "${2:-2}"; }
+holo_() { ev "click menu item \"$1\" of menu 1 of menu item \"Hologram\" of $ROOT_"; sleep "${2:-2}"; }
 e_holo() {
   echo "== 1.5: Hologramm"
   t backdrop 170 & sleep 1.5; opened "$(fx frau.mp4 holo)"; type_ L "command down, shift down" 0.3; place 500 200 768 432; box holo >/dev/null; home; t wins "IINA Pro"; holo_ Shadow 25; t wins "IINA Pro"; shot h-schatten 1100
@@ -92,11 +93,11 @@ e_holo() {
 }
 
 # The panel for files of the system hangs on some of these machines, so everything here goes without it.
-wipe_() { ev "click menu item \"$1\" of menu 1 of menu item \"Swipe Compare\" of menu 1 of menu item \"Window\" of $ROOT_"; sleep "${2:-2}"; }
+wipe_() { ev "click menu item \"$1\" of menu 1 of menu item \"Swipe Compare\" of $ROOT_"; sleep "${2:-2}"; }
 e_wisch() {
   echo "== 1.5: Wisch-Vergleich"
   opened "$(fx frau.mp4 neben)"; key 49 "" 0.4; ev 'set position of window 1 to {1100, 640}'; opened "$(fx gehen.mp4 wisch)"; place 260 140 768 432; box wisch >/dev/null; type_ L "command down, shift down" 0.3
-  ev "get name of every menu item of menu 1 of menu item \"Swipe Compare\" of menu 1 of menu item \"Window\" of $ROOT_"; wipe_ neben.mp4; home; shot v-halb 1000; want "Haken" "$(ticks Window)" "Swipe Compare"
+  ev "get name of every menu item of menu 1 of menu item \"Swipe Compare\" of $ROOT_"; wipe_ neben.mp4; home; shot v-halb 1000; want "Haken" "$(ticks Window)" "Swipe Compare"
   t drag $((X+WW/2)) $((Y+200)) $((X+WW/4)) $((Y+200)); sleep 0.6; home; box wisch; view v-viertel; pic v-viertel 760 65; t drag $((X+WW/4)) $((Y+200)) $((X+WW*3/4)) $((Y+200)); sleep 0.6; home; view v-dreiviertel; pic v-dreiviertel 760 65
   key 49 "" 0.8; view v-pause; key 124 "" 1.5; view v-sprung; echo "Pause gegen Sprung: $(t compare "$OUT/v-pause.png" "$OUT/v-sprung.png")"; pic v-pause 500; pic v-sprung 760 65; type_ f "" 2; shot v-gross 700; type_ f "" 2; wipe_ Off 1; view v-aus; pic v-aus 500; want "Haken weg" "$(ticks Window)" ""; closed; closed; fresh
 }

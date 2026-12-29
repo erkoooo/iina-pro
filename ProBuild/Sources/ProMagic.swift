@@ -425,28 +425,9 @@ final class ProMagic {
 
 // MARK: - Menu
 
-/// The three groups at the top of the menu "Tools". Everything can be switched on and off on its own.
-final class ProMagicMenu: NSObject, NSMenuDelegate {
-  static let shared = ProMagicMenu()
-
+/// The effects and what belongs to them, for the menu "Video", the menu "Tools" and the right click on the bar.
+enum ProMagicMenu {
   enum Group: String, CaseIterable { case picture = "Picture", window = "Window", clips = "Clips" }
-
-  static func install(_ root: NSMenu) {
-    for group in Group.allCases {
-      let row = NSMenuItem(title: group.rawValue, action: nil, keyEquivalent: ""), menu = NSMenu(title: group.rawValue)
-      menu.delegate = shared
-      menu.autoenablesItems = false
-      row.submenu = menu
-      root.addItem(row)
-    }
-    root.addItem(.separator())
-  }
-
-  func menuNeedsUpdate(_ menu: NSMenu) {
-    guard let group = Group(rawValue: menu.title) else { return }
-    menu.removeAllItems()
-    Self.fill(menu, group, PlayerCore.active)
-  }
 
   static func add(_ menu: NSMenu, _ title: String, on: Bool = false, enabled: Bool = true, _ work: @escaping () -> Void) {
     let row = ProMenuItem(title: title, action: #selector(ProMenuItem.fire), keyEquivalent: "")
@@ -458,51 +439,96 @@ final class ProMagicMenu: NSObject, NSMenuDelegate {
     menu.addItem(row)
   }
 
+  /// An entry that stays in its menu and looks after itself.
+  static func row(_ title: String, _ look: @escaping () -> (on: Bool, enabled: Bool), _ work: @escaping () -> Void) -> ProMenuItem {
+    let row = ProMenuItem(title: title, action: #selector(ProMenuItem.fire), keyEquivalent: "")
+    row.work = { if look().enabled { ProMain.later(0, work) } }
+    row.look = look
+    row.target = row
+    return row
+  }
+
+  private static var player: PlayerCore { PlayerCore.active }
+  /// A film with a picture is in front.
+  private static var film: Bool { ProImageWindow.active == nil && player.info.state.loaded && player.info.vid != 0 }
+  private static var any: Bool { film || ProImageWindow.active != nil }
+
+  /// The effects stand at the top of the menu "Video", one below the other.
+  static func install(_ menu: NSMenu) {
+    var rows = [NSMenuItem]()
+    rows.append(row("Smooth Playback", { (film && player.magic.wish.isSmooth, film) }) { player.magic.toggleSmooth() })
+    for style in ProStyle.allCases { rows.append(row(style.title, { (film && player.magic.wish.style == style, film) }) { player.magic.toggle(style) }) }
+    rows.append(row("3D View", { (ProImageWindow.active?.hasView ?? (film && player.magic.wish.isView), any) }) {
+      if let picture = ProImageWindow.active { picture.toggleView() } else { player.magic.toggleView() }
+    })
+    rows.append(row("Before – After", { (player.magic.isHalved, film && (player.magic.wish.style != nil || player.magic.wish.isSmooth)) }) { player.magic.toggleHalves() })
+    rows.append(row("Save with Effects", { (false, film && player.magic.wish.shapesFilm) }) { ProRender.save(player, four: false) })
+    rows.append(row("Save as 4K", { (false, film) }) { ProRender.save(player, four: true) })
+    let off = row("All Effects Off", { (false, film && !player.magic.wish.plain) }) { player.magic.clear() }
+    off.keyEquivalentModifierMask = []
+    rows.append(off)
+    // With the option key held down the numbers are there in every version.
+    let numbers = row("Measurements …", { (false, film) }) { player.magic.measure() }
+    numbers.isAlternate = true
+    numbers.keyEquivalentModifierMask = .option
+    rows.append(numbers)
+    rows.append(.separator())
+    for (i, one) in rows.enumerated() { menu.insertItem(one, at: i) }
+  }
+
+  /// The entries for the menu "Tools".
+  static func tool(_ tool: ProTool) -> NSMenuItem? {
+    switch tool {
+    case .loop: return row(tool.title, { (false, film) }) { ProSeam.find(player) }
+    case .follow: return row(tool.title, { (film && player.magic.wish.trail != nil, film) }) { ProFollow.toggle(player) }
+    case .lastFrame: return row(tool.title, { (false, film) }) { ProLast.save(player) }
+    case .beat: return row(tool.title, { (false, any) }) { ProTakt.open(player) }
+    case .kin: return row(tool.title, { (false, any) }) { ProKin.open(player) }
+    case .hologram: return ProLiveMenu.row(tool.title, { (ProHolo.of(player) != nil, film) }) { hologram($0, player) }
+    case .swipe: return ProLiveMenu.row(tool.title, { (ProWipe.of(player) != nil, film) }) { ProWipe.fill($0, player) }
+    default: return nil
+    }
+  }
+
+  private static func hologram(_ menu: NSMenu, _ p: PlayerCore) {
+    let now = ProHolo.of(p), film = p.info.state.loaded && p.info.vid != 0
+    for kind in ProHolo.Kind.allCases { add(menu, kind.title, on: now?.kind == kind, enabled: film) { ProHolo.show(p, kind) } }
+    menu.addItem(.separator())
+    add(menu, "Normal Window", enabled: now != nil) { now?.close() }
+  }
+
+  /// For the right click on the bar.
   static func fill(_ menu: NSMenu, _ group: Group, _ p: PlayerCore) {
-    let picture = ProImageWindow.active, film = picture == nil && p.info.state.loaded && p.info.vid != 0, wish = p.magic.wish
+    let film = p.info.state.loaded && p.info.vid != 0, wish = p.magic.wish
+    func list(_ tool: ProTool, _ on: Bool, _ fill: (NSMenu) -> Void) {
+      guard tool.on else { return }
+      let row = NSMenuItem(title: tool.title, action: nil, keyEquivalent: ""), sub = NSMenu(title: tool.title)
+      sub.autoenablesItems = false
+      fill(sub)
+      (row.submenu, row.isEnabled, row.state) = (sub, film, on ? .on : .off)
+      menu.addItem(row)
+    }
     switch group {
     case .picture:
       add(menu, "Smooth Playback", on: film && wish.isSmooth, enabled: film) { p.magic.toggleSmooth() }
       menu.addItem(.separator())
       for style in ProStyle.allCases { add(menu, style.title, on: film && wish.style == style, enabled: film) { p.magic.toggle(style) } }
       menu.addItem(.separator())
-      if let picture = picture { add(menu, "3D View", on: picture.hasView) { picture.toggleView() } } else {
-        add(menu, "3D View", on: film && wish.isView, enabled: film) { p.magic.toggleView() }
-      }
+      add(menu, "3D View", on: film && wish.isView, enabled: film) { p.magic.toggleView() }
       menu.addItem(.separator())
       add(menu, "Before – After", on: p.magic.isHalved, enabled: film && (wish.style != nil || wish.isSmooth)) { p.magic.toggleHalves() }
       add(menu, "Save with Effects", enabled: film && wish.shapesFilm) { ProRender.save(p, four: false) }
       add(menu, "Save as 4K", enabled: film) { ProRender.save(p, four: true) }
       add(menu, "All Effects Off", enabled: film && !wish.plain) { p.magic.clear() }
-      // With the option key held down the numbers are there in every version.
-      if ProMagic.test || NSEvent.modifierFlags.contains(.option) {
-        menu.addItem(.separator())
-        add(menu, "Measurements …", enabled: film) { p.magic.measure() }
-      }
     case .window:
-      let holo = NSMenuItem(title: "Hologram", action: nil, keyEquivalent: ""), kinds = NSMenu(title: "Hologram")
-      kinds.autoenablesItems = false
-      let now = ProHolo.of(p)
-      for kind in ProHolo.Kind.allCases { add(kinds, kind.title, on: now?.kind == kind, enabled: film) { ProHolo.show(p, kind) } }
-      kinds.addItem(.separator())
-      add(kinds, "Normal Window", enabled: now != nil) { now?.close() }
-      holo.submenu = kinds
-      holo.isEnabled = film
-      holo.state = now != nil ? .on : .off
-      menu.addItem(holo)
-      let wipe = NSMenuItem(title: "Swipe Compare", action: nil, keyEquivalent: ""), others = NSMenu(title: "Swipe Compare")
-      others.autoenablesItems = false
-      ProWipe.fill(others, p)
-      wipe.submenu = others
-      wipe.isEnabled = film
-      wipe.state = ProWipe.of(p) != nil ? .on : .off
-      menu.addItem(wipe)
+      list(.hologram, ProHolo.of(p) != nil) { hologram($0, p) }
+      list(.swipe, ProWipe.of(p) != nil) { ProWipe.fill($0, p) }
     case .clips:
-      add(menu, "Seamless Loop", enabled: film) { ProSeam.find(p) }
-      add(menu, "Follow", on: film && wish.trail != nil, enabled: film) { ProFollow.toggle(p) }
-      add(menu, "Save Last Frame   ⇧S", enabled: film) { ProLast.save(p) }
-      add(menu, "On the Beat …", enabled: film || picture != nil) { ProTakt.open(p) }
-      add(menu, "More Like This", enabled: film || picture != nil) { ProKin.open(p) }
+      if ProTool.loop.on { add(menu, ProTool.loop.title, enabled: film) { ProSeam.find(p) } }
+      if ProTool.follow.on { add(menu, ProTool.follow.title, on: film && wish.trail != nil, enabled: film) { ProFollow.toggle(p) } }
+      if ProTool.lastFrame.on { add(menu, ProTool.lastFrame.title, enabled: film) { ProLast.save(p) } }
+      if ProTool.beat.on { add(menu, ProTool.beat.title, enabled: film) { ProTakt.open(p) } }
+      if ProTool.kin.on { add(menu, ProTool.kin.title, enabled: film) { ProKin.open(p) } }
     }
   }
 }

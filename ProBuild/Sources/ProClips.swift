@@ -330,12 +330,14 @@ final class ProPrint {
 enum ProLast {
   private static var busy = Set<URL>()
 
-  /// I learns the intro that has just ended. 0 goes back to the start and waits there. S keeps the picture that is seen, together with Shift it is the last one of the film. The command key may be held down as well.
-  /// What somebody has put on these keys himself stays.
+  /// 0 goes back to the start and waits there. R gives the red tag. S keeps the picture that is seen, together with Shift it is the last one of the film.
+  /// The command key may be held as well. What somebody has put on these keys himself stays, and what is switched off in the settings is not there.
   static func keys(_ all: inout [KeyMapping]) {
-    for (key, action, own) in [("s", "screenshot", false), ("Meta+s", "screenshot", false), ("S", IINACommand.saveLastFrame.rawValue, true), ("Meta+S", IINACommand.saveLastFrame.rawValue, true),
-                               ("0", IINACommand.backToStart.rawValue, true), ("KP0", IINACommand.backToStart.rawValue, true),
-                               ("i", IINACommand.learnIntro.rawValue, true)] {
+    if !ProTool.shotKey.on { all.removeAll { ["s", "Meta+s"].contains($0.normalizedMpvKey) && $0.action.first == "screenshot" } }
+    let shot = ProTool.shotKey, last = ProTool.lastFrame
+    for (key, action, own, tool) in [("s", "screenshot", false, shot), ("Meta+s", "screenshot", false, shot), ("S", IINACommand.saveLastFrame.rawValue, true, last),
+                                     ("Meta+S", IINACommand.saveLastFrame.rawValue, true, last), ("0", IINACommand.backToStart.rawValue, true, ProTool.startKey),
+                                     ("KP0", IINACommand.backToStart.rawValue, true, .startKey), ("r", IINACommand.tagRed.rawValue, true, .redKey)] where tool.on {
       let new = KeyMapping(rawKey: key, rawAction: action, isIINACommand: own, comment: "IINA Pro")
       if own { all.removeAll { $0.normalizedMpvKey == new.normalizedMpvKey && $0.action.first == "screenshot" } }
       if !all.contains(where: { $0.normalizedMpvKey == new.normalizedMpvKey }) { all.append(new) }
@@ -350,14 +352,11 @@ enum ProLast {
   }
 
   static func save(_ p: PlayerCore) {
-    guard p.info.state.loaded, p.info.vid != 0, let url = p.info.currentURL, url.isFileURL else {
-      p.sendOSD(.custom("There is no last frame here"))
-      return
-    }
+    guard p.info.state.loaded, p.info.vid != 0, let url = p.info.currentURL, url.isFileURL else { return }
     guard busy.insert(url).inserted else { return }
     let folder = URL(fileURLWithPath: NSString(string: Preference.string(for: .screenshotFolder) ?? "~/Desktop").expandingTildeInPath, isDirectory: true)
     DispatchQueue.global(qos: .userInitiated).async {
-      let result = Result { () -> (URL, CGImage) in
+      let result = Result { () -> Void in
         let picture = try image(url)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         let title = name(url.deletingPathExtension().lastPathComponent)
@@ -366,18 +365,10 @@ enum ProLast {
         guard let out = CGImageDestinationCreateWithURL(target as CFURL, "public.png" as CFString, 1, nil) else { throw CocoaError(.fileWriteUnknown) }
         CGImageDestinationAddImage(out, picture, nil)
         guard CGImageDestinationFinalize(out) else { throw CocoaError(.fileWriteUnknown) }
-        return (target, picture)
       }
       DispatchQueue.main.async {
         busy.remove(url)
-        guard case .success(let (file, picture)) = result else {
-          p.sendOSD(.custom("The last frame could not be saved"))
-          return
-        }
-        guard Preference.bool(for: .screenshotShowPreview) else { p.sendOSD(.custom("Last frame saved")); return }
-        let small = NSImage(cgImage: picture, size: .zero), view = ScreenshootOSDView()
-        view.setImage(small, size: small.size.shrink(toSize: NSSize(width: 300, height: 200)), fileURL: file)
-        p.sendOSD(.custom("Last frame saved"), forcedTimeout: 5, accessoryView: view.view, context: view)
+        if case .success = result { ProGlow.show(ProGlow.white, p.mainWindow.window) }
       }
     }
   }

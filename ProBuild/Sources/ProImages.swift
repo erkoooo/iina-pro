@@ -1403,6 +1403,7 @@ final class ProImageWindow: NSObject, NSWindowDelegate {
       case "+", "=": canvas.zoom(to: canvas.zoom * 1.25, at: middle); return true
       case "-": canvas.zoom(to: canvas.zoom / 1.25, at: middle); return true
       case "0": canvas.resetZoom(); return true
+      case "r" where flags.isEmpty && ProTool.redKey.on: if !event.isARepeat { ProRed.tag() }; return true
       default: return false
       }
     }
@@ -1517,6 +1518,10 @@ final class ProImageWindow: NSObject, NSWindowDelegate {
 
   func windowDidEndLiveResize(_ notification: Notification) { if !window.styleMask.contains(.fullScreen) { reference = window.frame.size } }
   func windowDidResize(_ notification: Notification) { layoutTexts() }
+  /// The Dock never comes up over a picture.
+  func window(_ window: NSWindow, willUseFullScreenPresentationOptions proposedOptions: NSApplication.PresentationOptions) -> NSApplication.PresentationOptions {
+    [.fullScreen, .autoHideMenuBar, .hideDock]
+  }
   func windowWillEnterFullScreen(_ notification: Notification) { settled = false; bar.hideNow() }
   func windowDidEnterFullScreen(_ notification: Notification) {
     settled = true

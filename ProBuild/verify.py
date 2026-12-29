@@ -83,7 +83,7 @@ for f in sorted((src/'iina').glob('Pro*.swift')):
 print('OK: editor, chapter replacement, gallery, duplicate search hooks')
 
 new = swift('ProPromptUI') + swift('ProCore')
-for part in ['AES.GCM', 'ProCompare', 'exportLoop', 'IINAProOffline', 'recycle(', 'allowsContentJavaScript = false']:
+for part in ['AES.GCM', 'ProCompare', 'static func still(', 'IINAProOffline', 'recycle(', 'allowsContentJavaScript = false']:
     assert part in new, part
 for gone in ['Vom letzten übernehmen', 'ProPromptWindow', 'proHover', 'ProPromptStore']:
     assert gone not in allSwift, gone
@@ -133,7 +133,12 @@ assert opening.index('dropCrop()') < opening.index('ProCheck(url)')
 assert 'mode == .crop { proCut(); return }' in swift('MainWindowController')
 assert crop.count('MPVFilter.crop(') == 1 and core.count('MPVFilter.crop(') == 0
 assert 'menu(for' not in swift('VideoView')
-assert 'proClicked == player.info.currentURL' in swift('MainWindowController')
+window = swift('MainWindowController')
+assert 'proClicked' not in window and 'guard place.contains(mouse) else' in window and '.hideDock]' in window
+# The film that is changed by ⌘E: the old one goes to the trash, is never deleted, and comes back if something fails.
+over = swift('ProKeep').split('static func replace(')[1].split('/// ⌘E.')[0]
+assert over.index('trashItem(at: old') < over.index('moveItem(at: wait, to: old)') and 'removeItem(at: old' not in over and 'moveItem(at: back, to: old)' in over
+assert not (src/'iina/ProIntro.swift').exists() and 'skipIntro' not in allSwift
 assert 'ProMerge.list(player)' in swift('PlaylistViewController')
 movies = swift('ProMovies')
 assert 'AVVideoPixelAspectRatioKey' in movies and 'AVVideoCodecType.h264' in movies and movies.count('AVVideoCodecType.h264') == 1
