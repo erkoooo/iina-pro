@@ -1520,7 +1520,7 @@ final class ProImageWindow: NSObject, NSWindowDelegate {
   func windowDidResize(_ notification: Notification) { layoutTexts() }
   /// The Dock never comes up over a picture.
   func window(_ window: NSWindow, willUseFullScreenPresentationOptions proposedOptions: NSApplication.PresentationOptions) -> NSApplication.PresentationOptions {
-    [.fullScreen, .autoHideMenuBar, .hideDock]
+    ProFullScreen.options.union(.fullScreen)
   }
   func windowWillEnterFullScreen(_ notification: Notification) { settled = false; bar.hideNow() }
   func windowDidEnterFullScreen(_ notification: Notification) {

@@ -134,7 +134,7 @@ assert 'mode == .crop { proCut(); return }' in swift('MainWindowController')
 assert crop.count('MPVFilter.crop(') == 1 and core.count('MPVFilter.crop(') == 0
 assert 'menu(for' not in swift('VideoView')
 window = swift('MainWindowController')
-assert 'proClicked' not in window and 'guard place.contains(mouse) else' in window and '.hideDock]' in window
+assert 'proClicked' not in window and 'guard place.contains(mouse) else' in window and window.count('ProFullScreen.options') == 3
 # The film that is changed by ⌘E: the old one goes to the trash, is never deleted, and comes back if something fails.
 over = swift('ProKeep').split('static func replace(')[1].split('/// ⌘E.')[0]
 assert over.index('trashItem(at: old') < over.index('moveItem(at: wait, to: old)') and 'removeItem(at: old' not in over and 'moveItem(at: back, to: old)' in over

@@ -193,3 +193,43 @@ final class ProLiveMenu: NSObject, NSMenuDelegate {
     fill(menu)
   }
 }
+
+// MARK: - Full screen
+
+/// Neither the Dock nor the menu bar comes up in full screen, not even with the mouse at the edge.
+/// macOS may forget what the window asked for while it changes to full screen, so the app says it once more afterwards.
+/// Hiding only the menu bar by itself together with a fixed Dock is not enough, both have to be fixed.
+enum ProFullScreen {
+  static let options: NSApplication.PresentationOptions = [.hideDock, .hideMenuBar]
+  private static var set = false, watchers = [NSObjectProtocol]()
+
+  static func watch() {
+    guard watchers.isEmpty else { return }
+    func on(_ center: NotificationCenter, _ name: Notification.Name, _ work: @escaping (Notification) -> Void) {
+      watchers.append(center.addObserver(forName: name, object: nil, queue: .main, using: work))
+    }
+    let center = NotificationCenter.default
+    on(center, NSWindow.willExitFullScreenNotification) { _ in show() }
+    for name in [NSWindow.didEnterFullScreenNotification, NSWindow.didExitFullScreenNotification, NSWindow.willCloseNotification,
+                 NSWindow.didBecomeKeyNotification, NSApplication.didBecomeActiveNotification] {
+      on(center, name) { _ in DispatchQueue.main.async { look() } }
+    }
+    on(NSWorkspace.shared.notificationCenter, NSWorkspace.activeSpaceDidChangeNotification) { _ in look() }
+  }
+
+  /// Only as long as a window in full screen is what is seen. On the desktop everything is as always.
+  private static func look() {
+    guard NSApp.windows.contains(where: { $0.isVisible && $0.styleMask.contains(.fullScreen) && $0.isOnActiveSpace && ($0.windowController is MainWindowController || $0.delegate is ProImageWindow) }) else { show(); return }
+    set = true
+    if !NSApp.presentationOptions.isSuperset(of: options) {
+      NSApp.presentationOptions = NSApp.presentationOptions.subtracting([.autoHideDock, .autoHideMenuBar]).union(options)
+    }
+    Logger.log("Full screen: asked \(NSApp.presentationOptions.rawValue), system \(NSApp.currentSystemPresentationOptions.rawValue)")
+  }
+
+  private static func show() {
+    guard set else { return }
+    set = false
+    NSApp.presentationOptions = NSApp.presentationOptions.subtracting(options)
+  }
+}
