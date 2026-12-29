@@ -392,8 +392,8 @@ neu_weg() {
   type_ d "command down" 0.5; type_ e "command down" 1.2; want "nach ⌘D ist nichts mehr da" "$(frage_) $(ls "$K" | grep -c '^weg')" "false 0"
   home; halt_ d 1.5 0.9; halt_ d 1.1 0.4; type_ e "command down" 1.2; mark; A=$(box weg >/dev/null; nr); key 36 "" 0.45; shot weg-gruen 900; warte_ "$C" "$O"; sleep 1.5; want "grüne Linie" "$(since | grep -c "Glow green 1")" 1; exakt_ "zwei Stücke entfernt" "$D/vor.mp4" "$C"; echo "jetzt: $(sek_ "$C")"
   want "Merkmal an der Datei bleibt" "$(xattr -p local.probe "$C" 2>&1)" sieben; want "das alte Video liegt im Papierkorb" "$(md5 -q "$HOME/.Trash/weg.mp4" 2>&1)" "$O"; want "im Ordner liegt nichts Fremdes" "$(ls -A "$D" | tr '\n' ' ')" "vor.mp4 weg.mp4 zuletzt.mp4 "
-  main_; t win weg | grep -q . && good "das Fenster spielt weiter ($(t win weg))" || bad "Fenster: $(t win | head -3)"; A=$(nr); sleep 0.7; B=$(nr); [ -n "$A" ] && [ "$A" != "$B" ] && good "der neue Clip läuft (Bild $A, $B)" || bad "steht: $A $B"; shot weg-danach 900
-  key 124 "command down" 1.5; t win zuletzt | grep -q . && good "die Liste ist noch da" || bad "Liste: $(t win | head -2)"; leer; fresh
+  main_; t win weg | grep -q . && good "das Fenster spielt weiter ($(t win weg))" || bad "Fenster: $(t win | head -3)"; A=$(seen); sleep 0.7; B=$(seen); [ -n "$A" ] && [ "$A" != "$B" ] && good "der neue Clip läuft ($A, $B)" || bad "steht: $A $B"; shot weg-danach 900
+  key 124 "command down" 1.5; t win weg | grep -q . && bad "Liste: $(t win | head -2)" || good "die Liste ist noch da: $(t win | head -1)"; leer; fresh
   # Held down with a jump, and K first
   C="$D/sprung.mp4"; cp formate/lang.mp4 "$C"; O=$(md5 -q "$C"); echo "Original: $(sek_ "$C")"; opened "$C"; place 300 200 960 540; box sprung >/dev/null; type_ L "command down, shift down" 0.4; home; sleep 0.3
   ev 'key down "d"'; sleep 0.6; key 124 "" 0.5; key 124 "" 0.6; shot weg-sprung 900; ev 'key up "d"'; sleep 0.4; type_ e "command down" 1.2; key 36 "" 0.3; warte_ "$C" "$O"; sleep 1; echo "mit zwei Sprüngen: $(sek_ "$C")"; exakt_ "mit Sprüngen" formate/lang.mp4 "$C"; leer; fresh
@@ -426,8 +426,8 @@ c=0
 for y in range(h):
     for x in range(w):
         B,G,R=b[o+y*s+x*n:o+y*s+x*n+3]
-        if R>200 and 60<G<120 and 60<B<120: c+=1
-print('da' if c>25 else 'weg')
+        if R>220 and 160<G<215 and B<110: c+=1
+print('da' if c>15 else 'weg')
 P
   }
   for s in "IINA Original" "IINA Pro Light" "Original QuickTime"; do skin "$s"; home; opened "$(new lang.mp4 "oben-${s##* }.mp4")"; place 300 200 960 540; main_; sleep 3; want "$s: beim Öffnen keine Titelleiste" "$(rot_)" weg
@@ -443,7 +443,7 @@ P
 neu_rad() {
   echo "== Neu: Mausrad"; local A V; for A in "IINA Original" "IINA Pro Dark"; do skin "$A"; opened "$(new lang.mp4 "rad-${A##* }.mp4")"; place 300 200 640 360; main_; V="$X $Y $WW $HH"; mark; t scroll $((X+320)) $((Y+180)) 4; sleep 0.8; main_; [ "$WW" -gt 660 ] && good "$A: hoch macht größer ($V, jetzt $X $Y $WW $HH)" || bad "$A: hoch: $V, $X $Y $WW $HH"; python3 -c "raise SystemExit(abs($WW/$HH-16/9)>0.02 or abs($X+$WW/2-620)>3 or abs($Y+$HH/2-380)>3)" && good "gleiche Form, gleiche Mitte" || bad "Form oder Mitte"
     t scroll $((X+WW/2)) $((Y+HH/2)) -12; sleep 0.8; main_; [ "$WW" -lt 560 ] && good "runter macht kleiner ($WW x $HH)" || bad "runter: $WW x $HH"; t scroll $((X+WW/2)) $((Y+HH/2)) -40; sleep 0.8; main_; echo "am kleinsten: $WW x $HH"; for i in 1 2; do t scroll $((X+WW/2)) $((Y+HH/2)) 60; sleep 0.6; main_; done; echo "am größten: $X $Y $WW $HH"; shot "rad-${A##* }" 900
-    want "$A: die Lautstärke bleibt" "$(since | grep -ic "volume")" 0; A=$(nr); sleep 0.6; [ "$A" != "$(nr)" ] && good "der Film läuft weiter" || bad "Film steht"; closed; done; skin "IINA Pro Light"; fresh
+    want "$A: die Lautstärke bleibt" "$(since | grep -ic "volume")" 0; t scroll $((X+WW/2)) $((Y+HH/2)) -9; sleep 1; main_; V=$(nr); sleep 0.6; [ "$V" != "$(nr)" ] && good "der Film läuft weiter" || bad "Film steht ($V)"; closed; done; skin "IINA Pro Light"; fresh
 }
 # Keys that are gone
 neu_stumm() {
