@@ -247,34 +247,40 @@ final class ProCutJob: ProTask {
   }
 }
 
-/// ⌘E. It asks only before it changes the film itself. A green line says that it worked, and without it nothing was saved.
+/// ⌘E. It asks only before it changes the film itself. One green light says that it worked, two that nothing was saved.
 enum ProSave {
   private static var busy = Set<String>()
 
   static func start() {
     guard ProImageWindow.active == nil else { return }
     let p = PlayerCore.active
-    guard ProFiles.source(p) != nil, let url = p.info.currentURL, !busy.contains(url.path) else { return }
+    guard p.info.state.loaded else { return }
+    guard ProFiles.source(p) != nil, let url = p.info.currentURL else { failed(p); return }
+    // The same film is still being saved, its light comes at the end.
+    guard !busy.contains(url.path) else { return }
     p.keep.stop()
     let a = p.abLoopA, b = p.abLoopB, sound = p.mpv.real("current-tracks/audio/ff-index").flatMap { Int($0) } ?? -1
     if let marks = p.keep.marks, !marks.parts.isEmpty, !p.keep.isOlder(than: a, b) {
       if marks.kind == .cut { shorten(p, url, marks.parts, sound) } else { save(p, url, marks.parts, true, " – Keep", sound) }
     } else if a > 0, b > 0 { save(p, url, [ProScene(a: min(a, b), b: max(a, b))], false, " – AB", sound) }
+    else { failed(p) }
   }
 
+  private static func failed(_ p: PlayerCore) { ProGlow.show(ProGlow.green, p.mainWindow.window, times: 2) }
+
   private static func save(_ p: PlayerCore, _ url: URL, _ parts: [ProScene], _ near: Bool, _ end: String, _ sound: Int) {
-    guard ProExact.total(parts) >= 0.1, let desktop = try? ProProgress.desktop() else { return }
+    guard ProExact.total(parts) >= 0.1, let desktop = try? ProProgress.desktop() else { failed(p); return }
     busy.insert(url.path)
     ProProgress.still(ProCutJob(url, parts, near: near, stem: url.deletingPathExtension().lastPathComponent + end, folder: desktop, sound: sound)) { result in
       busy.remove(url.path)
-      if case .success = result { ProGlow.show(ProGlow.green, p.mainWindow.window) }
+      if case .success = result { ProGlow.show(ProGlow.green, p.mainWindow.window) } else { failed(p) }
     }
   }
 
   /// Takes the marked parts out of the film that plays.
   private static func shorten(_ p: PlayerCore, _ url: URL, _ parts: [ProScene], _ sound: Int) {
     let length = p.info.videoDuration?.second ?? 0, rest = ProExact.rest(parts, length)
-    guard length > 0, ProExact.total(rest) >= 0.1 else { return }
+    guard length > 0, ProExact.total(rest) >= 0.1 else { failed(p); return }
     let alert = NSAlert()
     alert.messageText = "Overwrite this clip?"
     alert.informativeText = "“\(url.lastPathComponent)” gets \(ProKeep.time(length - ProExact.total(rest))) shorter. The old version goes to the Trash."
@@ -286,7 +292,7 @@ enum ProSave {
     ProProgress.still(ProCutJob(url, rest, near: true, stem: "", folder: nil, sound: sound)) { result in
       busy.remove(url.path)
       ProFiles.shared.hold(url.path, false)
-      guard case .success(let made) = result else { return }
+      guard case .success(let made) = result else { failed(p); return }
       ProKeep.forget(url.path)
       if made.path != url.path { ProSessions.shared.moved(from: url.path, to: made.path) }
       show(p, url, made, parts)

@@ -2,7 +2,7 @@
 //  ProGlow.swift
 //  IINA Pro
 //
-//  The edge of the whole picture lights up when something is done. Without the light it did not work, nothing else tells it.
+//  The edge of the whole picture lights up once when something is done and twice when it did not work. Nothing else tells it.
 //
 
 import Cocoa
@@ -39,11 +39,11 @@ enum ProGlow {
     return NSColor(srgbRed: sum.r / sum.all, green: sum.g / sum.all, blue: sum.b / sum.all, alpha: 1)
   }
 
-  /// Quick Sort has moved or copied a file.
-  static func sorted(_ window: NSWindow?) {
+  /// Quick Sort: once when the file is in its folder, twice when it is not.
+  static func sorted(_ window: NSWindow?, _ worked: Bool = true) {
     let color = folder
     Logger.log(String(format: "Folder colour %02X%02X%02X", Int(color.redComponent * 255), Int(color.greenComponent * 255), Int(color.blueComponent * 255)))
-    show(color, window, name: "blue")
+    show(color, window, times: worked ? 1 : 2, name: "blue")
   }
 
   static func show(_ color: NSColor, _ window: NSWindow?, times: Int = 1, name: String? = nil) {
@@ -148,14 +148,14 @@ private final class ProGlowView: NSView {
 // MARK: - The key R
 
 enum ProRed {
-  /// Tags what is seen with the red of the Finder. It never takes the tag away, two lights say that it was there before.
+  /// Tags what is seen with the red of the Finder. It never takes the tag away. Two lights: it was there before, or it did not work.
   static func tag() {
     guard let url = ProFiles.front else { return }
     let window = ProImageWindow.active?.window ?? PlayerCore.active.mainWindow.window
     guard let red = ProTags.colours.first(where: { $0.color == 6 }) else { return }
     let old = ProTags.of(url)
     if old.contains(where: { $0.color == 6 || $0.isNamed(red.name) }) { ProGlow.show(ProGlow.red, window, times: 2); return }
-    guard (try? ProTags.set(old + [red], url)) != nil, ProTags.of(url).contains(where: { $0.color == 6 }) else { return }
+    guard (try? ProTags.set(old + [red], url)) != nil, ProTags.of(url).contains(where: { $0.color == 6 }) else { ProGlow.show(ProGlow.red, window, times: 2); return }
     ProGlow.show(ProGlow.red, window)
   }
 }

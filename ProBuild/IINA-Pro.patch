@@ -1855,7 +1855,7 @@ index bf89295..865de09 100644
        mapping.append(KeyMapping(rawKey: key, rawAction: action, isIINACommand: isIINACommand, comment: comment))
      }
 diff --git a/iina/MPVController.swift b/iina/MPVController.swift
-index cfe2936..4a9654d 100644
+index cfe2936..2ac0ef0 100644
 --- a/iina/MPVController.swift
 +++ b/iina/MPVController.swift
 @@ -432,6 +432,10 @@ class MPVController: NSObject {
@@ -2090,7 +2090,7 @@ index cfe2936..4a9654d 100644
  
      case MPV_EVENT_COMMAND_REPLY:
        let reply = event.pointee.reply_userdata
-@@ -1172,12 +1212,7 @@ class MPVController: NSObject {
+@@ -1172,12 +1212,8 @@ class MPVController: NSObject {
          guard code >= 0 else {
            let error = String(cString: mpv_error_string(code))
            log("Cannot take a screenshot, mpv API error: \(error), Return value: \(code)", level: .error)
@@ -2100,11 +2100,12 @@ index cfe2936..4a9654d 100644
 -          DispatchQueue.main.async {
 -            Utility.showAlert("screenshot.error_taking")
 -          }
-+          // No warning: without the white line it did not work.
++          // No warning: two white lights say that it did not work.
++          player.screenshotFailed()
            return
          }
          DispatchQueue.main.async { self.player.screenshotCallback() }
-@@ -1197,6 +1232,40 @@ class MPVController: NSObject {
+@@ -1197,6 +1233,40 @@ class MPVController: NSObject {
      }
    }
  
@@ -2145,7 +2146,7 @@ index cfe2936..4a9654d 100644
    // MARK: - Property listeners
  
    private func handlePropertyChange(_ name: String, _ property: mpv_event_property) {
-@@ -1232,11 +1301,12 @@ class MPVController: NSObject {
+@@ -1232,11 +1302,12 @@ class MPVController: NSObject {
        DispatchQueue.main.async { self.player.secondarySidChanged() }
  
      case MPVOption.PlaybackControl.pause:
@@ -2160,7 +2161,7 @@ index cfe2936..4a9654d 100644
  
      case MPVProperty.chapter:
        DispatchQueue.main.async { self.player.chapterChanged() }
-@@ -1484,6 +1554,8 @@ class MPVController: NSObject {
+@@ -1484,6 +1555,8 @@ class MPVController: NSObject {
        break
      }
  
@@ -2170,7 +2171,7 @@ index cfe2936..4a9654d 100644
      // plugins from a task in this queue. Accessing EventController data from a thread in this queue
      // results in data races that can cause a crash. See issue 3986.
 diff --git a/iina/MainMenuActions.swift b/iina/MainMenuActions.swift
-index 2f2383a..e72acc8 100644
+index 2f2383a..52eaee3 100644
 --- a/iina/MainMenuActions.swift
 +++ b/iina/MainMenuActions.swift
 @@ -52,26 +52,11 @@ class MainMenuActionHandler: NSResponder, NSMenuItemValidation {
@@ -2202,7 +2203,7 @@ index 2f2383a..e72acc8 100644
    }
  
  }
-@@ -517,3 +502,604 @@ extension MainMenuActionHandler {
+@@ -517,3 +502,608 @@ extension MainMenuActionHandler {
      }
    }
  }
@@ -2702,9 +2703,9 @@ index 2f2383a..e72acc8 100644
 +    let pictures = ProImageWindow.active, p = PlayerCore.active
 +    guard let src = pictures?.current ?? Self.source(p), !busy.contains(src.path), let identity = Self.identity(src) else { return }
 +    let window = pictures?.window ?? p.mainWindow.window
-+    // Nothing lights up: the key has no folder, the folder is gone or the file is already in it.
++    // Two lights: the key has no folder, the folder is gone or the file is already in it.
 +    guard let folder = ProSort.folder(n), ProSort.isThere(folder),
-+          folder.resolvingSymlinksInPath().path != src.deletingLastPathComponent().resolvingSymlinksInPath().path else { return }
++          folder.resolvingSymlinksInPath().path != src.deletingLastPathComponent().resolvingSymlinksInPath().path else { ProGlow.sorted(window, false); return }
 +    busy.insert(src.path)
 +    let copy = ProSort.copies, place: Int
 +    var alone = false
@@ -2739,6 +2740,7 @@ index 2f2383a..e72acc8 100644
 +        case .failure(let error):
 +          Logger.log("Quick Sort: \(error.localizedDescription)", level: .error)
 +          if !copy { self.comeBack(src, to: place, pictures, p, play: false) }
++          ProGlow.sorted(window, false)
 +        case .success:
 +          if !copy { ProSessions.shared.moved(from: src.path, to: dest.path) }
 +          let made = Self.identity(dest)
@@ -2754,15 +2756,18 @@ index 2f2383a..e72acc8 100644
 +
 +  /// ⌘Z after a wrong key: the file is back at its place and plays again.
 +  private func unsort(_ src: URL, _ dest: URL, _ made: NSObject?, _ place: Int, _ copy: Bool, _ pictures: ProImageWindow?, _ p: PlayerCore?) {
-+    let fm = FileManager.default
-+    guard let made = made, made.isEqual(Self.identity(dest)), copy || !fm.fileExists(atPath: src.path) else { return }
++    let fm = FileManager.default, window = pictures?.window ?? p?.mainWindow.window
++    guard let made = made, made.isEqual(Self.identity(dest)), copy || !fm.fileExists(atPath: src.path) else { ProGlow.sorted(window, false); return }
 +    do {
 +      if copy { try fm.trashItem(at: dest, resultingItemURL: nil) } else {
 +        try fm.moveItem(at: dest, to: src)
 +        ProSessions.shared.moved(from: dest.path, to: src.path)
 +      }
 +      if let p = p { comeBack(src, to: place, pictures, p, play: true) }
-+    } catch { Logger.log("Quick Sort: \(error.localizedDescription)", level: .error) }
++    } catch {
++      Logger.log("Quick Sort: \(error.localizedDescription)", level: .error)
++      ProGlow.sorted(window, false)
++    }
 +  }
 +
 +  private func comeBack(_ src: URL, to place: Int, _ pictures: ProImageWindow?, _ p: PlayerCore, play: Bool) {
@@ -3738,7 +3743,7 @@ index 44d4946..f57c439 100755
      abLoopB.needsDisplay = true
      guard #unavailable(macOS 14) else { return }
 diff --git a/iina/PlayerCore.swift b/iina/PlayerCore.swift
-index e64bd6f..9ecc7c9 100644
+index e64bd6f..120f0e0 100644
 --- a/iina/PlayerCore.swift
 +++ b/iina/PlayerCore.swift
 @@ -87,7 +87,7 @@ class PlayerCore: NSObject {
@@ -3981,11 +3986,16 @@ index e64bd6f..9ecc7c9 100644
  
      var commandFlags: [String] = []
  
-@@ -1045,56 +1115,30 @@ class PlayerCore: NSObject {
+@@ -1045,56 +1115,35 @@ class PlayerCore: NSObject {
      return FFmpegController.createNSImage(withContentsOf: url)
    }
  
 -  func screenshotCallback() {
++  /// Two white lights, there is no new picture.
++  func screenshotFailed() {
++    DispatchQueue.main.async { ProGlow.show(ProGlow.white, self.mainWindow.window, times: 2) }
++  }
++
 +  /// `made`: the file, if it is known. mpv only says that there is a new one.
 +  func screenshotCallback(_ made: URL? = nil) {
      let saveToFile = Preference.bool(for: .screenshotSaveToFile)
@@ -3993,7 +4003,7 @@ index e64bd6f..9ecc7c9 100644
      guard saveToFile || saveToClipboard else { return }
      log("Screenshot done: saveToFile=\(saveToFile), saveToClipboard=\(saveToClipboard)", level: .verbose)
  
-     guard let imageFolder = mpv.getString(MPVOption.Screenshot.screenshotDir) else { return }
+-    guard let imageFolder = mpv.getString(MPVOption.Screenshot.screenshotDir) else { return }
 -    guard let lastScreenshotURL = Utility.getLatestScreenshot(from: imageFolder) else { return }
 -    guard let image = createImage(lastScreenshotURL) else {
 -      self.sendOSD(.screenshot)
@@ -4003,7 +4013,8 @@ index e64bd6f..9ecc7c9 100644
 -      return
 -    }
 -    if saveToClipboard {
-+    guard let lastScreenshotURL = made ?? Utility.getLatestScreenshot(from: imageFolder) else { return }
++    guard let imageFolder = mpv.getString(MPVOption.Screenshot.screenshotDir),
++          let lastScreenshotURL = made ?? Utility.getLatestScreenshot(from: imageFolder) else { screenshotFailed(); return }
 +    // The newest picture in the folder may still be the one from yesterday.
 +    let age = (try? lastScreenshotURL.resourceValues(forKeys: [.creationDateKey]))?.creationDate?.timeIntervalSinceNow ?? -999
 +    let copied: Bool
@@ -4033,7 +4044,7 @@ index e64bd6f..9ecc7c9 100644
 +    } else { copied = false }
 +    if !saveToFile { try? FileManager.default.removeItem(at: lastScreenshotURL) }
 +    // Only a white line, no small picture and no words.
-+    guard age > -30, saveToFile || copied else { return }
++    guard age > -30, saveToFile || copied else { screenshotFailed(); return }
 +    DispatchQueue.main.async { ProGlow.show(ProGlow.white, self.mainWindow.window) }
    }
  
@@ -4052,7 +4063,7 @@ index e64bd6f..9ecc7c9 100644
      // may subject to change
      mpv.command(.abLoop)
      syncAbLoop()
-@@ -1448,11 +1492,21 @@ class PlayerCore: NSObject {
+@@ -1448,11 +1497,21 @@ class PlayerCore: NSObject {
    }
  
    func playFileInPlaylist(_ pos: Int) {
@@ -4074,7 +4085,7 @@ index e64bd6f..9ecc7c9 100644
      if nextMedia == false && (info.playlist.first?.isPlaying) ?? false {
        seek(absoluteSecond: 0)
      } else {
-@@ -1475,23 +1529,14 @@ class PlayerCore: NSObject {
+@@ -1475,23 +1534,14 @@ class PlayerCore: NSObject {
      return chapter
    }
  
@@ -4105,7 +4116,7 @@ index e64bd6f..9ecc7c9 100644
    }
  
    func setCrop(fromFilter filter: MPVFilter) {
-@@ -1523,45 +1568,16 @@ class PlayerCore: NSObject {
+@@ -1523,45 +1573,16 @@ class PlayerCore: NSObject {
    /// This method will prompt the user to change IINA's video preferences if hardware decoding is set to `auto`.
    /// - Parameter filter: The filter to add.
    /// - Returns: `true` if the filter was successfully added, `false` otherwise.
@@ -4158,7 +4169,7 @@ index e64bd6f..9ecc7c9 100644
      if !result {
        log("Failed to add video filter \(filter)", level: .warning)
      } else {
-@@ -1888,6 +1904,13 @@ class PlayerCore: NSObject {
+@@ -1888,6 +1909,13 @@ class PlayerCore: NSObject {
    func fileStarted(path: String) {
      guard info.state.active else { return }
      log("File started")
@@ -4172,7 +4183,7 @@ index e64bd6f..9ecc7c9 100644
      info.justStartedFile = true
      info.disableOSDForFileLoading = true
      currentMediaIsAudio = .unknown
-@@ -1941,7 +1964,6 @@ class PlayerCore: NSObject {
+@@ -1941,7 +1969,6 @@ class PlayerCore: NSObject {
            try checkTicket(currentTicket)
            setTrack(1, forType: .sub)
          }
@@ -4180,7 +4191,7 @@ index e64bd6f..9ecc7c9 100644
        } catch TicketExpiredError.ticketExpired {
          log("Background task stopping due to ticket expiration")
        } catch let err {
-@@ -2036,12 +2058,30 @@ class PlayerCore: NSObject {
+@@ -2036,12 +2063,30 @@ class PlayerCore: NSObject {
          AppDelegate.shared.noteNewRecentDocumentURL(url)
        }
      }
@@ -4212,7 +4223,7 @@ index e64bd6f..9ecc7c9 100644
      // if receive end-file when loading file, might be error
      // wait for idle
      if info.state == .loading || info.state == .starting {
-@@ -2060,12 +2100,14 @@ class PlayerCore: NSObject {
+@@ -2060,12 +2105,14 @@ class PlayerCore: NSObject {
  
    func aidChanged() {
      guard info.state.active else { return }
@@ -4228,7 +4239,7 @@ index e64bd6f..9ecc7c9 100644
    }
  
    func chapterChanged() {
-@@ -2114,9 +2156,13 @@ class PlayerCore: NSObject {
+@@ -2114,9 +2161,13 @@ class PlayerCore: NSObject {
  
    func idleActiveChanged() {
      if receivedEndFileWhileLoading && info.state == .starting {
@@ -4243,7 +4254,7 @@ index e64bd6f..9ecc7c9 100644
            AppDelegate.shared.openURLWindow.failedToLoadURL()
          } else {
            Utility.showAlert("error_open")
-@@ -2134,6 +2180,7 @@ class PlayerCore: NSObject {
+@@ -2134,6 +2185,7 @@ class PlayerCore: NSObject {
        }
      }
      if info.state != .loading {
@@ -4251,7 +4262,7 @@ index e64bd6f..9ecc7c9 100644
        log("Playback has stopped")
        info.state = .idle
        postNotification(.iinaPlayerStopped)
-@@ -2189,7 +2236,8 @@ class PlayerCore: NSObject {
+@@ -2189,7 +2241,8 @@ class PlayerCore: NSObject {
      // restart even while paused. See issue #5337.
      syncUI(.time)
      reloadSavedIINAfilters()
@@ -4261,7 +4272,7 @@ index e64bd6f..9ecc7c9 100644
      // The new video's size is guaranteed to be available. Reset the flags used for window resizing.
      // We can't put this in MPV_EVENT_VIDEO_RECONFIG because it can be emitted with the old video's size
      // after switching to a new video.
-@@ -2207,6 +2255,8 @@ class PlayerCore: NSObject {
+@@ -2207,6 +2260,8 @@ class PlayerCore: NSObject {
      // No need to refresh if playback is being stopped. Must not attempt to refresh if mpv is
      // terminating as accessing mpv once shutdown has been initiated can trigger a crash.
      guard info.state.active else { return }
@@ -4270,7 +4281,7 @@ index e64bd6f..9ecc7c9 100644
      mainWindow.videoView.refreshEdrMode()
    }
  
-@@ -2319,9 +2369,10 @@ class PlayerCore: NSObject {
+@@ -2319,9 +2374,10 @@ class PlayerCore: NSObject {
  
    func vidChanged() {
      guard info.state.active else { return }
@@ -4282,7 +4293,7 @@ index e64bd6f..9ecc7c9 100644
    }
  
    func windowScaleChanged() {
-@@ -2476,11 +2527,14 @@ class PlayerCore: NSObject {
+@@ -2476,11 +2532,14 @@ class PlayerCore: NSObject {
        AppDelegate.shared.openURLWindow.close()
      }
      if info.state == .loaded {
@@ -4298,7 +4309,7 @@ index e64bd6f..9ecc7c9 100644
          mainWindow.toggleWindowFullScreen()
        }
      }
-@@ -2498,6 +2552,7 @@ class PlayerCore: NSObject {
+@@ -2498,6 +2557,7 @@ class PlayerCore: NSObject {
  
    @objc func syncUITime() {
      syncUI(.time)
@@ -4306,7 +4317,7 @@ index e64bd6f..9ecc7c9 100644
    }
    
    func syncUI(_ options: [SyncUIOption]) {
-@@ -2699,6 +2754,8 @@ class PlayerCore: NSObject {
+@@ -2699,6 +2759,8 @@ class PlayerCore: NSObject {
          track.demuxChannels = mpv.getString(MPVProperty.trackListNDemuxChannels(index))
          track.demuxSamplerate = mpv.getInt(MPVProperty.trackListNDemuxSamplerate(index))
  
@@ -4315,7 +4326,7 @@ index e64bd6f..9ecc7c9 100644
          // add to lists
          switch track.type {
          case .audio:
-@@ -2876,7 +2933,8 @@ class PlayerCore: NSObject {
+@@ -2876,7 +2938,8 @@ class PlayerCore: NSObject {
        switch label {
        case Constants.FilterName.crop:
          info.cropFilter = filter
@@ -4325,7 +4336,7 @@ index e64bd6f..9ecc7c9 100644
        case Constants.FilterName.flip:
          info.flipFilter = filter
        case Constants.FilterName.mirror:
-@@ -2976,3 +3034,98 @@ extension PlayerCore: FFmpegControllerDelegate {
+@@ -2976,3 +3039,98 @@ extension PlayerCore: FFmpegControllerDelegate {
      }
    }
  }

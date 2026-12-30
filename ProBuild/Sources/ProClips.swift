@@ -368,7 +368,9 @@ enum ProLast {
       }
       DispatchQueue.main.async {
         busy.remove(url)
-        if case .success = result { ProGlow.show(ProGlow.white, p.mainWindow.window) }
+        var worked = false
+        if case .success = result { worked = true }
+        ProGlow.show(ProGlow.white, p.mainWindow.window, times: worked ? 1 : 2)
       }
     }
   }

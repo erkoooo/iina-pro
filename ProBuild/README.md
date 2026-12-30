@@ -1,4 +1,4 @@
-# IINA Pro 1.6.2
+# IINA Pro 1.6.3
 
 Basis: IINA 1.4.1 mit dem Patch `IINA-Pro.patch` und den Dateien in `Sources`. Gebaut wird von Hand über „Actions → IINA Pro“ oder beim Ändern von `bauen.txt` im Zweig `iina-pro-1.5`. Die Zweige älterer Fassungen bleiben unverändert.
 
@@ -44,12 +44,12 @@ Drei trainierte Netze liegen in der App und arbeiten ohne Internet: Robust Video
 
 **Leuchten statt Kästen** (`ProGlow.swift`)
 
-- Eine dünne Linie um das Bild leuchtet kurz auf: rot, wenn R den roten Tag gesetzt hat (zweimal, wenn er schon da war), weiß nach einem Screenshot mit S, grün nach ⌘E. Kommt keine Linie, hat es nicht geklappt. Eine Meldung gibt es nicht.
+- Der Rand des Bildes leuchtet kurz auf: rot bei R, weiß bei S, grün bei ⌘E, in der Farbe der Ordner bei 1 bis 9. Einmal heißt geklappt, zweimal heißt nicht geklappt (bei R auch: der rote Tag war schon da). Eine Meldung gibt es nicht.
 
 **Quick Sort** (Tools → Sort with the Keys 1 to 9, `ProSort.swift`)
 
 - Eingeschaltet legt eine Zahl von 1 bis 9 das laufende Video in den Ordner, der für sie gewählt ist, und das nächste Video des alten Ordners spielt sofort. Ausgeschaltet tun die Zahlen nichts.
-- Sobald eine Zahl einen Ordner hat, ist es an. Hat es geklappt, leuchtet der Rand in der Farbe der Ordner dieses Macs. Kein Licht heißt: nichts verschoben.
+- Sobald eine Zahl einen Ordner hat, ist es an. Hat es geklappt, leuchtet der Rand einmal in der Farbe der Ordner dieses Macs, sonst zweimal.
 - „Quick Sort Folders …“ und die Seite „Folders“ in den Einstellungen zeigen die neun Ordner. Ein Klick wählt einen, das Kreuz leert ihn. Oben steht, ob verschoben oder kopiert wird. Alles bleibt gespeichert, auch wenn ein Ordner später anders heißt.
 - Nichts wird ersetzt: Gibt es den Namen schon, bekommt die Datei eine Zahl dahinter. ⌘Z holt das letzte Video zurück und spielt es. Für Bilder gilt dasselbe.
 
