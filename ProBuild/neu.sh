@@ -195,7 +195,7 @@ neu_tags() {
   echo "== Neu: Tags"
   local C PX PY PW PH; C="$(new lang.mp4 tags.mp4)"; opened "$C"; place 500 200 640 360; box tags >/dev/null; key 49 "" 0.4; t move $((X+WW-60)) $((Y+52)); sleep 0.8
   # The mouse goes to the button like a hand would.
-  strip_() { local P; P=$(lim 12 osascript -e 'tell application "System Events" to tell process "IINA Pro" to get {position, size} of (first button of window 1 whose name is "'"$1"'")' 2>&1 | tr -d ' '); IFS=, read -r BX BY BW BH <<< "$P"; echo "Knopf $1: $P"; t move $((BX+BW/2)) $((BY+BH/2)); sleep 0.5; t click $((BX+BW/2)) $((BY+BH/2)); }
+  strip_() { local P; P=$(lim 12 osascript -e 'tell application "System Events" to tell process "IINA Pro" to get {position, size} of (first button of (first window whose name is not "IINA Pro Bar") whose name is "'"$1"'")' 2>&1 | tr -d ' '); IFS=, read -r BX BY BW BH <<< "$P"; echo "Knopf $1: $P"; t move $((BX+BW/2)) $((BY+BH/2)); sleep 0.5; t click $((BX+BW/2)) $((BY+BH/2)); }
   list_() { read -r PX PY PW PH _ <<< "$(t win | awk '$3==252{print;exit}')"; }
   strip_ Tags; sleep 1.5; list_; echo "Liste: $PX $PY $PW x $PH"; shot tags-1 1100
   [ -n "$PX" ] && good "die Liste ist da" || bad "keine Liste"
@@ -424,8 +424,8 @@ neu_licht() {
 }
 # The title bar near the upper edge, the buttons exactly under the mouse.
 neu_oben() {
-  echo "== Neu: oben"; local s w y A
-  tags_() { lim 10 osascript -e 'tell application "System Events" to tell process "IINA Pro" to get exists (first button of window 1 whose name is "Tags" or description is "Tags")' 2>&1; }
+  echo "== Neu: oben"; fresh; open -a "$APP"; sleep 5; local s w y A
+  tags_() { lim 10 osascript -e 'tell application "System Events" to tell process "IINA Pro" to get exists (first button of (first window whose name is not "IINA Pro Bar") whose name is "Tags" or description is "Tags")' 2>&1; }
   rot_() { screencapture -x -R"$X,$Y,80,28" /tmp/rot.png; python3 - <<'P'
 import subprocess,struct
 subprocess.run(['sips','-s','format','bmp','/tmp/rot.png','--out','/tmp/rot.bmp'],capture_output=True)
@@ -464,13 +464,13 @@ neu_stumm() {
 # Without the mouse the bar stays at 20 %, with the mouse on it it has the strength of the settings.
 neu_ruhe() {
   echo "== Neu: Leiste bleibt mit 20 %"; local s n C A
-  stark_() { t faint | cut -d' ' -f1 | head -1; }
+  fresh; open -a "$APP"; sleep 5; stark_() { t faint | cut -d' ' -f1 | head -1; }
   for s in "0 IINA Pro Light" "1 IINA Pro Dark"; do n=${s%% *}; s=${s#* }; skin "$s"; home; opened "$(film r1890x1070 "ruhe$n")"; place 300 200 800 450; main_; sleep 1; want "$s: ohne Maus" "$(stark_)" 20; part "ruhe-$n-ohne" "$((X-10)),$((Y+HH-140)),$((WW+20)),190" 900
     A=$(t look "$((X+60))" "$((Y+HH+8))" "$((WW-120))" 28 2>/dev/null); t move $((X+WW/2)) $((Y+HH/2)); sleep 1; want "$s: Maus im Bild" "$(stark_)" 20; t move $((X+WW/2)) $((Y+HH+22)); sleep 0.6; want "$s: Maus darauf" "$(stark_)" 100; part "ruhe-$n-mit" "$((X-10)),$((Y+HH-140)),$((WW+20)),190" 900; t move $((X+WW/2)) $((Y+HH/2)); sleep 1; want "$s: Maus weg" "$(stark_)" 20
     defaults write $ID "ProOpacity.$n" -float 0.6; skin "$s"; home; opened "$(film r1890x1070 "ruhe6$n")"; place 300 200 800 450; main_; sleep 1; want "$s, 60 %: ohne Maus" "$(stark_)" 20; t move $((X+WW/2)) $((Y+HH+22)); sleep 0.6; want "$s, 60 %: Maus darauf" "$(stark_)" 60; defaults delete $ID "ProOpacity.$n"; home; closed; done
   skin "IINA Pro Light"; home; opened "$(film r1890x1070 tief)"; place 300 200 800 450; ev "set position of window 1 to {300, 600}"; sleep 1.5; box tief >/dev/null; main_; echo "tief: Fenster $X $Y $WW $HH, Leiste $(t faint)"; A=$Y; sleep 1; main_; want "ohne Platz darunter: Fenster bleibt stehen" "$Y" "$A"; shot ruhe-tief 900
   t move $((X+WW/2)) $(( $(t faint | cut -d' ' -f2 | head -1) + 14 )); sleep 1; shot ruhe-tief-mit 900; want "Leiste kommt" "$(stark_)" 100; home; sleep 1; main_; want "Fenster wieder am Platz" "$Y" "$A"; want "Leiste wieder schwach" "$(stark_)" 20
-  closed; defaults write $ID useLegacyFullScreen -bool true; fresh; skin "IINA Pro Light"; home; opened "$(film r1890x1070 ruhevoll)"; place 300 200 800 450; type_ f "" 4; set -- $(t win ruhevoll); echo "Vollbild: $*"; shot ruhe-voll 900; t move $(($1+$3/2)) $(($2+$4-20)); sleep 1; shot ruhe-voll-mit 900; t move $(($1+$3/2)) $(($2+$4/2)); sleep 1.5; shot ruhe-voll-danach 900; key 53 "" 3; want "nach dem Vollbild wieder schwach" "$(stark_)" 20; closed; defaults delete $ID useLegacyFullScreen; fresh
+  closed; defaults write $ID useLegacyFullScreen -bool true; fresh; home; launchctl bootout "gui/$(id -u)/com.apple.Dock.agent" 2>&1; sleep 2; opened "$(film r1890x1070 ruhevoll)"; place 300 200 800 450; type_ f "" 4; set -- $(t win ruhevoll); echo "Vollbild: $*"; shot ruhe-voll 900; t move $(($1+$3/2)) $(($2+$4-20)); sleep 1; shot ruhe-voll-mit 900; t move $(($1+$3/2)) $(($2+$4/2)); sleep 1.5; shot ruhe-voll-danach 900; key 53 "" 3; want "nach dem Vollbild wieder schwach" "$(stark_)" 20; closed; defaults delete $ID useLegacyFullScreen; launchctl bootstrap "gui/$(id -u)" /System/Library/LaunchAgents/com.apple.Dock.plist 2>&1; fresh; open -a "$APP"; sleep 5
   for s in "2 IINA Original" "3 Original QuickTime"; do n=${s%% *}; s=${s#* }; skin "$s"; home; opened "$(film r1890x1070 "ruhe$n")"; place 300 200 800 450; main_; sleep 1.5; part "ruhe-$n-ohne" "$X,$((Y+HH-150)),$WW,150" 900; t move $((X+WW/2)) $((Y+100)); sleep 1; part "ruhe-$n-bild" "$X,$((Y+HH-150)),$WW,150" 900; sleep 3.5; part "ruhe-$n-spaeter" "$X,$((Y+HH-150)),$WW,150" 900
     t move $((X+WW/2)) $((Y+HH-62)); sleep 0.3; t move $((X+WW/2+3)) $((Y+HH-62)); sleep 1; part "ruhe-$n-mit" "$X,$((Y+HH-150)),$WW,150" 900; t move $((X+WW/2)) $((Y+100)); sleep 1; part "ruhe-$n-danach" "$X,$((Y+HH-150)),$WW,150" 900; home; closed; done
   mkdir -p "$W/ruhe"; cp effekte/bild-a.jpg "$W/ruhe/"; skin "IINA Pro Light"; home; open -a "$APP" "$W/ruhe/bild-a.jpg"; sleep 3; want "Bilder: wie bisher keine Leiste" "$(stark_)" ""; leer; fresh

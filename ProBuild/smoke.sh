@@ -15,7 +15,7 @@ pic() { sips -s format jpeg -s formatOptions "${3:-45}" -Z "${2:-1150}" "$OUT/$1
 shot() { screencapture -x "$OUT/$1.png"; pgrep -x "IINA Pro" >/dev/null && echo "shot $1 alive" || echo "shot $1 APP NOT RUNNING"; pic "$1" "$2"; check "$1"; }
 part() { screencapture -x -R"$2" "$OUT/$1.png"; pic "$1" "${3:-520}" 55; }
 lim() { perl -e 'alarm shift; exec @ARGV' "$@"; }
-ev() { lim 12 osascript -e "tell application \"System Events\" to tell process \"IINA Pro\" to $1" 2>&1 | sed 's/^/ev: /'; }
+ev() { local c="${1//window 1/(first window whose name is not \"IINA Pro Bar\")}"; lim 12 osascript -e "tell application \"System Events\" to tell process \"IINA Pro\" to $c" 2>&1 | sed 's/^/ev: /'; }
 with() { [ -n "$1" ] && echo " using {$1}"; }
 key() { ev "key code $1$(with "$2")" ; sleep "${3:-0.6}"; }
 type_() { ev "keystroke \"$1\"$(with "$2")"; sleep "${3:-0.6}"; }
@@ -49,7 +49,7 @@ pro() { ev "click menu item \"$1\" of menu 1 of (last menu bar item of menu bar 
 skin() { ev "click menu item \"$1\" of menu 1 of menu item \"Bar\" of menu 1 of (last menu bar item of menu bar 1 whose name is \"Tools\")"; sleep 1; }
 place() { ev "set size of window 1 to {$3, $4}"; ev "set position of window 1 to {$1, $2}"; sleep 1; }
 home() { t move 30 500; sleep 1; }
-fresh() { quit_; pkill -9 -x "IINA Pro" && sleep 1; }
+fresh() { quit_; pkill -9 -x "IINA Pro" && sleep 1; pkill -x CoreServicesUIAgent; true; }
 good() { echo "GUT: $1"; }
 bad() { echo "FEHLER: $1"; }
 want() { [ "$2" = "$3" ] && good "$1" || bad "$1 (ist: $2, soll: $3)"; }

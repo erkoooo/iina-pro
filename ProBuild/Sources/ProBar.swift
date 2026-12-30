@@ -724,7 +724,11 @@ final class ProBarHost: NSObject {
     if resting, overlay != inside || (overlay ? face.superview !== w.contentView : panel?.parent !== w) { hideNow() }
     if resting {
       beat += 1
-      if beat % 3 == 0, w.occlusionState.contains(.visible) { refresh() }
+      if beat % 3 == 0, w.occlusionState.contains(.visible) {
+        refresh()
+        // Whatever has moved it, it belongs to the film.
+        follow()
+      }
       return
     }
     resting = true
@@ -803,6 +807,7 @@ final class ProBarHost: NSObject {
     let p = panel ?? {
       let p = ProBarPanel(contentRect: NSRect(x: 0, y: 0, width: 400, height: ProBarView.height), styleMask: [.borderless, .nonactivatingPanel],
                           backing: .buffered, defer: false)
+      p.title = "IINA Pro Bar"
       p.isOpaque = false
       p.backgroundColor = .clear
       p.hasShadow = false
