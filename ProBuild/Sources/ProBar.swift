@@ -572,7 +572,7 @@ private final class ProBarPanel: NSPanel {
 }
 
 /// Puts the bar below a window, or into the black border in full screen. The bar of QuickTime always lies on the picture.
-/// With a film it never goes away completely, without the mouse it is only faint.
+/// With a film it is faint while the mouse moves over the picture, strong with the mouse on it and gone when the mouse rests.
 final class ProBarHost: NSObject {
   static let gap: CGFloat = 8
   static let least: CGFloat = 285
@@ -604,6 +604,10 @@ final class ProBarHost: NSObject {
   /// It is there, but faint.
   private var resting = false
   private var beat = 0
+  /// Where the mouse was and when it last moved over the film.
+  private var seen: NSPoint?
+  private var stirred = Date.distantPast
+  private var awake: Bool { Date().timeIntervalSince(stirred) < 2.5 }
   private var panel: ProBarPanel?
   private var timer: Timer?
   private var outside: Date?
@@ -700,6 +704,7 @@ final class ProBarHost: NSObject {
 
   /// Looks for the mouse. Outside of the window it sends no events.
   func mouseMoved() {
+    if !bar.images { stir() }
     stay()
     guard !shown, !moving, let w = window, w.isVisible, !w.isMiniaturized, w.isOnActiveSpace, NSEvent.pressedMouseButtons == 0 else { entered = nil; return }
     let point = NSEvent.mouseLocation
@@ -713,11 +718,32 @@ final class ProBarHost: NSObject {
     if Date().timeIntervalSince(since) > 0.03 { show() }
   }
 
-  /// The faint bar: it comes with the film and only follows the time.
+  private func stir() {
+    let point = NSEvent.mouseLocation
+    defer { seen = point }
+    // A film that opens under the mouse has not been touched yet.
+    guard let old = seen, old != point, let w = window else { return }
+    var place = w.frame
+    if !fullscreen(), !isQuick { place = place.union(zone) }
+    stirred = place.contains(point) && !covered(point) ? Date() : .distantPast
+  }
+
+  /// The faint bar: it comes when the mouse moves over the film and goes when it rests or leaves.
   private func stay() {
     guard !bar.images, !shown, !moving else { return }
     guard let w = window, w.isVisible, !w.isMiniaturized, ready(), skin.rest > 0 else {
       if resting { hideNow() }
+      return
+    }
+    guard awake else {
+      if resting {
+        resting = false
+        let inFull = overlay
+        fade(0, 0.25) { [weak self] in
+          guard let self = self, !self.shown, !self.resting else { return }
+          self.remove(inFull)
+        }
+      }
       return
     }
     let inside = fullscreen() || isQuick
@@ -733,10 +759,12 @@ final class ProBarHost: NSObject {
     }
     resting = true
     overlay = inside
+    // It may still be fading away.
+    let there = overlay ? face.superview === w.contentView : panel?.parent === w
     forgetMouse()
     refresh()
     if overlay { showInside(w) } else { showBelow(w) }
-    set(0)
+    if !there { set(0) }
     fade(skin.rest, 0.2)
   }
 
@@ -907,7 +935,7 @@ final class ProBarHost: NSObject {
     guard shown else { return }
     let inFull = overlay
     finish()
-    resting = !bar.images && skin.rest > 0 && ready()
+    resting = !bar.images && awake && skin.rest > 0 && ready()
     fade(resting ? skin.rest : 0, 0.15) { [weak self] in
       guard let self = self, !self.shown, !self.resting else { return }
       self.remove(inFull)
