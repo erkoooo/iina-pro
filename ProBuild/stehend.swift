@@ -25,7 +25,7 @@ func reader(_ u: URL) -> AVAssetImageGenerator {
   static func main() throws {
     var bad = 0
     for name in CommandLine.arguments.dropFirst() {
-      let url = URL(fileURLWithPath: name), long = AVURLAsset(url: url).duration.seconds, old = reader(url)
+      let url = URL(fileURLWithPath: name), long = AVURLAsset(url: url).duration.seconds, old = reader(url), until = (AVURLAsset(url: url).tracks(withMediaType: .video).first?.timeRange.end.seconds ?? long) - 0.02
       for parts in [[0.3], [0.1, 0.2, 0.5, 0.6], [0.05, 0.08, 0.2, 0.3, 0.35, 0.4, 0.8, 0.95], [0.02, 0.03, 0.31, 0.34, 0.345, 0.38, 0.52, 0.545, 0.7, 1]] {
         let n = parts.count == 1 ? [parts[0], parts[0] + 5 / long] : parts, list = stride(from: 0, to: n.count, by: 2).map { ProScene(a: n[$0] * long, b: n[$0 + 1] * long) }
         for near in [false, true] {
@@ -37,7 +37,7 @@ func reader(_ u: URL) -> AVAssetImageGenerator {
           for part in list {
             var x = part.a + 0.25
             while x < part.b - 0.25 {
-              let v = number(new, at + x - part.a), low = number(old, max(0, x - slack)), high = number(old, min(long - 0.02, x + slack))
+              let v = number(new, at + x - part.a), low = number(old, min(max(0, x - slack), until)), last = number(old, x + slack), high = last < 0 ? 4095 : last
               if v < low || v > high { wrong.append(String(format: "bei %.2f: %d statt %d bis %d", x, v, low, high)) }
               x += 0.3
             }

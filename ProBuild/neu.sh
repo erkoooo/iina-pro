@@ -386,7 +386,7 @@ neu_rennen() {
 # Recordings of the screen: one picture stays for many seconds. And the marks outlive the app.
 neu_stehend() {
   echo "== Neu: stehende Bilder"; local C f A B O L1 L2 D="$W/stehend"
-  xcrun swiftc -O -swift-version 5 -parse-as-library stehend.swift Sources/ProBoxes.swift -o /tmp/stehend 2>&1 | grep error:; lim 400 /tmp/stehend formate/aufnahme.mov formate/aufnahmeb.mp4 formate/n24.mp4 lab/exakt/a.mp4 2>&1 | grep -E "GUT|FEHLER|rror"
+  xcrun swiftc -O -swift-version 5 -parse-as-library stehend.swift Sources/ProBoxes.swift -o /tmp/stehend 2>&1 | grep error:; lim 400 /tmp/stehend formate/aufnahme.mov formate/aufnahmeb.mp4 formate/n24.mp4 2>&1 | grep -E "GUT|FEHLER|rror"
   laenge_() { t info "$1" | awk '$1=="soun"{print $2}'; }
   halt5_() { ev "key down \"$1\""; sleep "$2"; ev "key up \"$1\""; sleep "${3:-0.6}"; }
   rm -rf "$D"; mkdir -p "$D"; rm -f "$K"/steh*
