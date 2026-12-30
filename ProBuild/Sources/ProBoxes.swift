@@ -3,6 +3,7 @@
 //  IINA Pro
 //
 //  Cuts MP4 and MOV files. The pictures and sounds are copied byte by byte, only the lists that say where they are get written anew.
+//  In a recording of the screen one picture can stay for minutes. Such a picture is cut in the middle, only its time changes.
 //  A picture can only be read with all the pictures since the last full one. Those are copied too, and the list of edits says that they are not shown.
 //
 
@@ -49,9 +50,12 @@ final class ProBoxes {
     private(set) var sizes = [Int32](), fixed = 0, count = 0
     private var firsts = [Int](), places = [Int](), kinds = [Int](), inner = [Int32]()
     private(set) var starts = [Int](), step = 0, shifts = [Int32](), syncs: [Int]?
+    /// A picture that stays longer than this is cut in the middle, all others stay whole.
+    var long: Int { max(1, scale / 10) }
     /// (length, beginning in the track or -1 for nothing), in the units of the track.
     private(set) var edits = [(length: Int, from: Int)]()
     private(set) var rolls = false
+    private(set) var format = ""
     private var numbered = false
     private let r: Reader
     /// The pictures in the order in which they are seen.
@@ -126,7 +130,8 @@ final class ProBoxes {
       if let stss = tables["stss"] { syncs = (0..<min(r.u32(stss.body + 4), (stss.end - stss.body - 8) / 4)).map { r.u32(stss.body + 8 + 4 * $0) - 1 } }
       if let entry = ProBoxes.children(r, stsd.body + 8, stsd.end).first, ["hvc1", "hev1", "dvh1", "dvhe"].contains(entry.type),
          let setup = ProBoxes.children(r, entry.body + 78, entry.end).first(where: { $0.type == "hvcC" }), r.u8(setup.body + 21) & 3 == 3 { numbered = true }
-      rolls = String(decoding: r.bytes(stsd.body + 12, stsd.body + 16), as: UTF8.self) == "mp4a"
+      format = String(data: r.bytes(stsd.body + 12, stsd.body + 16), encoding: .macOSRoman) ?? ""
+      rolls = format == "mp4a"
 
       // What of it is shown.
       let whole = dts(count)
@@ -141,6 +146,19 @@ final class ProBoxes {
         }
       }
       if edits.allSatisfy({ $0.from < 0 }) { edits.append((whole, 0)) }
+    }
+
+    /// How long it is on the time line of the film.
+    var total: Int { edits.reduce(0) { $0 + $1.length } }
+
+    /// Until when the last picture stays. The lists only know when pictures are read, which says nothing about the last one if they are read in another order.
+    private lazy var finish: Int = max(pts(at(count - 1)) + length(at(count - 1)), edits.last.map { $0.from < 0 ? 0 : $0.from + $0.length } ?? 0)
+
+    /// The sound goes on after the last change of the picture: that one stays until the end.
+    func hold(_ more: Int) {
+      guard more > 0, let last = edits.last, last.from >= 0, last.from + last.length > pts(at(count - 1)) else { return }
+      edits[edits.count - 1].length += more
+      finish = max(finish, last.from + last.length + more)
     }
 
     private func last() -> Int { shifts.isEmpty ? dts(count) : (0..<count).map { pts($0) + length($0) }.max() ?? 0 }
@@ -210,7 +228,7 @@ final class ProBoxes {
     }
     func at(_ place: Int) -> Int { seen.isEmpty ? place : seen[place] }
     /// A picture stays until the next one comes.
-    func end(_ place: Int) -> Int { place + 1 < count ? max(pts(at(place)), pts(at(place + 1))) : pts(at(place)) + length(at(place)) }
+    func end(_ place: Int) -> Int { place + 1 < count ? max(pts(at(place)), pts(at(place + 1))) : finish }
 
     /// The full picture that everything begins with for the picture at this time.
     func root(_ sample: Int) -> Int {
@@ -227,6 +245,10 @@ final class ProBoxes {
     var runs = [(from: Int, to: Int)]()
     /// In the units of the track. `from` is a time in the new track, -1 for nothing.
     var edits = [(length: Int, from: Int)]()
+    /// What is shown of every run, in the times of the source.
+    private var shows = [(run: Int, start: Int, end: Int)]()
+    /// New times for every sample, only if pictures stay long.
+    private(set) var times: (steps: [Int], shifts: [Int])?
     /// The time in the new track where the last run begins.
     private var base = 0
     init(_ track: Track) { self.track = track }
@@ -239,6 +261,7 @@ final class ProBoxes {
         if let last = runs.last { base += track.dts(last.to + 1) - track.dts(last.from) }
         runs.append((from, to))
       }
+      shows.append((runs.count - 1, start, start + length))
       let place = base + start - track.dts(runs[runs.count - 1].from)
       if let last = edits.last, last.from >= 0, last.from + last.length == place { edits[edits.count - 1].length += length } else { edits.append((length, place)) }
     }
@@ -247,8 +270,64 @@ final class ProBoxes {
       if let last = edits.last, last.from < 0 { edits[edits.count - 1].length += length } else { edits.append((length, -1)) }
     }
     var count: Int { runs.reduce(0) { $0 + $1.to - $1.from + 1 } }
-    var length: Int { runs.reduce(0) { $0 + track.dts($1.to + 1) - track.dts($1.from) } }
-  }
+    var length: Int { times?.steps.reduce(0, +) ?? runs.reduce(0) { $0 + track.dts($1.to + 1) - track.dts($1.from) } }
+
+    /// For pictures that stay long. Whatever is not shown gets short, and a picture that was already there when a part begins starts with that part.
+    /// So a player that doesn't care about the list of edits shows nearly the same. Films with an even pace never come here.
+    func settle() {
+      // `ahead`: how long before its time a picture is read, if they lie in another order. The same for every part, other players count on that.
+      let t = track, brief = max(1, t.scale / 3000), ahead = t.shifts.isEmpty ? 0 : max(20, t.scale / 30)
+      guard t.kind == "vide", runs.enumerated().contains(where: { n, r in
+        let stamps = (r.from...r.to).map { t.pts($0) }.sorted(), end = shows.filter { $0.run == n }.map { $0.end }.max() ?? 0
+        return zip(stamps, stamps.dropFirst() + [max(end, stamps[stamps.count - 1])]).contains { $1 - $0 > t.long }
+      }) else { return }
+      var seen = [Int](), read = [Int](), list = [(length: Int, from: Int)](), base = 0
+      for (n, run) in runs.enumerated() {
+        let order = (run.from...run.to).sorted { (t.pts($0), $0) < (t.pts($1), $1) }, stamps = order.map { t.pts($0) }
+        // Parts of the same run, those that touch are one.
+        var zones = [(start: Int, end: Int)]()
+        for s in shows where s.run == n { if let z = zones.last, s.start <= z.end { zones[zones.count - 1].end = max(z.end, s.end) } else { zones.append((s.start, s.end)) } }
+        // The picture that is there when a part begins, and until when the last one stays.
+        func there(_ time: Int) -> Int { max(0, (stamps.firstIndex { $0 > time } ?? stamps.count) - 1) }
+        let final = max(zones.last?.end ?? 0, (stamps.last ?? 0) + min(t.length(order[order.count - 1]), brief))
+        let marks = Array(Set(stamps + zones.flatMap { [$0.start, $0.end] } + [final])).sorted()
+        var new = [Int: Int](), at = base
+        for (k, m) in marks.enumerated() {
+          new[m] = at
+          guard k + 1 < marks.count else { break }
+          let gap = marks[k + 1] - m
+          if zones.contains(where: { $0.start <= m && m < $0.end }) { at += gap } else if let z = zones.lastIndex(where: { $0.end <= m }), there(m) == there(zones[z].end - 1), z + 1 < zones.count, there(zones[z + 1].start) == there(m) {
+            // The same picture on both sides of what is left out.
+          } else { at += min(gap, brief) }
+        }
+        var places = [Int: Int]()
+        for (k, i) in order.enumerated() { places[i] = new[stamps[k]] }
+        for (z, zone) in zones.enumerated() {
+          let k = there(zone.start)
+          if stamps[k] < zone.start, z == 0 || there(zones[z - 1].end - 1) != k { places[order[k]] = new[zone.start] }
+          let start = new[zone.start] ?? base, length = zone.end - zone.start
+          if let last = list.last, last.from + last.length == start { list[list.count - 1].length += length } else { list.append((length, start)) }
+        }
+        for i in run.from...run.to { seen.append(places[i] ?? base); read.append(max(1, min(t.length(i), t.scale / 30))) }
+        base = at
+      }
+      // Every picture is read before it is seen, as late as possible and one after the other.
+      var pins = [Int: Int]()
+      if ahead > 0 { for one in list { if let i = seen.firstIndex(where: { $0 >= one.from && $0 < one.from + one.length }) { pins[i] = one.from - ahead } } }
+      var floor = [Int](repeating: Int.min, count: seen.count), low = Int.min
+      for i in seen.indices { low = pins[i] ?? (low == Int.min ? low : low + 1); floor[i] = low }
+      for i in read.indices.reversed() {
+        let next = i + 1 < read.count ? read[i + 1] : base
+        read[i] = pins[i] ?? (ahead == 0 ? min(seen[i], next - 1) : max(min(seen[i], next - read[i]), min(floor[i], next - 1)))
+      }
+      // Too many pictures for the little time before a part: then they are only read as late as possible.
+      if read.indices.contains(where: { $0 > 0 && read[$0] <= read[$0 - 1] || read[$0] > seen[$0] }) {
+        for i in read.indices.reversed() { read[i] = min(seen[i], (i + 1 < read.count ? read[i + 1] : base) - 1) }
+      }
+      let zero = read.first ?? 0
+      edits = list.map { ($0.length, $0.from - zero) }
+      times = (read.indices.map { ($0 + 1 < read.count ? read[$0 + 1] : base) - read[$0] }, read.indices.map { seen[$0] - read[$0] })
+    }  }
 
   private let r: Reader, moov: Box, ftyp: Data, tracks: [Track], scale: Int
   let hasPicture: Bool
@@ -269,15 +348,22 @@ final class ProBoxes {
       let kind = String(decoding: r.bytes(hdlr.body + 8, hdlr.body + 12), as: UTF8.self)
       if kind == "vide", pictures.isEmpty {
         let one = try Track(r, trak, movie: movie)
-        // A cover is a film with one picture.
-        if one.count > 1 || !Self.children(r, moov.body, moov.end).dropFirst().contains(where: { $0.type == "trak" && $0.start != trak.start }) { pictures.append(one) }
+        // A cover is a film with one photo. One picture of a real film is a recording in which nothing moved.
+        if one.count > 1 || !["jpeg", "png ", "mjpa", "mjpb", "tiff", "gif ", "BMP "].contains(one.format) || !Self.children(r, moov.body, moov.end).dropFirst().contains(where: { $0.type == "trak" && $0.start != trak.start }) { pictures.append(one) }
       } else if kind == "soun" { do { sounds.append(try Track(r, trak, movie: movie)) } catch Trouble.unknown("empty") {} }
     }
     tracks = pictures + sounds
     hasPicture = !pictures.isEmpty
     guard let lead = tracks.first else { throw Trouble.unknown("tracks") }
+    let sound = sounds.map { Double($0.total) / Double($0.scale) }.max() ?? 0, more = Int(((sound - Double(lead.total) / Double(lead.scale)) * Double(lead.scale)).rounded())
+    if hasPicture, more > lead.long { lead.hold(more) }
     scale = max(lead.scale, 600)
   }
+
+  /// What a player shows of the picture and of every sound, in seconds.
+  var lengths: [Double] { tracks.map { t in t.edits.reduce(0) { $0 + Double($1.length) } / Double(t.scale) } }
+  /// Everything the lists speak of is really in the file.
+  var isWhole: Bool { tracks.allSatisfy { t in (0..<t.count).allSatisfy { let at = t.place($0).at; return at > 0 && at + t.size($0) <= r.data.count } } }
 
   private static func children(_ r: Reader, _ from: Int, _ to: Int) -> [Box] {
     var out = [Box](), at = from
@@ -313,11 +399,13 @@ final class ProBoxes {
           var first = lead.shown(start), last = lead.shown(max(start, end - max(1, lead.scale / 1000)))
           // A full picture right next to it is taken instead, then nothing hidden is needed.
           if near, !lead.isFull(lead.at(first)) {
-            for d in [-1, 1, -2, 2, -3, 3] where first + d >= 0 && first + d <= last && lead.isFull(lead.at(first + d)) && lead.pts(lead.at(first + d)) >= edit.from { first += d; break }
+            for d in [-1, 1, -2, 2, -3, 3] where first + d >= 0 && first + d <= last && abs(lead.pts(lead.at(first + d)) - start) <= lead.long && lead.isFull(lead.at(first + d)) && lead.pts(lead.at(first + d)) >= edit.from { first += d; break }
           }
           last = max(first, last)
-          start = max(edit.from, lead.pts(lead.at(first)))
-          end = min(edit.from + edit.length, lead.end(last))
+          // Whole pictures, except for one that stays long.
+          let a = lead.pts(lead.at(first)), b = lead.end(last)
+          if lead.end(first) - a <= lead.long || start < a { start = max(edit.from, a) }
+          if b - lead.pts(lead.at(last)) <= lead.long { end = min(edit.from + edit.length, b) }
           if end <= start { end = lead.end(last) }
           from = lead.root(lead.at(first))
           to = lead.at(last)
@@ -374,6 +462,7 @@ final class ProBoxes {
     guard !pieces.isEmpty else { throw CocoaError(.fileReadCorruptFile) }
     let first = Plan(lead)
     for p in pieces { first.show(p.from, p.to, p.start, p.length) }
+    first.settle()
     let plans = [first] + tracks.dropFirst().map { follow($0, pieces.map { $0.line }) }.filter { !$0.runs.isEmpty }
 
     // Pictures and sounds lie next to each other, about half a second at a time.
@@ -523,8 +612,12 @@ final class ProBoxes {
       return box(type, d)
     }
     var body = t.heads
-    body.append(list("stts", 0, t.step > 0 ? [(plan.count, t.step)] : lines { t.length($0) }))
-    if !t.shifts.isEmpty { body.append(list("ctts", t.tables["ctts"].map { r.u8($0.body) } ?? 0, lines { Int(t.shifts[$0]) })) }
+    if let times = plan.times {
+      func rows(_ values: [Int]) -> [(Int, Int)] { values.reduce(into: []) { if $0.last?.1 == $1 { $0[$0.count - 1].0 += 1 } else { $0.append((1, $1)) } } }
+      body.append(list("stts", 0, rows(times.steps)))
+      if times.shifts.contains(where: { $0 != 0 }) { body.append(list("ctts", 0, rows(times.shifts))) }
+    } else { body.append(list("stts", 0, t.step > 0 ? [(plan.count, t.step)] : lines { t.length($0) })) }
+    if plan.times == nil, !t.shifts.isEmpty { body.append(list("ctts", t.tables["ctts"].map { r.u8($0.body) } ?? 0, lines { Int(t.shifts[$0]) })) }
     if t.syncs != nil {
       var full = [Int](), n = 1
       for run in plan.runs { for i in run.from...run.to { if t.isFull(i) { full.append(n) }; n += 1 } }

@@ -1,4 +1,4 @@
-# IINA Pro 1.6.4
+# IINA Pro 1.6.5
 
 Basis: IINA 1.4.1 mit dem Patch `IINA-Pro.patch` und den Dateien in `Sources`. Gebaut wird von Hand über „Actions → IINA Pro“ oder beim Ändern von `bauen.txt` im Zweig `iina-pro-1.5`. Die Zweige älterer Fassungen bleiben unverändert.
 
@@ -39,6 +39,9 @@ Drei trainierte Netze liegen in der App und arbeiten ohne Internet: Robust Video
 - **D** gedrückt halten, solange etwas läuft, das weg soll, zum Beispiel ein Intro (rot). ⌘E fragt einmal und nimmt diese Stücke aus dem laufenden Clip selbst heraus. Der alte Clip geht in den Papierkorb, der neue behält Namen, Tags, Prompt und Datum und spielt an derselben Stelle weiter. ⌘D setzt auf 0 zurück.
 - Beides zusammen geht nicht: Solange von dem einen etwas markiert ist, tut die andere Taste nichts. Mit → bei gehaltener Taste springt das Band mit.
 - Wer nach der letzten Szene A und B setzt, speichert A/B.
+- Bildschirmaufnahmen: Dort steht ein Bild oft minutenlang. Steht eines länger als 0,1 Sekunden, wird mitten in ihm geschnitten (`Plan.settle` ändert nur die Zeiten). Prüfung: `stehend.swift`.
+- Selbstkontrolle (`ProExact.check`): Jede neue Datei wird noch einmal gelesen und gemessen, bevor es grün leuchtet. Passt die Länge nicht zu den Markierungen, wird sie verworfen und es leuchtet zweimal. Bei D bleibt das Video dann unverändert.
+- Die Markierungen stehen in `Keep-v1.json` und sind nach dem Beenden noch da, bis ⌘K oder ⌘D sie löscht. Wurde die Datei inzwischen geändert, gelten sie nicht mehr.
 - Keine Konvertierung: In MP4 und MOV werden die Bilder und Töne Byte für Byte kopiert. Vor einem Schnitt liegen die Bilder seit dem letzten Vollbild mit in der Datei, die Schnittliste (`elst`) blendet sie aus. Bei Keep wird ein Vollbild genommen, das höchstens drei Bilder entfernt ist, dann ist nichts versteckt. A und B sind immer genau.
 - MKV, WebM, TS und MP4 in vielen Stücken werden vorher in MP4 umgepackt, auch das ist nur Kopieren. Bei mehreren Sprachen bleibt die, die gerade läuft. Untertitel in der Datei gehen dabei verloren. Was MP4 nicht aufnimmt, bleibt in seinem Format und beginnt am Vollbild davor.
 

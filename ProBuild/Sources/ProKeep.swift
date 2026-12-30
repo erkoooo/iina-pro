@@ -17,12 +17,50 @@ final class ProKeep {
     var tool: ProTool { self == .keep ? .keepKey : .cutKey }
   }
   struct Marks {
-    let kind: Kind
+    var kind: Kind
     var parts: [ProScene]
   }
-  /// The scenes of every file since the app was started.
-  private static var all = [String: Marks]()
-  static func moved(from old: String, to new: String) { if let marks = all.removeValue(forKey: old) { all[new] = marks } }
+  /// The scenes of every file. They are written down at once, so hours of work outlive the app.
+  private static var all = read() { didSet { write() } }
+
+  private static let file = Utility.appSupportDirUrl.appendingPathComponent("Keep-v1.json")
+  private struct Line: Codable { var cut: Bool, parts: [[Double]], size: Int, changed: Double, used: Double }
+  private static var lines = [String: Line]()
+  /// Which film it was. Scenes of another one with the same name mean nothing.
+  private static func facts(_ path: String) -> (size: Int, changed: Double)? {
+    guard let a = try? FileManager.default.attributesOfItem(atPath: path), let size = a[.size] as? Int, let date = a[.modificationDate] as? Date else { return nil }
+    return (size, date.timeIntervalSince1970)
+  }
+  private static func read() -> [String: Marks] {
+    guard let data = try? Data(contentsOf: file), let found = try? JSONDecoder().decode([String: Line].self, from: data) else { return [:] }
+    lines = found
+    return found.mapValues { line in Marks(kind: line.cut ? .cut : .keep, parts: line.parts.filter { $0.count == 2 && $0[0] < $0[1] }.map { ProScene(a: $0[0], b: $0[1]) }) }
+  }
+  private static func write() {
+    var new = [String: Line]()
+    for (path, marks) in all where !marks.parts.isEmpty {
+      let parts = marks.parts.map { [$0.a, $0.b] }
+      if let old = lines[path], old.parts == parts, old.cut == (marks.kind == .cut) { new[path] = old; continue }
+      guard let f = facts(path) else { continue }
+      new[path] = Line(cut: marks.kind == .cut, parts: parts, size: f.size, changed: f.changed, used: Date().timeIntervalSince1970)
+    }
+    if new.count > 500 { for old in new.sorted(by: { $0.value.used < $1.value.used }).prefix(new.count - 500) { new[old.key] = nil } }
+    lines = new
+    do { try JSONEncoder().encode(new).write(to: file, options: .atomic) } catch { Logger.log("Keep: \(error.localizedDescription)", level: .error) }
+  }
+  /// The film was changed since its scenes were marked.
+  private static func isOther(_ path: String) -> Bool {
+    guard let line = lines[path], let f = facts(path) else { return false }
+    return f.size != line.size || abs(f.changed - line.changed) > 1
+  }
+  static func moved(from old: String, to new: String) {
+    guard let marks = all[old] else { return }
+    if let line = lines[old] { lines[new] = line }
+    var next = all
+    next[old] = nil
+    next[new] = marks
+    all = next
+  }
   static func forget(_ path: String) { all[path] = nil }
 
   private struct Hold {
@@ -49,6 +87,12 @@ final class ProKeep {
 
   /// The scenes of the film that plays.
   var marks: Marks? { path.flatMap { Self.all[$0] } }
+  /// A film was opened: its scenes from the last time are there again, unless the file is another one by now.
+  func opened() {
+    guard let path = path, Self.all[path] != nil else { return }
+    if Self.isOther(path) { Self.all[path] = nil }
+    show()
+  }
   /// The same with the one that is held right now.
   var shown: [ProScene] {
     let parts = marks?.parts ?? []
@@ -266,6 +310,7 @@ enum ProSave {
     else { failed(p) }
   }
 
+  private static func told(_ result: Result<URL, Error>) { if case .failure(let error) = result { Logger.log("Keep: \(error.localizedDescription)", level: .error) } }
   private static func failed(_ p: PlayerCore) { ProGlow.show(ProGlow.green, p.mainWindow.window, times: 2) }
 
   private static func save(_ p: PlayerCore, _ url: URL, _ parts: [ProScene], _ near: Bool, _ end: String, _ sound: Int) {
@@ -273,7 +318,7 @@ enum ProSave {
     busy.insert(url.path)
     ProProgress.still(ProCutJob(url, parts, near: near, stem: url.deletingPathExtension().lastPathComponent + end, folder: desktop, sound: sound)) { result in
       busy.remove(url.path)
-      if case .success = result { ProGlow.show(ProGlow.green, p.mainWindow.window) } else { failed(p) }
+      if case .success = result { ProGlow.show(ProGlow.green, p.mainWindow.window) } else { told(result); failed(p) }
     }
   }
 
@@ -292,7 +337,7 @@ enum ProSave {
     ProProgress.still(ProCutJob(url, rest, near: true, stem: "", folder: nil, sound: sound)) { result in
       busy.remove(url.path)
       ProFiles.shared.hold(url.path, false)
-      guard case .success(let made) = result else { failed(p); return }
+      guard case .success(let made) = result else { told(result); failed(p); return }
       ProKeep.forget(url.path)
       if made.path != url.path { ProSessions.shared.moved(from: url.path, to: made.path) }
       show(p, url, made, parts)

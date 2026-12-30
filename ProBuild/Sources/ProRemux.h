@@ -15,6 +15,9 @@ int pro_remux(const char *source, const char *target, int sound, int again, doub
 /// The same, but every kind of picture and sound is copied as it is. What the new container doesn't take is an error.
 int pro_copy(const char *source, const char *target, int sound, int (*tick)(void *, double), void *context);
 
+/// How long a film or a sound is, in seconds, or a negative number.
+double pro_seconds(const char *source);
+
 /// How many sounds a film has, or a negative number if it is none.
 int pro_sounds(const char *source);
 

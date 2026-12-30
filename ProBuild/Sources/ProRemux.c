@@ -430,6 +430,14 @@ static int repack(const char *source, const char *target, int sound, int any, in
 int pro_remux(const char *source, const char *target, int sound, int again, double seconds, int (*tick)(void *, double), void *context) { return repack(source, target, sound, 0, again, seconds, tick, context); }
 int pro_copy(const char *source, const char *target, int sound, int (*tick)(void *, double), void *context) { return repack(source, target, sound, 1, 0, 0, tick, context); }
 
+double pro_seconds(const char *source) {
+  AVFormatContext *in = NULL;
+  if (avformat_open_input(&in, source, NULL, NULL) < 0) return -1;
+  const double long_ = avformat_find_stream_info(in, NULL) >= 0 && in->duration > 0 ? in->duration / (double)AV_TIME_BASE : -1;
+  avformat_close_input(&in);
+  return long_;
+}
+
 int pro_sounds(const char *source) {
   AVFormatContext *in = NULL;
   int bad = avformat_open_input(&in, source, NULL, NULL), sounds = 0;

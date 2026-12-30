@@ -97,7 +97,46 @@ extension ProExact {
 
   /// The best way for each kind of file.
   /// `sound`: the number of the sound that plays. A film that has to be repacked keeps only this one, and then every cut is exact.
+  /// Every result is read again and measured before anybody hears that it worked. What isn't as long as the marked parts is thrown away.
   static func cut(_ source: URL, _ parts: [ProScene], near: Bool, _ temp: URL, sound: Int = -1, _ goes: @escaping (Double) -> Bool) throws -> URL {
+    let made = try copy(source, parts, near: near, temp, sound: sound, goes)
+    do { try check(made, parts) } catch {
+      try? FileManager.default.removeItem(at: made)
+      throw error
+    }
+    return made
+  }
+
+  enum Wrong: LocalizedError {
+    case length(Double, Double), broken
+    var errorDescription: String? {
+      switch self {
+      case .length(let is_, let should): return String(format: "The new file is %.2f s long instead of %.2f s", is_, should)
+      case .broken: return "The new file is damaged"
+      }
+    }
+  }
+
+  static func check(_ made: URL, _ parts: [ProScene]) throws {
+    let should = total(parts), edges = Double(parts.count)
+    if let film = try? ProBoxes(made) {
+      guard film.isWhole, let first = film.lengths.first else { throw Wrong.broken }
+      // Only whole pictures are cut, that makes a blink at both ends of a part.
+      guard abs(first - should) <= 0.1 + 0.2 * edges else { throw Wrong.length(first, should) }
+      for one in film.lengths.dropFirst() where abs(one - first) > 0.1 { throw Wrong.length(one, first) }
+      return
+    }
+    if ["wav", "aif", "aiff"].contains(made.pathExtension.lowercased()), let file = try? AVAudioFile(forReading: made) {
+      let long = Double(file.length) / file.processingFormat.sampleRate
+      guard abs(long - should) <= 0.02 + 0.001 * edges else { throw Wrong.length(long, should) }
+      return
+    }
+    let long = pro_seconds(made.path)
+    guard long > 0 else { throw Wrong.broken }
+    guard abs(long - should) <= 0.2 + 0.2 * edges else { throw Wrong.length(long, should) }
+  }
+
+  private static func copy(_ source: URL, _ parts: [ProScene], near: Bool, _ temp: URL, sound: Int, _ goes: @escaping (Double) -> Bool) throws -> URL {
     if let film = try? ProBoxes(source) { return try film.cut(parts, near: near, temp, goes) }
     let own = source.pathExtension.lowercased()
     if ["wav", "aif", "aiff", "flac"].contains(own), let made = try? samples(source, parts, temp, goes) { return made }

@@ -383,6 +383,22 @@ neu_rennen() {
     type_ w "command down" 0.8
   done; fresh
 }
+# Recordings of the screen: one picture stays for many seconds. And the marks outlive the app.
+neu_stehend() {
+  echo "== Neu: stehende Bilder"; local C f A B O L1 L2 D="$W/stehend"
+  xcrun swiftc -O -swift-version 5 -parse-as-library stehend.swift Sources/ProBoxes.swift -o /tmp/stehend 2>&1 | grep error:; lim 400 /tmp/stehend formate/aufnahme.mov formate/aufnahmeb.mp4 formate/n24.mp4 lab/exakt/a.mp4 2>&1 | grep -E "GUT|FEHLER|rror"
+  laenge_() { t info "$1" | awk '$1=="soun"{print $2}'; }
+  halt5_() { ev "key down \"$1\""; sleep "$2"; ev "key up \"$1\""; sleep "${3:-0.6}"; }
+  rm -rf "$D"; mkdir -p "$D"; rm -f "$K"/steh*
+  for n in aufnahme.mov aufnahmeb.mp4; do C="$D/steh-$n"; cp "formate/$n" "$C"; O=$(md5 -q "$C"); opened "$C"; type_ L "command down, shift down" 0.4; home; for i in 1 2 3; do key 124 "" 0.4; done; mark; halt5_ k 2 1; halt5_ k 1.5 1; type_ e "command down" 2.5
+    want "$n: einmal grün" "$(since | grep -o "Glow .*")" "Glow green 1"; f=$(ls -t "$K"/steh-*Keep* | head -1); L1=$(laenge_ "$f"); echo "$n: Keep $L1 s (etwa 3,5 gedrückt), $(basename "$f")"; python3 -c "exit(not 2.5<float('$L1')<7)" && good "$n: nur das Markierte" || bad "$n: $L1 s"
+    # Quit and open again: the scenes are still there
+    fresh; sleep 1; cat "$HOME/Library/Application Support/$ID/Keep-v1.json" | cut -c1-300; echo; opened "$C"; sleep 2; mark; type_ e "command down" 2.5; f=$(ls -t "$K"/steh-*Keep* | head -1); L2=$(laenge_ "$f"); want "$n: nach dem Neustart noch markiert" "$(ls "$K"/steh-*Keep* | wc -l | tr -d ' ') $L2" "2 $L1"; shot "steh-${n%.*}" 900; want "$n: Original unberührt" "$(md5 -q "$C")" "$O"
+    type_ k "command down" 0.5; A=$(laenge_ "$C"); key 115 "" 0.5; key 124 "" 0.4; key 124 "" 0.4; halt5_ d 2 0.6; mark; type_ e "command down" 1.2; key 36 "" 3; B=$(laenge_ "$C"); echo "$n: Delete $A -> $B"; python3 -c "exit(not 1<$A-$B<4)" && good "$n: D nimmt nur das Markierte heraus" || bad "$n: D $A $B"; want "$n: D einmal grün" "$(since | grep -o "Glow .*")" "Glow green 1"
+    rm -f "$K"/steh*; leer; fresh; done
+  # Another film under the same name has no scenes
+  C="$D/tausch.mp4"; cp formate/lang.mp4 "$C"; opened "$C"; halt5_ k 1 0.5; fresh; cp formate/n24.mp4 "$C"; opened "$C"; mark; type_ e "command down" 2; want "anderes Video, gleicher Name: nichts markiert" "$(since | grep -o "Glow .*")" "Glow green 2"; leer; fresh
+}
 # Everything that is new in 1.6
 halt_() { ev "key down \"$1\""; sleep "$2"; [ -n "${4:-}" ] && shot "$4" 900; ev "key up \"$1\""; sleep "${3:-0.4}"; }
 frage_() { ev 'get name of every button of every window' | grep -q Overwrite && echo true || echo false; }
@@ -505,4 +521,4 @@ neu_dock() {
   echo "== Neu: Dock im Vollbild"; local SH; defaults write $ID useLegacyFullScreen -bool true; opened "$(film r1890x1070 dock)"; type_ f "" 3; SH=$(t win dock | awk '{print $4}'); t move 700 $((SH/2)); sleep 0.5; for y in 60 20 4 1 1 1; do t move 700 $((SH-y)); sleep 0.5; done; sleep 1.5; shot dock-unten 900; t move 700 1; sleep 1.5; shot dock-oben 700; key 53 "" 2.5; main_; [ "$HH" -lt "$SH" ] && good "ESC beendet das Vollbild" || bad "ESC: $WW $HH"; t move 700 400; sleep 1; echo "danach: $X $Y $WW $HH"; shot dock-danach 500; leer; fresh; defaults delete $ID useLegacyFullScreen
   opened "$(film r1890x1070 dock2)"; mark; type_ f "" 9; shot dock-echt 700; since | grep -iE "exception|presentation|full" | head -5 | cut -c1-200; type_ f "" 6; pgrep -x "IINA Pro" >/dev/null && good "App läuft nach dem echten Vollbild" || bad "Absturz im echten Vollbild"; since | grep "Full screen:" | tail -4 | cut -c1-160; shot dock-echt-danach 700; leer; fresh
 }
-case "$TITLE" in *"[nur"*) for i in bedienung schnitt roehre liste tasten ende rennen last tags links bild diashow sort name sprache keep null mkv zu sitzung weg licht oben rad stumm leisten ruhe einst menue dock; do case "$TITLE" in *"[nur $i]"*) neu_$i;; esac; done;; *) neu_bedienung; neu_schnitt; neu_roehre; neu_liste; neu_tasten; neu_ende; neu_rennen; neu_last; neu_tags; neu_links; neu_bild; neu_diashow; neu_weg; neu_licht; neu_oben; neu_rad; neu_stumm; neu_leisten; neu_ruhe; neu_einst; neu_menue; neu_dock;; esac
+case "$TITLE" in *"[nur"*) for i in bedienung schnitt roehre liste tasten ende rennen last tags links bild diashow sort name sprache keep null mkv zu sitzung weg licht oben rad stumm leisten ruhe stehend einst menue dock; do case "$TITLE" in *"[nur $i]"*) neu_$i;; esac; done;; *) neu_bedienung; neu_schnitt; neu_roehre; neu_liste; neu_tasten; neu_ende; neu_rennen; neu_last; neu_tags; neu_links; neu_bild; neu_diashow; neu_weg; neu_licht; neu_oben; neu_rad; neu_stumm; neu_leisten; neu_ruhe; neu_stehend; neu_einst; neu_menue; neu_dock;; esac
