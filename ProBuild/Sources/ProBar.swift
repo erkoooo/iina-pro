@@ -925,7 +925,8 @@ final class ProBarHost: NSObject {
       makeRoom()
     }
     let inside = overlay ? zone.insetBy(dx: -10, dy: -6).contains(point) : panel.map { $0.frame.insetBy(dx: -8, dy: -Self.gap).contains(point) } ?? false
-    if fullscreen(), !busy, Date().timeIntervalSince(lastMove) > 3 {
+    // With a film it stays as long as the mouse is on it, like IINA's own bar.
+    if bar.images, fullscreen(), !busy, Date().timeIntervalSince(lastMove) > 3 {
       NSCursor.setHiddenUntilMouseMoves(true)
       rested = point
       hide()

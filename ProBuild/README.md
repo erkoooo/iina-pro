@@ -100,7 +100,7 @@ Drei trainierte Netze liegen in der App und arbeiten ohne Internet: Robust Video
 
 ## Leiste
 
-- Bewegt sich die Maus im Video, ist die Leiste mit 20 % zu sehen. Steht die Maus auf ihr, hat sie die Deckkraft aus den Einstellungen. Ruht die Maus so lange, wie es in IINA eingestellt ist (normal 2,5 Sekunden), oder verlässt sie das Fenster, ist die Leiste ganz weg. Das gilt für alle vier Leisten, bei Bildern gibt es die 20 % nicht.
+- Bewegt sich die Maus im Video, ist die Leiste mit 20 % zu sehen. Steht die Maus auf ihr, hat sie die Deckkraft aus den Einstellungen. Ruht die Maus so lange, wie es in IINA eingestellt ist (normal 2,5 Sekunden), oder verlässt sie das Fenster, ist die Leiste ganz weg. Liegt die Maus auf der Leiste, bleibt sie da, auch im Vollbild. Das gilt für alle vier Leisten, bei Bildern gibt es die 20 % nicht.
 - Kräftig wird sie nur, wenn die Maus dort steht, wo die Leiste selbst liegt: im Fenster 8 Punkte unter dem Bild, im Vollbild am unteren Rand. Über dem Bild bleibt alles frei. Ist unter dem Fenster kein Platz, reicht der unterste Rand des Bildes, dann rutscht das Fenster hoch oder wird kleiner und geht danach zurück.
 - Im Vollbild liegt sie im schwarzen Rand. Gibt es keinen, wird das Bild kurz etwas kleiner.
 - Die Balken für Lautstärke und Zeit sind immer genau gleich lang (`ProBarPlan`). In kleinen Fenstern werden die Knöpfe kleiner, in den kleinsten entfällt die Restzeit.
