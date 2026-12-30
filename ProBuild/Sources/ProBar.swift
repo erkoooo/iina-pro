@@ -607,7 +607,11 @@ final class ProBarHost: NSObject {
   /// Where the mouse was and when it last moved over the film.
   private var seen: NSPoint?
   private var stirred = Date.distantPast
-  private var awake: Bool { Date().timeIntervalSince(stirred) < 2.5 }
+  /// It hides after the same time as IINA's own bar, by the same settings.
+  private var awake: Bool {
+    let time = Date().timeIntervalSince(stirred)
+    return Preference.bool(for: .enableControlBarAutoHide) ? time < Double(Preference.float(for: .controlBarAutoHideTimeout)) : stirred != .distantPast
+  }
   private var panel: ProBarPanel?
   private var timer: Timer?
   private var outside: Date?
