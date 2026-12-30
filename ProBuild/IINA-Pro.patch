@@ -2170,7 +2170,7 @@ index cfe2936..4a9654d 100644
      // plugins from a task in this queue. Accessing EventController data from a thread in this queue
      // results in data races that can cause a crash. See issue 3986.
 diff --git a/iina/MainMenuActions.swift b/iina/MainMenuActions.swift
-index 2f2383a..e9d72aa 100644
+index 2f2383a..e72acc8 100644
 --- a/iina/MainMenuActions.swift
 +++ b/iina/MainMenuActions.swift
 @@ -52,26 +52,11 @@ class MainMenuActionHandler: NSResponder, NSMenuItemValidation {
@@ -2202,7 +2202,7 @@ index 2f2383a..e9d72aa 100644
    }
  
  }
-@@ -517,3 +502,616 @@ extension MainMenuActionHandler {
+@@ -517,3 +502,604 @@ extension MainMenuActionHandler {
      }
    }
  }
@@ -2702,12 +2702,9 @@ index 2f2383a..e9d72aa 100644
 +    let pictures = ProImageWindow.active, p = PlayerCore.active
 +    guard let src = pictures?.current ?? Self.source(p), !busy.contains(src.path), let identity = Self.identity(src) else { return }
 +    let window = pictures?.window ?? p.mainWindow.window
-+    guard let folder = ProSort.folder(n) else { ProToast.show("The key \(n) has no folder yet", over: window, good: false); return }
-+    guard ProSort.isThere(folder) else { ProToast.show("“\(folder.lastPathComponent)” is not available", over: window, good: false); return }
-+    guard folder.resolvingSymlinksInPath().path != src.deletingLastPathComponent().resolvingSymlinksInPath().path else {
-+      ProToast.show("The clip is already in “\(folder.lastPathComponent)”", over: window, good: false)
-+      return
-+    }
++    // Nothing lights up: the key has no folder, the folder is gone or the file is already in it.
++    guard let folder = ProSort.folder(n), ProSort.isThere(folder),
++          folder.resolvingSymlinksInPath().path != src.deletingLastPathComponent().resolvingSymlinksInPath().path else { return }
 +    busy.insert(src.path)
 +    let copy = ProSort.copies, place: Int
 +    var alone = false
@@ -2740,8 +2737,8 @@ index 2f2383a..e9d72aa 100644
 +        self.busy.remove(src.path)
 +        switch outcome {
 +        case .failure(let error):
++          Logger.log("Quick Sort: \(error.localizedDescription)", level: .error)
 +          if !copy { self.comeBack(src, to: place, pictures, p, play: false) }
-+          NSApp.presentError(error)
 +        case .success:
 +          if !copy { ProSessions.shared.moved(from: src.path, to: dest.path) }
 +          let made = Self.identity(dest)
@@ -2749,13 +2746,7 @@ index 2f2383a..e9d72aa 100644
 +            undo.registerUndo(withTarget: self) { [weak pictures, weak p] owner in owner.unsort(src, dest, made, place, copy, pictures, p) }
 +            undo.setActionName(copy ? "Copy" : "Move")
 +          }
-+          let note = (copy ? "Copied to “" : "Moved to “") + folder.lastPathComponent + "”"
-+          if let pictures = pictures { ProToast.show("\(n) · " + note, over: pictures.window, time: 0.9) } else {
-+            // The next film says its name first.
-+            ProMain.later(0.5) { [weak p] in
-+              if let p = p, p.info.state.loaded { p.magic.tell("\(n) · " + note) } else { ProToast.show(note, check: true) }
-+            }
-+          }
++          ProGlow.sorted(window)
 +        }
 +      }
 +    }
@@ -2764,17 +2755,14 @@ index 2f2383a..e9d72aa 100644
 +  /// ⌘Z after a wrong key: the file is back at its place and plays again.
 +  private func unsort(_ src: URL, _ dest: URL, _ made: NSObject?, _ place: Int, _ copy: Bool, _ pictures: ProImageWindow?, _ p: PlayerCore?) {
 +    let fm = FileManager.default
-+    guard let made = made, made.isEqual(Self.identity(dest)), copy || !fm.fileExists(atPath: src.path) else {
-+      ProToast.show("Can’t be undone, the file has changed", over: NSApp.keyWindow, good: false)
-+      return
-+    }
++    guard let made = made, made.isEqual(Self.identity(dest)), copy || !fm.fileExists(atPath: src.path) else { return }
 +    do {
 +      if copy { try fm.trashItem(at: dest, resultingItemURL: nil) } else {
 +        try fm.moveItem(at: dest, to: src)
 +        ProSessions.shared.moved(from: dest.path, to: src.path)
 +      }
 +      if let p = p { comeBack(src, to: place, pictures, p, play: true) }
-+    } catch { NSApp.presentError(error) }
++    } catch { Logger.log("Quick Sort: \(error.localizedDescription)", level: .error) }
 +  }
 +
 +  private func comeBack(_ src: URL, to place: Int, _ pictures: ProImageWindow?, _ p: PlayerCore, play: Bool) {

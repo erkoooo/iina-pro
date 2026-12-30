@@ -13,7 +13,8 @@ enum ProSort {
   static let queue = DispatchQueue(label: "local.iinapro.sort", qos: .userInitiated)
 
   static var on: Bool {
-    get { UserDefaults.standard.bool(forKey: "IINAPro.sort") }
+    // With a folder for one of the keys it works, until somebody turns it off.
+    get { UserDefaults.standard.object(forKey: "IINAPro.sort") as? Bool ?? !(UserDefaults.standard.dictionary(forKey: folders) ?? [:]).isEmpty }
     set {
       UserDefaults.standard.set(newValue, forKey: "IINAPro.sort")
       ProSortList.refresh()
@@ -131,7 +132,7 @@ final class ProSortList: NSObject {
       rows.append((folder, clear))
       list.addArrangedSubview(line([number, folder, clear], 8))
     }
-    let help = text("Press a number while a clip plays: it goes to that folder and the next clip starts. ⌘Z brings the last one back.", 12, .secondaryLabelColor)
+    let help = text("Press a number while a clip plays: it goes to that folder, the next clip starts and the edge lights up in the colour of your folders. ⌘Z brings the last one back.", 12, .secondaryLabelColor)
     help.widthAnchor.constraint(equalToConstant: width).isActive = true
     for part in [line([toggle, text("Sort with the keys 1 to 9", 13, .labelColor, bold: true)], 10), kind, list, help] { view.addArrangedSubview(part) }
     view.orientation = .vertical
@@ -182,7 +183,10 @@ final class ProSortList: NSObject {
     if let old = ProSort.folder(n), ProSort.isThere(old) { panel.directoryURL = old }
     guard let window = view.window else { return }
     panel.beginSheetModal(for: window) { [weak self] answer in
-      if answer == .OK, let url = panel.url { ProSort.set(n, url) }
+      if answer == .OK, let url = panel.url {
+        ProSort.set(n, url)
+        ProSort.on = true
+      }
       Self.refresh()
     }
   }
