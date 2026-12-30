@@ -37,6 +37,9 @@ enum ProSkin: Int, CaseIterable {
       NotificationCenter.default.post(name: .proOpacityChanged, object: nil)
     }
   }
+  /// How much of it stays while the mouse is somewhere else. Never more than with the mouse.
+  static let faint: CGFloat = 0.2
+  var rest: CGFloat { min(Self.faint, opacity) }
   /// Pictures always use the slim bar.
   static var isDark: Bool { current == .dark }
   static var slim: ProSkin { isDark ? .dark : .light }
@@ -569,6 +572,7 @@ private final class ProBarPanel: NSPanel {
 }
 
 /// Puts the bar below a window, or into the black border in full screen. The bar of QuickTime always lies on the picture.
+/// With a film it never goes away completely, without the mouse it is only faint.
 final class ProBarHost: NSObject {
   static let gap: CGFloat = 8
   static let least: CGFloat = 285
@@ -595,7 +599,11 @@ final class ProBarHost: NSObject {
   /// Keeps the lower part of a full screen window free for the bar.
   var reserve: (CGFloat) -> Void = { _ in }
   var update: () -> Void = {}
+  /// It is there with all of its strength, because the mouse is on it.
   private(set) var shown = false
+  /// It is there, but faint.
+  private var resting = false
+  private var beat = 0
   private var panel: ProBarPanel?
   private var timer: Timer?
   private var outside: Date?
@@ -621,10 +629,15 @@ final class ProBarHost: NSObject {
     for name in [NSWindow.didMoveNotification, NSWindow.didResizeNotification] {
       observers.append(center.addObserver(forName: name, object: window, queue: nil) { [weak self] _ in self?.follow() })
     }
-    observers.append(center.addObserver(forName: .proSkinChanged, object: nil, queue: .main) { [weak self] _ in self?.bar.needsDisplay = true })
+    observers.append(center.addObserver(forName: .proSkinChanged, object: nil, queue: .main) { [weak self] _ in
+      // Light and dark are built differently.
+      if self?.resting == true { self?.hideNow() }
+      self?.bar.needsDisplay = true
+    })
     observers.append(center.addObserver(forName: .proOpacityChanged, object: nil, queue: .main) { [weak self] _ in
-      guard let self = self, self.shown else { return }
-      if self.overlay { self.face.alphaValue = self.skin.opacity } else { self.panel?.alphaValue = self.skin.opacity }
+      guard let self = self, self.shown || self.resting else { return }
+      let full = self.shown ? self.skin.opacity : self.skin.rest
+      if self.overlay { self.face.alphaValue = full } else { self.panel?.alphaValue = full }
     })
     let next = Timer(timeInterval: 1 / 20, repeats: true) { [weak self] _ in self?.mouseMoved() }
     next.tolerance = 0.01
@@ -661,6 +674,7 @@ final class ProBarHost: NSObject {
       let place = inner(w.contentView?.bounds.size ?? f.size)
       return NSRect(x: f.minX + place.minX, y: f.minY, width: place.width, height: place.maxY + 4)
     }
+    if resting, !overlay, let p = panel { return p.frame.insetBy(dx: 0, dy: -3) }
     let below = under(f), place = NSRect(x: below.minX, y: below.minY, width: below.width, height: below.height + 3)
     guard let area = (w.screen ?? NSScreen.main)?.visibleFrame, place.minY < area.minY - 0.5 else { return place }
     // There is no space below the window, so its lowest visible edge has to do.
@@ -679,13 +693,14 @@ final class ProBarHost: NSObject {
   private func covered(_ point: NSPoint) -> Bool {
     guard let w = window else { return true }
     let top = NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0)
-    guard top > 0, top != w.windowNumber else { return false }
+    guard top > 0, top != w.windowNumber, !(resting && top == panel?.windowNumber) else { return false }
     let above = CGWindowListCopyWindowInfo([.optionOnScreenAboveWindow, .excludeDesktopElements], CGWindowID(w.windowNumber)) as? [[String: Any]] ?? []
     return above.contains { ($0[kCGWindowNumber as String] as? Int) == top }
   }
 
   /// Looks for the mouse. Outside of the window it sends no events.
   func mouseMoved() {
+    stay()
     guard !shown, !moving, let w = window, w.isVisible, !w.isMiniaturized, w.isOnActiveSpace, NSEvent.pressedMouseButtons == 0 else { entered = nil; return }
     let point = NSEvent.mouseLocation
     if let rested = rested {
@@ -698,8 +713,47 @@ final class ProBarHost: NSObject {
     if Date().timeIntervalSince(since) > 0.03 { show() }
   }
 
+  /// The faint bar: it comes with the film and only follows the time.
+  private func stay() {
+    guard !bar.images, !shown, !moving else { return }
+    guard let w = window, w.isVisible, !w.isMiniaturized, ready(), skin.rest > 0 else {
+      if resting { hideNow() }
+      return
+    }
+    let inside = fullscreen() || isQuick
+    if resting, overlay != inside || (overlay ? face.superview !== w.contentView : panel?.parent !== w) { hideNow() }
+    if resting {
+      beat += 1
+      if beat % 3 == 0, w.occlusionState.contains(.visible) { refresh() }
+      return
+    }
+    resting = true
+    overlay = inside
+    forgetMouse()
+    refresh()
+    if overlay { showInside(w) } else { showBelow(w) }
+    set(0)
+    fade(skin.rest, 0.2)
+  }
+
+  /// The strength of the whole bar.
+  private func set(_ strength: CGFloat) {
+    if !overlay { bar.alphaValue = 1 }
+    if overlay { face.alphaValue = strength } else { panel?.alphaValue = strength }
+  }
+
+  private func fade(_ strength: CGFloat, _ time: TimeInterval, _ done: @escaping () -> Void = {}) {
+    NSAnimationContext.runAnimationGroup({ context in
+      context.duration = time
+      if overlay { face.animator().alphaValue = strength } else { panel?.animator().alphaValue = strength }
+    }) { done() }
+  }
+
   func show() {
     guard !shown, !moving, let w = window else { return }
+    let there = resting && overlay == (fullscreen() || isQuick)
+    if resting, !there { hideNow() }
+    resting = false
     shown = true
     outside = nil
     entered = nil
@@ -707,13 +761,9 @@ final class ProBarHost: NSObject {
     overlay = fullscreen() || isQuick
     forgetMouse()
     refresh()
-    if overlay { showInside(w) } else { showBelow(w) }
-    let view = face, full = overlay ? skin.opacity : 1
-    view.alphaValue = 0
-    NSAnimationContext.runAnimationGroup { context in
-      context.duration = 0.12
-      view.animator().alphaValue = full
-    }
+    if !overlay, there { makeRoom() } else if overlay { showInside(w) } else { showBelow(w) }
+    if !there { set(0) }
+    fade(skin.opacity, 0.12)
     let next = Timer(timeInterval: 1 / 30, repeats: true) { [weak self] _ in self?.tick() }
     RunLoop.main.add(next, forMode: .common)
     timer = next
@@ -740,7 +790,7 @@ final class ProBarHost: NSObject {
     bar.removeFromSuperview()
     content.addSubview(bar, positioned: .above, relativeTo: nil)
     bar.frame = NSRect(x: place.minX, y: content.isFlipped ? size.height - place.maxY : place.minY, width: place.width, height: place.height)
-    reserve(roomy ? 0 : Self.need + 4)
+    if shown { reserve(roomy ? 0 : Self.need + 4) }
   }
 
   private func place(_ view: ProQuickView, _ content: NSView) {
@@ -749,7 +799,7 @@ final class ProBarHost: NSObject {
   }
 
   private func showBelow(_ w: NSWindow) {
-    makeRoom()
+    if shown { makeRoom() }
     let p = panel ?? {
       let p = ProBarPanel(contentRect: NSRect(x: 0, y: 0, width: 400, height: ProBarView.height), styleMask: [.borderless, .nonactivatingPanel],
                           backing: .buffered, defer: false)
@@ -778,15 +828,20 @@ final class ProBarHost: NSObject {
     host.addSubview(bar)
     p.contentView = host
     p.level = w.level
-    p.alphaValue = skin.opacity
     follow()
     w.addChildWindow(p, ordered: .above)
   }
 
   private func follow() {
-    if shown, isQuick, !quick.isMoving, let content = window?.contentView, quick.superview === content { place(quick, content) }
-    guard shown, !overlay, let w = window, let p = panel else { return }
-    let next = under(w.frame)
+    if shown || resting, isQuick, !quick.isMoving, let content = window?.contentView, quick.superview === content { place(quick, content) }
+    if resting, overlay, !isQuick, let content = window?.contentView, bar.superview === content {
+      let r = inner(content.bounds.size)
+      bar.frame = NSRect(x: r.minX, y: content.isFlipped ? content.bounds.height - r.maxY : r.minY, width: r.width, height: r.height)
+    }
+    guard shown || resting, !overlay, let w = window, let p = panel else { return }
+    var next = under(w.frame)
+    // Without space below the window it lies on the lower edge of the picture, where it also is once the window has moved up.
+    if !bar.images, let area = (w.screen ?? NSScreen.main)?.visibleFrame { next.origin.y = max(next.minY, area.minY + 4) }
     if p.frame != next { p.setFrame(next, display: true) }
   }
 
@@ -845,13 +900,11 @@ final class ProBarHost: NSObject {
 
   func hide() {
     guard shown else { return }
-    let inFull = overlay, view = face
+    let inFull = overlay
     finish()
-    NSAnimationContext.runAnimationGroup({ context in
-      context.duration = 0.15
-      view.animator().alphaValue = 0
-    }) { [weak self] in
-      guard let self = self, !self.shown else { return }
+    resting = !bar.images && skin.rest > 0 && ready()
+    fade(resting ? skin.rest : 0, 0.15) { [weak self] in
+      guard let self = self, !self.shown, !self.resting else { return }
       self.remove(inFull)
     }
   }
@@ -859,6 +912,7 @@ final class ProBarHost: NSObject {
   func hideNow() {
     guard shown || bar.superview != nil || !bar.images && quick.superview != nil else { return }
     let inFull = overlay
+    resting = false
     if shown { finish(animated: false) }
     remove(inFull)
   }

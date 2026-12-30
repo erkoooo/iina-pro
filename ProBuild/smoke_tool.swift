@@ -85,6 +85,8 @@ case "win":
   let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
   for w in list where w[kCGWindowOwnerName as String] as? String == "IINA Pro" {
     let b = w[kCGWindowBounds as String] as? [String: Double] ?? [:], t = w[kCGWindowName as String] as? String ?? ""
+    // The faint bar is no window of its own for a person.
+    if b["Height"] == 28, t.isEmpty, (w[kCGWindowAlpha as String] as? Double ?? 1) <= 0.5 { continue }
     let line = "\(Int(b["X"] ?? 0)) \(Int(b["Y"] ?? 0)) \(Int(b["Width"] ?? 0)) \(Int(b["Height"] ?? 0))"
     if a.count < 3 { print(line, w[kCGWindowLayer as String] ?? "", t) } else if t.contains(a[2]) { print(line); break }
   }
@@ -193,6 +195,13 @@ case "strip":
   for w in list where w[kCGWindowOwnerName as String] as? String == "IINA Pro" {
     let b = w[kCGWindowBounds as String] as? [String: Double] ?? [:]
     if b["Height"] == 28, (w[kCGWindowAlpha as String] as? Double ?? 1) > 0.5 { print(Int(b["X"] ?? 0), Int(b["Y"] ?? 0), Int(b["Width"] ?? 0)) }
+  }
+case "faint":
+  // The strength of the slim bar below a window in percent, or nothing.
+  let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
+  for w in list where w[kCGWindowOwnerName as String] as? String == "IINA Pro" {
+    let b = w[kCGWindowBounds as String] as? [String: Double] ?? [:]
+    if b["Height"] == 28 { print(Int(((w[kCGWindowAlpha as String] as? Double ?? 1) * 100).rounded()), Int(b["Y"] ?? 0)) }
   }
 case "wins":
   let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []

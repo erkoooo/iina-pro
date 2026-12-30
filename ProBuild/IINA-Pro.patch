@@ -2870,7 +2870,7 @@ index a769ee4..d291109 100644
      /// (although for some reason it is the opposite for `ESC`, `TAB`, `ENTER` or `RETURN`).
      /// Need to add an explicit check here for arrow keys to ensure that they always work when desired.
 diff --git a/iina/MainWindowController.swift b/iina/MainWindowController.swift
-index 17234a4..df24f10 100644
+index 17234a4..f2f75f9 100644
 --- a/iina/MainWindowController.swift
 +++ b/iina/MainWindowController.swift
 @@ -7,6 +7,7 @@
@@ -3181,7 +3181,7 @@ index 17234a4..df24f10 100644
      if Preference.bool(for: .pauseWhenMinimized), player.info.state == .playing {
        isPausedDueToMiniaturization = true
        player.pause()
-@@ -1808,11 +1918,53 @@ class MainWindowController: PlayerWindowController {
+@@ -1808,11 +1918,64 @@ class MainWindowController: PlayerWindowController {
    @objc func hideUIAndCursor() {
      // don't hide UI when dragging control bar
      if controlBarFloating.isDragging { return }
@@ -3228,14 +3228,25 @@ index 17234a4..df24f10 100644
 +  }
 +
 +  /// How strong the control bar of IINA is. The settings know it.
-+  private func strength(_ view: NSView) -> CGFloat { view === currentControlBar && ProSkin.current == .original && oscPosition != .top ? ProSkin.original.opacity : 1 }
++  private func strength(_ view: NSView) -> CGFloat {
++    guard view === currentControlBar, ProSkin.current == .original, oscPosition != .top else { return 1 }
++    guard pipStatus == .notInPIP, !controlBarFloating.isDragging else { return ProSkin.original.opacity }
++    // Only with the mouse on it, everywhere else it is faint.
++    let on = isMouseInWindow && window.map { view.bounds.contains(view.convert($0.convertPoint(fromScreen: NSEvent.mouseLocation), from: nil)) } ?? false
++    return on || NSEvent.pressedMouseButtons != 0 && animationState == .shown && view.alphaValue > ProSkin.faint + 0.01 ? ProSkin.original.opacity : ProSkin.original.rest
++  }
++
++  /// IINA's own bar never goes away completely, except while the picture is being cut.
++  private func stays(_ view: NSView) -> Bool {
++    view === currentControlBar && ProSkin.current == .original && oscPosition != .top && !isInInteractiveMode && !player.disableUI
++  }
 +
    private func hideUI(force: Bool = false) {
 +    proShowTop(false)
      // Don't hide UI when in PIP
      guard pipStatus == .notInPIP || animationState == .hidden else {
        return
-@@ -1822,27 +1974,15 @@ class MainWindowController: PlayerWindowController {
+@@ -1822,27 +1985,15 @@ class MainWindowController: PlayerWindowController {
  
      animationState = .willHide
      player.refreshSyncUITimer()
@@ -3252,7 +3263,7 @@ index 17234a4..df24f10 100644
 -      if !self.fsState.isFullscreen {
 -        titleTextField?.animator().alphaValue = 0
 -      }
-+      views.forEach { $0.animator().alphaValue = 0 }
++      views.forEach { $0.animator().alphaValue = stays($0) ? strength($0) : 0 }
      }) {
        // if no interrupt then hide animation
        if self.animationState == .willHide {
@@ -3263,11 +3274,11 @@ index 17234a4..df24f10 100644
 -            v.isHidden = true
 -          }
 -        }
-+        self.fadeableViews.filter { !self.isTop($0) }.forEach { $0.isHidden = true }
++        self.fadeableViews.filter { !self.isTop($0) }.forEach { $0.isHidden = !self.stays($0) }
          self.animationState = .hidden
        }
      }
-@@ -1850,22 +1990,16 @@ class MainWindowController: PlayerWindowController {
+@@ -1850,22 +2001,16 @@ class MainWindowController: PlayerWindowController {
  
    private func showUI() {
      if player.disableUI { return }
@@ -3294,7 +3305,7 @@ index 17234a4..df24f10 100644
      }) {
        // if no interrupt then hide animation
        if self.animationState == .willShow {
-@@ -1929,6 +2063,7 @@ class MainWindowController: PlayerWindowController {
+@@ -1929,6 +2074,7 @@ class MainWindowController: PlayerWindowController {
        }
      }
      addDocIconToFadeableViews()
@@ -3302,7 +3313,7 @@ index 17234a4..df24f10 100644
    }
  
    func updateOnTopIcon() {
-@@ -1993,6 +2128,13 @@ class MainWindowController: PlayerWindowController {
+@@ -1993,6 +2139,13 @@ class MainWindowController: PlayerWindowController {
    ///     must always use a left to right layout.
    func displayOSD(_ message: OSDMessage, autoHide: Bool = true, forcedTimeout: Float? = nil, accessoryView: NSView? = nil, context: Any? = nil) {
      guard player.displayOSD || message.alwaysEnabled, !isShowingPersistentOSD else { return }
@@ -3316,7 +3327,7 @@ index 17234a4..df24f10 100644
  
      if hideOSDTimer != nil {
        hideOSDTimer!.invalidate()
-@@ -2227,6 +2369,7 @@ class MainWindowController: PlayerWindowController {
+@@ -2227,6 +2380,7 @@ class MainWindowController: PlayerWindowController {
    func enterInteractiveMode(_ mode: InteractiveMode, selectWholeVideoByDefault: Bool = false) {
      // prerequisites
      guard !isInInteractiveMode, let window = window else { return }
@@ -3324,7 +3335,7 @@ index 17234a4..df24f10 100644
  
      let (ow, oh) = player.originalVideoSize
      guard ow != 0 && oh != 0 else {
-@@ -2234,6 +2377,7 @@ class MainWindowController: PlayerWindowController {
+@@ -2234,6 +2388,7 @@ class MainWindowController: PlayerWindowController {
        return
      }
  
@@ -3332,7 +3343,7 @@ index 17234a4..df24f10 100644
      window.backgroundColor = .windowBackgroundColor
      standardWindowButtons.forEach { $0.isEnabled = false }
  
-@@ -2317,6 +2461,7 @@ class MainWindowController: PlayerWindowController {
+@@ -2317,6 +2472,7 @@ class MainWindowController: PlayerWindowController {
    }
  
    func exitInteractiveMode(immediately: Bool = false, then: @escaping () -> Void = {}) {
@@ -3340,7 +3351,7 @@ index 17234a4..df24f10 100644
      window?.backgroundColor = .black
      standardWindowButtons.forEach { $0.isEnabled = true }
  
-@@ -2562,7 +2707,12 @@ class MainWindowController: PlayerWindowController {
+@@ -2562,7 +2718,12 @@ class MainWindowController: PlayerWindowController {
      guard let window = window else { return }
  
      // When starting to play the file try and find the screen the window was previously on.
@@ -3354,7 +3365,7 @@ index 17234a4..df24f10 100644
      let screenRect = screen.visibleFrame
      let screenSize = screenRect.size
  
-@@ -2570,13 +2720,14 @@ class MainWindowController: PlayerWindowController {
+@@ -2570,13 +2731,14 @@ class MainWindowController: PlayerWindowController {
  
      // set aspect ratio
      let originalVideoSize = NSSize(width: width, height: height)
@@ -3371,7 +3382,7 @@ index 17234a4..df24f10 100644
  
      if player.info.justStartedFile {
        // Many settings can require the window to be resized/repositioned:
-@@ -2599,7 +2750,18 @@ class MainWindowController: PlayerWindowController {
+@@ -2599,7 +2761,18 @@ class MainWindowController: PlayerWindowController {
        needResizeWindow = true
      }
  
@@ -3391,7 +3402,7 @@ index 17234a4..df24f10 100644
        log("Need to resize window")
        // get videoSize on screen
        var videoSize = originalVideoSize
-@@ -2654,14 +2816,19 @@ class MainWindowController: PlayerWindowController {
+@@ -2654,14 +2827,19 @@ class MainWindowController: PlayerWindowController {
        rect = originalVideoSize.centeredRect(in: screenRect)
        log("Centered original sized window in screen: \(rect)")
      } else {
@@ -3416,7 +3427,17 @@ index 17234a4..df24f10 100644
  
      if fsState.isFullscreen {
        log("In full screen mode, setting prior window frame")
-@@ -3135,6 +3302,7 @@ extension MainWindowController: PIPViewControllerDelegate {
+@@ -2774,7 +2952,8 @@ class MainWindowController: PlayerWindowController {
+   func isUITimerNeeded() -> Bool {
+     let isShowingFadeableViews = animationState == .shown || animationState == .willShow
+     let isShowingOSD = osdAnimationState == .shown || osdAnimationState == .willShow
+-    return isShowingFadeableViews || isShowingOSD
++    // The faint bar shows the time, too.
++    return isShowingFadeableViews || isShowingOSD || currentControlBar.map { stays($0) && window?.isVisible == true } ?? false
+   }
+ 
+   override func updatePlayTime(withDuration duration: Bool, andProgressBar: Bool) {
+@@ -3135,6 +3314,7 @@ extension MainWindowController: PIPViewControllerDelegate {
  
    func enterPIP() {
      guard pipStatus != .inPIP else { return }
@@ -3424,7 +3445,7 @@ index 17234a4..df24f10 100644
      pipStatus = .inPIP
      showUI()
  
-@@ -3257,3 +3425,188 @@ extension MainWindowController: PIPViewControllerDelegate {
+@@ -3257,3 +3437,188 @@ extension MainWindowController: PIPViewControllerDelegate {
  protocol SidebarViewController {
    var downShift: CGFloat { get set }
  }
@@ -3523,7 +3544,7 @@ index 17234a4..df24f10 100644
 +    host.bar.context = { [weak self] in self?.proMenu() }
 +    addObserver(to: .default, forName: .proSkinChanged) { [weak self] _ in self?.proSkinChanged() }
 +    addObserver(to: .default, forName: .proOpacityChanged) { [weak self] _ in
-+      guard let self = self, let bar = self.currentControlBar, self.animationState == .shown else { return }
++      guard let self = self, let bar = self.currentControlBar, !bar.isHidden else { return }
 +      bar.alphaValue = self.strength(bar)
 +    }
 +  }

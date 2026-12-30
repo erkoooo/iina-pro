@@ -58,7 +58,7 @@ Drei trainierte Netze liegen in der App und arbeiten ohne Internet: Robust Video
 **Leisten** (`ProBar.swift`, `ProQuick.swift`)
 
 - IINA Original, IINA Pro Light, IINA Pro Dark und Original QuickTime. Jede hat in den Einstellungen („Bar“) eine eigene Deckkraft von 0 bis 100 %.
-- „Original QuickTime“ ist selbst gezeichnet, mit dem Glas und den Symbolen von macOS. Sie liegt auf dem Bild, kommt nur mit der Maus an ihrem Platz und lässt sich verschieben.
+- „Original QuickTime“ ist selbst gezeichnet, mit dem Glas und den Symbolen von macOS. Sie liegt auf dem Bild und lässt sich verschieben.
 
 **Maus**
 
@@ -100,7 +100,8 @@ Drei trainierte Netze liegen in der App und arbeiten ohne Internet: Robust Video
 
 ## Leiste
 
-- Erscheint nur, wenn die Maus dort steht, wo die Leiste selbst liegt: im Fenster 8 Punkte unter dem Bild, im Vollbild am unteren Rand. Über dem Bild bleibt alles frei. Ist unter dem Fenster kein Platz, reicht der unterste Rand des Bildes, dann rutscht das Fenster hoch oder wird kleiner und geht danach zurück.
+- Beim Video ist die Leiste immer mit 20 % zu sehen und zeigt die Zeit. Steht die Maus auf ihr, hat sie die Deckkraft aus den Einstellungen. Das gilt für alle vier Leisten, bei Bildern bleibt sie ohne Maus ganz weg.
+- Kräftig wird sie nur, wenn die Maus dort steht, wo die Leiste selbst liegt: im Fenster 8 Punkte unter dem Bild, im Vollbild am unteren Rand. Über dem Bild bleibt alles frei. Ist unter dem Fenster kein Platz, reicht der unterste Rand des Bildes, dann rutscht das Fenster hoch oder wird kleiner und geht danach zurück.
 - Im Vollbild liegt sie im schwarzen Rand. Gibt es keinen, wird das Bild kurz etwas kleiner.
 - Die Balken für Lautstärke und Zeit sind immer genau gleich lang (`ProBarPlan`). In kleinen Fenstern werden die Knöpfe kleiner, in den kleinsten entfällt die Restzeit.
 - Der Glastropfen erscheint nur unter der Maus, bei der Zeit oder bei der Lautstärke. A und B lassen sich verschieben. Mausrad über dem Ton ändert die Lautstärke.
