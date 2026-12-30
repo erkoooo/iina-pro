@@ -1,4 +1,4 @@
-# IINA Pro 1.6.1
+# IINA Pro 1.6.2
 
 Basis: IINA 1.4.1 mit dem Patch `IINA-Pro.patch` und den Dateien in `Sources`. Gebaut wird von Hand über „Actions → IINA Pro“ oder beim Ändern von `bauen.txt` im Zweig `iina-pro-1.5`. Die Zweige älterer Fassungen bleiben unverändert.
 
@@ -49,6 +49,7 @@ Drei trainierte Netze liegen in der App und arbeiten ohne Internet: Robust Video
 **Quick Sort** (Tools → Sort with the Keys 1 to 9, `ProSort.swift`)
 
 - Eingeschaltet legt eine Zahl von 1 bis 9 das laufende Video in den Ordner, der für sie gewählt ist, und das nächste Video des alten Ordners spielt sofort. Ausgeschaltet tun die Zahlen nichts.
+- Sobald eine Zahl einen Ordner hat, ist es an. Hat es geklappt, leuchtet der Rand in der Farbe der Ordner dieses Macs. Kein Licht heißt: nichts verschoben.
 - „Quick Sort Folders …“ und die Seite „Folders“ in den Einstellungen zeigen die neun Ordner. Ein Klick wählt einen, das Kreuz leert ihn. Oben steht, ob verschoben oder kopiert wird. Alles bleibt gespeichert, auch wenn ein Ordner später anders heißt.
 - Nichts wird ersetzt: Gibt es den Namen schon, bekommt die Datei eine Zahl dahinter. ⌘Z holt das letzte Video zurück und spielt es. Für Bilder gilt dasselbe.
 
