@@ -1495,12 +1495,13 @@ enum ProMovie {
   /// Clips one after another.
   static func join(_ urls: [URL]) throws -> (AVMutableComposition, AVMutableVideoComposition) { try join(urls.map(Clip.init)) }
 
-  static func join(_ clips: [Clip]) throws -> (AVMutableComposition, AVMutableVideoComposition) {
+  /// `like`: how large the whole film is and how fast, if these clips are only a part of it.
+  static func join(_ clips: [Clip], like whole: AVVideoComposition? = nil) throws -> (AVMutableComposition, AVMutableVideoComposition) {
     let out = AVMutableComposition()
     guard let picture = out.addMutableTrack(withMediaType: .video, preferredTrackID: kCMPersistentTrackID_Invalid) else {
       throw CocoaError(.fileWriteUnknown)
     }
-    let size = canvas(clips.map { $0.box.size })
+    let size = whole?.renderSize ?? canvas(clips.map { $0.box.size })
     var sound: AVMutableCompositionTrack?
     var fps: Float = 0
     var cursor = CMTime.zero
@@ -1527,7 +1528,8 @@ enum ProMovie {
     guard !instructions.isEmpty else { throw CocoaError(.fileReadNoSuchFile) }
     let edit = AVMutableVideoComposition()
     edit.renderSize = size
-    edit.frameDuration = CMTime(value: 1000, timescale: CMTimeScale((fps > 0 ? min(fps, 60) : 30) * 1000))
+    edit.frameDuration = whole?.frameDuration ?? CMTime(value: 1000, timescale: CMTimeScale((fps > 0 ? min(fps, 60) : 30) * 1000))
+    if let whole = whole { (edit.colorPrimaries, edit.colorTransferFunction, edit.colorYCbCrMatrix) = (whole.colorPrimaries, whole.colorTransferFunction, whole.colorYCbCrMatrix) }
     edit.instructions = instructions
     return (out, edit)
   }

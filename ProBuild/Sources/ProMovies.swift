@@ -490,8 +490,7 @@ final class ProMerge: ProMovieTask {
 
   /// The clips don't fit together, so all pictures are drawn again: with so much data that nobody sees a difference, and with 10 bits and HDR if the clips have that.
   private func encode(_ clips: [ProMovie.Clip], _ boxes: [ProBoxes]?) throws -> URL {
-    let (movie, edit) = try ProMovie.join(clips), whole = clips.map { $0.whole.seconds }, size = edit.renderSize
-    guard let track = movie.tracks(withMediaType: .video).first else { throw CocoaError(.fileReadCorruptFile) }
+    let edit = try ProMovie.join(clips).1, whole = clips.map { $0.whole.seconds }, size = edit.renderSize
     var deep = false, most = 0.0, light = Set<String>()
     for clip in clips {
       most = max(most, Double(clip.video.estimatedDataRate))
@@ -524,31 +523,39 @@ final class ProMerge: ProMovieTask {
     let wanted = settings(deep)
     guard writer.canWrite(wanted, .video) else { throw CocoaError(.fileWriteUnknown) }
     use(writer)
-    let reader = try AVAssetReader(asset: movie)
-    let output = AVAssetReaderVideoCompositionOutput(videoTracks: [track], videoSettings: [kCVPixelBufferPixelFormatTypeKey as String:
-      deep ? kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange : kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange])
-    output.videoComposition = edit
-    output.alwaysCopiesSampleData = false
-    guard reader.canAdd(output) else { throw CocoaError(.fileReadCorruptFile) }
-    reader.add(output)
     let input = AVAssetWriterInput(mediaType: .video, outputSettings: wanted), total = max(0.1, whole.reduce(0, +))
     input.mediaTimeScale = 120_000
-    // Where each clip begins in the drawn film, and how much later that is in the new one: the last picture of a clip waits for the end of its sound.
-    var begins = [CMTime](), later = [CMTime](), old = CMTime.zero, new = CMTime.zero
-    for clip in clips { begins.append(old); later.append(new + clip.range.start - old); old = old + clip.range.duration; new = new + clip.whole }
     try writer.add(input)
-    try writer.read(reader)
-    writer.end = CMTime(seconds: whole.reduce(0, +), preferredTimescale: 120_000)
+    writer.end = CMTime(seconds: total, preferredTimescale: 120_000)
     try writer.begin()
+    // One clip after another, each with a reader of its own. The last picture of a clip waits for the end of its sound.
+    var index = 0, start = CMTime.zero, reader: AVAssetReader?, output: AVAssetReaderVideoCompositionOutput?
     writer.lane(input, "picture") { [weak self] in
-      guard let piece = output.copyNextSampleBuffer() else {
-        if reader.status == .failed { throw reader.error ?? CocoaError(.fileReadCorruptFile) }
-        return false
+      while index < clips.count {
+        if reader == nil {
+          let (movie, look) = try ProMovie.join([clips[index]], like: edit)
+          let next = try AVAssetReader(asset: movie), out = AVAssetReaderVideoCompositionOutput(videoTracks: movie.tracks(withMediaType: .video), videoSettings: [
+            kCVPixelBufferPixelFormatTypeKey as String: deep ? kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange : kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange])
+          out.videoComposition = look
+          out.alwaysCopiesSampleData = false
+          guard next.canAdd(out) else { throw CocoaError(.fileReadCorruptFile) }
+          next.add(out)
+          try writer.read(next)
+          (reader, output) = (next, out)
+        }
+        guard let piece = output?.copyNextSampleBuffer() else {
+          if let bad = reader, bad.status == .failed { throw bad.error ?? CocoaError(.fileReadCorruptFile) }
+          (reader, output) = (nil, nil)
+          start = start + clips[index].whole
+          index += 1
+          continue
+        }
+        let moved = try Self.move(piece, by: start + clips[index].range.start)
+        guard input.append(moved) else { throw writer.error }
+        self?.report(CMSampleBufferGetPresentationTimeStamp(moved).seconds / total * 0.85)
+        return true
       }
-      let time = CMSampleBufferGetPresentationTimeStamp(piece), clip = max(0, (begins.lastIndex { $0 <= time + CMTime(value: 1, timescale: 10_000) }) ?? 0)
-      guard input.append(try Self.move(piece, by: later[clip])) else { throw writer.error }
-      self?.report(time.seconds / total * 0.85)
-      return true
+      return false
     }
     try finish(writer)
     let film = try ProBoxes(writer.file)
