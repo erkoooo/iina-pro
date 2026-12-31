@@ -15,7 +15,7 @@ enum ProTool: String, CaseIterable {
   // Picture
   case follow, hologram, swipe
   // Find
-  case gallery, duplicates, kin, prompts, link
+  case duplicates, kin, prompts, link
   // Files
   case rename, sort, sortFolders
   // Windows
@@ -30,7 +30,7 @@ enum ProTool: String, CaseIterable {
       case .keys: return [.keepKey, .cutKey, .redKey, .shotKey, .startKey]
       case .cut: return [.crop, .save, .resetKeep, .resetCut, .loop, .lastFrame, .beat, .saveClip, .clips, .lastLoop]
       case .picture: return [.follow, .hologram, .swipe]
-      case .find: return [.gallery, .duplicates, .kin, .prompts, .link]
+      case .find: return [.duplicates, .kin, .prompts, .link]
       case .files: return [.rename, .sort, .sortFolders]
       case .windows: return [.playAll, .restartAll, .arrange, .lock]
       case .look: return [.bar]
@@ -60,7 +60,6 @@ enum ProTool: String, CaseIterable {
     case .follow: return "Follow"
     case .hologram: return "Hologram"
     case .swipe: return "Swipe Compare"
-    case .gallery: return "Folder Gallery …"
     case .duplicates: return "Find Duplicates and Clips …"
     case .kin: return "More Like This"
     case .prompts: return "Compare Prompts …"
@@ -96,7 +95,6 @@ enum ProTool: String, CaseIterable {
     case .save: return Key(letter: "e", flags: .command)
     case .resetKeep: return Key(letter: "k", flags: .command)
     case .resetCut: return Key(letter: "d", flags: .command)
-    case .gallery: return Key(letter: "g", flags: .command)
     case .rename: return Key(letter: "r", flags: .command, told: true)
     case .lastFrame: return Key(letter: "s", flags: .shift, told: true)
     case .playAll: return ProOption.groups.enabled ? Key(letter: "a", flags: .command, told: true) : nil

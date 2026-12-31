@@ -1,4 +1,4 @@
-# IINA Pro 1.6.6
+# IINA Pro 1.6.7
 
 Basis: IINA 1.4.1 mit dem Patch `IINA-Pro.patch` und den Dateien in `Sources`. Gebaut wird von Hand über „Actions → IINA Pro“ oder beim Ändern von `bauen.txt` im Zweig `iina-pro-1.5`. Die Zweige älterer Fassungen bleiben unverändert.
 
@@ -175,7 +175,6 @@ Prompt-Kasten aus 1.1 (alte Einträge werden beim ersten Start gelöscht), Stand
 | Bedienung | IINA Pro im Standardprofil |
 |---|---|
 | ⌘⇧C | Crop & Cut für das aktive Video öffnen. ⇧ ist die Umschalttaste. |
-| ⌘G | Einfache Galerie des aktuellen Ordners öffnen. |
 | Enter oder Ziffernblock-Enter | Nächstes Video. Bei der Standardsortierung von 5 zu 4. Enter war bisher für Vollbild belegt. |
 | Rückschritt ⌫ | Vorheriges Video. Bei der Standardsortierung von 5 zu 6. |
 | Klick rechts bzw. links neben Play | Nächstes bzw. vorheriges Video. Die Buttons bedienen ab Werk die Wiedergabeliste statt der Geschwindigkeit. |
@@ -247,7 +246,7 @@ Prompt-Kasten aus 1.1 (alte Einträge werden beim ersten Start gelöscht), Stand
 
 ## Einfache Galerie · Modus B
 
-„Tools → Ordnergalerie …“ oder ⌘G zeigt den aktuellen Ordner in der gewählten Reihenfolge mit bis zu drei Spalten. Das Kürzel ist vorläufig. Nach 0,4 Sekunden über einer Kachel startet eine stumme Vorschau in Schleife. Bei einer Minute Laufzeit zeigt sie die Sekunden 0–5, 20–25 und 55–60. Bei kurzen Videos verkürzen sich die Abschnitte. Verlässt die Maus die Kachel, stoppt die Vorschau.
+Die Übersicht („More Like This“ und die Auswahl für „On the Beat“) zeigt den aktuellen Ordner in der gewählten Reihenfolge mit bis zu drei Spalten. Nach 0,4 Sekunden über einer Kachel startet eine stumme Vorschau in Schleife. Bei einer Minute Laufzeit zeigt sie die Sekunden 0–5, 20–25 und 55–60. Bei kurzen Videos verkürzen sich die Abschnitte. Verlässt die Maus die Kachel, stoppt die Vorschau.
 
 Klick öffnet das Video im bisherigen Player, ⌘-Klick in einem neuen Fenster. Esc schließt die Galerie. Die Vorschau läuft nur in IINA Pro. Finder-Symbole bleiben unverändert.
 

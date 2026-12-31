@@ -1413,7 +1413,6 @@ final class ProImageWindow: NSObject, NSWindowDelegate {
     switch text {
     case "w": window.performClose(nil); return true
     case "c": copyPicture(); return true
-    case "g": gallery(); return true
     case "+", "=": canvas.zoom(to: canvas.zoom * 1.25, at: middle); return true
     case "-": canvas.zoom(to: canvas.zoom / 1.25, at: middle); return true
     case "0": canvas.resetZoom(); return true
@@ -1451,7 +1450,6 @@ final class ProImageWindow: NSObject, NSWindowDelegate {
   }
 
   @objc func reveal() { if let url = current { NSWorkspace.shared.activateFileViewerSelecting([url]) } }
-  @objc private func gallery() { if let url = current { ProGallery.open(url.deletingLastPathComponent(), player: PlayerCore.active, kind: .image) } }
 
   /// As a file for Finder and the browser, as a picture for everything else.
   @objc private func copyPicture() {

@@ -126,13 +126,6 @@ cp -X "$W/one.mp4" "$W/x1.mp4"; cp -X "$W/three.mp4" "$W/x2.mp4"; mkdir -p "$W/p
 t service "$W/x1.mp4" "$W/paar/x1.html" & t service "$W/x2.mp4" "$W/paar/x2.html" & wait; sleep 5; want "zwei Zuweisungen auf einmal" "$(ls "$W/paar" | wc -l | tr -d ' ')" 0
 fresh
 
-echo "== Clips"
-open -a "$APP" "$W/one.mp4"; sleep 5; type_ g "command down" 5; shot 10b-galerie 900
-read -r X Y WW HH <<< "$(t win Gallery)"; ev 'click (first checkbox of window 1)'; sleep 1
-t click $((X+180)) $((Y+180)); sleep 1; t click $((X+540)) $((Y+180)); sleep 1; t click $((X+900)) $((Y+180)); sleep 2; shot 10c-verbinden 900
-ev 'click button "Join" of window 1'; sleep 9; shot 10d-verbunden 700; ls "$K"
-type_ w "command down"; fresh
-
 echo "== Leiste"
 open -a "$APP" "$W/muster.mp4"; sleep 7
 place 180 90 960 540; home; box muster; low; shot 11-leiste 900

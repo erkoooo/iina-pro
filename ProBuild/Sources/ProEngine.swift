@@ -21,14 +21,15 @@ final class ProEngine: NSObject {
   /// Apple has reached the end and mpv goes on to the next file.
   @Atomic private(set) var finishing = false
 
-  private(set) var reel: ProReel?
+  /// These four are also read while the list is filled in the background. Without a lock such a moment could end the app.
+  @Atomic private(set) var reel: ProReel?
   /// Why mpv plays the current file.
   private(set) var reason = ""
   /// The file that mpv is opening. Only on the queue of the mpv events.
   private var check: ProCheck?
 
-  private var av: AVQueuePlayer?
-  private var item: AVPlayerItem?
+  @Atomic private var av: AVQueuePlayer?
+  @Atomic private var item: AVPlayerItem?
   private var watch: NSKeyValueObservation?
   private var watches = [NSKeyValueObservation]()
   private var notes = [NSObjectProtocol]()
@@ -37,7 +38,7 @@ final class ProEngine: NSObject {
   private var serial = 0
   private var loaded = false, primed = false, shown = false, ended = false, moving = false, inside = true
   /// Where it is jumping to.
-  private var goal: Double?
+  @Atomic private var goal: Double?
   private var before: Double?, marked: Double?
   private var late: String?
   private var sound = 0, picture = 0
