@@ -521,4 +521,26 @@ neu_dock() {
   echo "== Neu: Dock im Vollbild"; local SH; defaults write $ID useLegacyFullScreen -bool true; opened "$(film r1890x1070 dock)"; type_ f "" 3; SH=$(t win dock | awk '{print $4}'); t move 700 $((SH/2)); sleep 0.5; for y in 60 20 4 1 1 1; do t move 700 $((SH-y)); sleep 0.5; done; sleep 1.5; shot dock-unten 900; t move 700 1; sleep 1.5; shot dock-oben 700; key 53 "" 2.5; main_; [ "$HH" -lt "$SH" ] && good "ESC beendet das Vollbild" || bad "ESC: $WW $HH"; t move 700 400; sleep 1; echo "danach: $X $Y $WW $HH"; shot dock-danach 500; leer; fresh; defaults delete $ID useLegacyFullScreen
   opened "$(film r1890x1070 dock2)"; mark; type_ f "" 9; shot dock-echt 700; since | grep -iE "exception|presentation|full" | head -5 | cut -c1-200; type_ f "" 6; pgrep -x "IINA Pro" >/dev/null && good "App läuft nach dem echten Vollbild" || bad "Absturz im echten Vollbild"; since | grep "Full screen:" | tail -4 | cut -c1-160; shot dock-echt-danach 700; leer; fresh
 }
-case "$TITLE" in *"[nur"*) for i in bedienung schnitt roehre liste tasten ende rennen last tags links bild diashow sort name sprache keep null mkv zu sitzung weg licht oben rad stumm leisten ruhe stehend einst menue dock; do case "$TITLE" in *"[nur $i]"*) neu_$i;; esac; done;; *) neu_bedienung; neu_schnitt; neu_roehre; neu_liste; neu_tasten; neu_ende; neu_rennen; neu_last; neu_tags; neu_links; neu_bild; neu_diashow; neu_weg; neu_licht; neu_oben; neu_rad; neu_stumm; neu_leisten; neu_ruhe; neu_stehend; neu_einst; neu_menue; neu_dock;; esac
+# Opens short films again and again, in every way a person does. After each one: is the app still there?
+neu_absturz() {
+  echo "== Neu: Abstürze beim Abspielen"; local S="$W/kurz" i f n=0 weg=0 V; mkdir -p "$S"
+  for i in $(seq 1 12); do cp formate/kurz720.mov "$S/clip $i.mov"; cp formate/hoch720.mov "$S/hoch $i.mov"; done
+  da_ja() { n=$((n+1)); pgrep -x "IINA Pro" >/dev/null && return 0; weg=$((weg+1)); echo "FEHLER: weg bei: $1"; crash_; return 1; }
+  fresh
+  for V in normal streng; do
+    # The second time freed memory is filled, so that a use after the end shows at once.
+    [ $V = streng ] && { launchctl setenv MallocScribble 1; launchctl setenv MallocPreScribble 1; launchctl setenv NSZombieEnabled YES; }
+    for i in $(seq 1 12); do f="$S/clip $i.mov"; [ $((i%3)) = 0 ] && f="$S/hoch $i.mov"; open -a "$APP" "$f"; sleep 1.2; main_; t move $((X+200)) $((Y+150)); sleep 0.5; t move $((X+260)) $((Y+HH-40)); sleep 1.6; da_ja "$V: Start mit Film $i" && { lim 15 osascript -e 'tell application "IINA Pro" to quit' >/dev/null 2>&1; sleep 1.2; pgrep -x "IINA Pro" >/dev/null || crash_; pkill -9 -x "IINA Pro"; sleep 0.6; }; done
+    open -a "$APP"; sleep 4
+    for i in $(seq 1 24); do f="$S/clip $((i%12+1)).mov"; [ $((i%4)) = 0 ] && f="$S/hoch $((i%12+1)).mov"; open -a "$APP" "$f"; sleep 1.8; da_ja "$V: neues Fenster $i"; type_ w "command down" 0.4; da_ja "$V: zu $i"; done
+    for i in $(seq 1 24); do open -a "$APP" "$S/clip $((i%12+1)).mov"; sleep "0.$((i%8+2))"; [ $((i%2)) = 0 ] && sleep 0.8; da_ja "$V: im selben Fenster $i"; done
+    for i in $(seq 1 20); do key 124 "command down" "0.$((i%7+3))"; da_ja "$V: nächster $i"; done; type_ w "command down" 0.6
+    # Out of the Finder, also from its gallery view
+    osascript -e 'tell application "Finder"' -e activate -e "open (POSIX file \"$S\" as alias)" -e 'set current view of front window to flow view' -e 'end tell' >/dev/null 2>&1; sleep 2
+    for i in $(seq 1 10); do osascript -e "tell application \"Finder\"" -e "select (POSIX file \"$S/clip $i.mov\" as alias)" -e 'end tell' >/dev/null 2>&1; sleep 0.8; open -a "$APP" "$S/clip $i.mov"; sleep 2.2; da_ja "$V: aus dem Finder $i"; type_ w "command down" 0.4; done
+    open -a "$APP" "$S/clip 1.mov"; sleep 34; da_ja "$V: bis zum Ende"; shot "absturz-$V" 700; fresh
+  done
+  for i in MallocScribble MallocPreScribble NSZombieEnabled; do launchctl unsetenv $i; done
+  crash_; echo "Abstürze: $weg bei $n Prüfungen"; [ $weg = 0 ] && good "kein Absturz" || bad "$weg Abstürze"
+}
+case "$TITLE" in *"[nur"*) for i in bedienung schnitt roehre liste tasten ende rennen last tags links bild diashow sort name sprache keep null mkv zu sitzung weg licht oben rad stumm leisten ruhe stehend einst menue dock absturz; do case "$TITLE" in *"[nur $i]"*) neu_$i;; esac; done;; *) neu_bedienung; neu_schnitt; neu_roehre; neu_liste; neu_tasten; neu_ende; neu_rennen; neu_last; neu_tags; neu_links; neu_bild; neu_diashow; neu_weg; neu_licht; neu_oben; neu_rad; neu_stumm; neu_leisten; neu_ruhe; neu_stehend; neu_einst; neu_menue; neu_dock;; esac
