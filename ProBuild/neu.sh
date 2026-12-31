@@ -543,4 +543,33 @@ neu_absturz() {
   for i in MallocScribble MallocPreScribble NSZombieEnabled; do launchctl unsetenv $i; done
   crash_; echo "Abstürze: $weg bei $n Prüfungen"; [ $weg = 0 ] && good "kein Absturz" || bad "$weg Abstürze"
 }
-case "$TITLE" in *"[nur"*) for i in bedienung schnitt roehre liste tasten ende rennen last tags links bild diashow sort name sprache keep null mkv zu sitzung weg licht oben rad stumm leisten ruhe stehend einst menue dock absturz; do case "$TITLE" in *"[nur $i]"*) neu_$i;; esac; done;; *) neu_bedienung; neu_schnitt; neu_roehre; neu_liste; neu_tasten; neu_ende; neu_rennen; neu_last; neu_tags; neu_links; neu_bild; neu_diashow; neu_weg; neu_licht; neu_oben; neu_rad; neu_stumm; neu_leisten; neu_ruhe; neu_stehend; neu_einst; neu_menue; neu_dock;; esac
+# The same in the middle of the film, on a Turkish system, while another program keeps asking about the windows.
+neu_mitten() {
+  echo "== Neu: Abstürze mitten im Film"; local S="$W/mitten" i j r f n=0 weg=0; mkdir -p "$S"
+  for i in $(seq 1 6); do cp formate/kurz720.mov "$S/clip $i.mov"; cp formate/hoch720.mov "$S/hoch $i.mov"; done
+  da_ja() { n=$((n+1)); pgrep -x "IINA Pro" >/dev/null && return 0; weg=$((weg+1)); echo "FEHLER: weg bei: $1"; since | tail -15 | cut -c1-200; crash_; open -a "$APP" "$S/clip 1.mov"; sleep 4; return 1; }
+  fresh; defaults write -g AppleLanguages -array tr-TR en-US; defaults write -g AppleLocale tr_TR; defaults write $ID AppleLanguages -array tr-TR en-US
+  launchctl setenv MallocScribble 1; launchctl setenv NSZombieEnabled YES
+  (while sleep 0.15; do lim 5 osascript -e 'tell application "System Events" to tell process "IINA Pro" to get {position, size, name, role} of every UI element of every window'; done) >/dev/null 2>&1 & local ASK=$!
+  mark; r=7
+  for i in $(seq 1 14); do
+    f="$S/clip $((i%6+1)).mov"; [ $((i%3)) = 0 ] && f="$S/hoch $((i%6+1)).mov"; open -a "$APP" "$f"; sleep 2; main_
+    for j in $(seq 1 12); do
+      r=$(( (r*31+17)%101 ))
+      case $((r%12)) in
+        0) key 124 "" 0.2; key 124 "" 0.2; key 123 "" 0.2;; 1) type_ " " "" 0.4; type_ " " "" 0.4;; 2) t move $((X+WW/2)) $((Y+HH-30)); sleep 0.6; t move $((X+WW/3)) $((Y+HH-28)); sleep 0.6;;
+        3) type_ s "" 0.8;; 4) ev "set size of window 1 to {$((400+r*4)), $((260+r*3))}"; sleep 0.4;; 5) ev 'key down "k"'; sleep 0.7; ev 'key up "k"'; sleep 0.2; type_ k "command down" 0.2;;
+        6) t move $((X+WW/2)) $((Y+8)); sleep 0.5; t move $((X+90)) $((Y+20)); sleep 0.5;; 7) t right $((X+WW/2)) $((Y+HH/2)); sleep 0.4; t right $((X+WW/2)) $((Y+HH/2)); sleep 0.3;;
+        8) key 125 "" 0.2; key 126 "" 0.2;; 9) ev 'key down "d"'; sleep 0.7; ev 'key up "d"'; type_ d "command down" 0.2;; 10) key 115 "" 0.4;; 11) sleep 2;;
+      esac; da_ja "Film $i Schritt $j Art $((r%12))"
+    done
+    [ $((i%5)) = 0 ] && { type_ f "" 2.5; da_ja "Vollbild an $i"; type_ f "" 2.5; da_ja "Vollbild aus $i"; }
+    [ $((i%2)) = 0 ] && type_ w "command down" 0.5
+  done
+  shot mitten 700; kill $ASK 2>/dev/null
+  # Left alone for several rounds
+  open -a "$APP" "$S/clip 1.mov"; for i in $(seq 1 14); do sleep 5; da_ja "läuft allein $((i*5)) s"; done; fresh
+  launchctl unsetenv MallocScribble; launchctl unsetenv NSZombieEnabled; defaults delete -g AppleLanguages; defaults delete $ID AppleLanguages; defaults write -g AppleLocale en_US
+  crash_; echo "Abstürze: $weg bei $n Prüfungen"; [ $weg = 0 ] && good "kein Absturz mitten im Film" || bad "$weg Abstürze mitten im Film"
+}
+case "$TITLE" in *"[nur"*) for i in bedienung schnitt roehre liste tasten ende rennen last tags links bild diashow sort name sprache keep null mkv zu sitzung weg licht oben rad stumm leisten ruhe stehend einst menue dock absturz mitten; do case "$TITLE" in *"[nur $i]"*) neu_$i;; esac; done;; *) neu_bedienung; neu_schnitt; neu_roehre; neu_liste; neu_tasten; neu_ende; neu_rennen; neu_last; neu_tags; neu_links; neu_bild; neu_diashow; neu_weg; neu_licht; neu_oben; neu_rad; neu_stumm; neu_leisten; neu_ruhe; neu_stehend; neu_einst; neu_menue; neu_dock;; esac
