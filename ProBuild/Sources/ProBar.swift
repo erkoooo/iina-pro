@@ -699,10 +699,11 @@ final class ProBarHost: NSObject {
 
   /// Another window may lie over the place of the bar.
   private func covered(_ point: NSPoint) -> Bool {
-    guard let w = window else { return true }
+    // Before a window is on the screen and after it has gone its number is -1. Nothing can be asked about it then.
+    guard let w = window, w.isVisible, let own = CGWindowID(exactly: w.windowNumber), own > 0 else { return true }
     let top = NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0)
     guard top > 0, top != w.windowNumber, !(resting && top == panel?.windowNumber) else { return false }
-    let above = CGWindowListCopyWindowInfo([.optionOnScreenAboveWindow, .excludeDesktopElements], CGWindowID(w.windowNumber)) as? [[String: Any]] ?? []
+    let above = CGWindowListCopyWindowInfo([.optionOnScreenAboveWindow, .excludeDesktopElements], own) as? [[String: Any]] ?? []
     return above.contains { ($0[kCGWindowNumber as String] as? Int) == top }
   }
 

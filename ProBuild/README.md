@@ -1,4 +1,4 @@
-# IINA Pro 1.6.7
+# IINA Pro 1.6.8
 
 Basis: IINA 1.4.1 mit dem Patch `IINA-Pro.patch` und den Dateien in `Sources`. Gebaut wird von Hand über „Actions → IINA Pro“ oder beim Ändern von `bauen.txt` im Zweig `iina-pro-1.5`. Die Zweige älterer Fassungen bleiben unverändert.
 

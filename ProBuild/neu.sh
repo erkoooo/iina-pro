@@ -572,4 +572,17 @@ neu_mitten() {
   launchctl unsetenv MallocScribble; launchctl unsetenv NSZombieEnabled; defaults delete -g AppleLanguages; defaults delete $ID AppleLanguages; defaults write -g AppleLocale en_US
   crash_; echo "Abstürze: $weg bei $n Prüfungen"; [ $weg = 0 ] && good "kein Absturz mitten im Film" || bad "$weg Abstürze mitten im Film"
 }
-case "$TITLE" in *"[nur"*) for i in bedienung schnitt roehre liste tasten ende rennen last tags links bild diashow sort name sprache keep null mkv zu sitzung weg licht oben rad stumm leisten ruhe stehend einst menue dock absturz mitten; do case "$TITLE" in *"[nur $i]"*) neu_$i;; esac; done;; *) neu_bedienung; neu_schnitt; neu_roehre; neu_liste; neu_tasten; neu_ende; neu_rennen; neu_last; neu_tags; neu_links; neu_bild; neu_diashow; neu_weg; neu_licht; neu_oben; neu_rad; neu_stumm; neu_leisten; neu_ruhe; neu_stehend; neu_einst; neu_menue; neu_dock;; esac
+# The mouse is on its way while a film opens, with another window under it: the bar asked about a window that was not there yet.
+neu_maus() {
+  echo "== Neu: Maus in Bewegung beim Öffnen"; local S="$W/maus" i f n=0 weg=0 M; mkdir -p "$S"
+  for i in $(seq 1 6); do cp formate/kurz720.mov "$S/clip $i.mov"; cp formate/hoch720.mov "$S/hoch $i.mov"; done
+  da_ja() { n=$((n+1)); pgrep -x "IINA Pro" >/dev/null && return 0; weg=$((weg+1)); echo "FEHLER: weg bei: $1"; crash_; return 1; }
+  fresh; osascript -e 'tell application "Finder"' -e activate -e "open (POSIX file \"$S\" as alias)" -e 'set bounds of front window to {40, 60, 1800, 1000}' -e 'end tell' >/dev/null 2>&1; sleep 2
+  (while :; do for i in 0 1 2 3 4 5 6 7; do t move $((480+i*90)) $((330+(i%4)*70)); done; done) >/dev/null 2>&1 & M=$!
+  for i in $(seq 1 14); do f="$S/clip $((i%6+1)).mov"; [ $((i%3)) = 0 ] && f="$S/hoch $((i%6+1)).mov"; open -a "$APP" "$f"; sleep 3.5; da_ja "Start $i"; pkill -9 -x "IINA Pro"; sleep 0.8; done
+  open -a "$APP" "$S/clip 1.mov"; sleep 4
+  for i in $(seq 1 14); do type_ w "command down" 0.7; da_ja "zu $i"; open -a "$APP" "$S/clip $((i%6+1)).mov"; sleep 2.2; da_ja "auf $i"; done
+  kill $M 2>/dev/null; shot maus 700; fresh; osascript -e 'tell application "Finder" to close every window' >/dev/null 2>&1
+  crash_; echo "Abstürze: $weg bei $n Prüfungen"; [ $weg = 0 ] && good "kein Absturz mit bewegter Maus" || bad "$weg Abstürze mit bewegter Maus"
+}
+case "$TITLE" in *"[nur"*) for i in bedienung schnitt roehre liste tasten ende rennen last tags links bild diashow sort name sprache keep null mkv zu sitzung weg licht oben rad stumm leisten ruhe stehend einst menue dock absturz mitten maus; do case "$TITLE" in *"[nur $i]"*) neu_$i;; esac; done;; *) neu_bedienung; neu_schnitt; neu_roehre; neu_liste; neu_tasten; neu_ende; neu_rennen; neu_last; neu_tags; neu_links; neu_bild; neu_diashow; neu_weg; neu_licht; neu_oben; neu_rad; neu_stumm; neu_leisten; neu_ruhe; neu_stehend; neu_einst; neu_menue; neu_dock;; esac
