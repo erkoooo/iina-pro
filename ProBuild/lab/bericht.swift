@@ -41,7 +41,7 @@ func crop(_ url: URL, _ spans: [(Double, Double)]?, side: Int, _ stem: String, _
         let job = try make(), start = Date()
         var result: Result<URL, Error>?
         job.start(progress: { _ in }) { result = $0 }
-        while result == nil, Date().timeIntervalSince(start) < 120 { RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.05)) }
+        while result == nil, Date().timeIntervalSince(start) < 300 { RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.05)) }
         if case .success(let url)? = result { print("   ", url.lastPathComponent, (job as? ProMerge).map { "Bild kopiert: \($0.copied) Ton kopiert: \($0.copiedSound)" } ?? "") } else { print("    FEHLER", result as Any) }
       } catch { print("    FEHLER", error) }
     }
@@ -56,6 +56,7 @@ func crop(_ url: URL, _ spans: [(Double, Double)]?, side: Int, _ stem: String, _
     merge("join-10bit", ["q10.mp4", "q10.mp4"])
     merge("join-aufn", ["aufnahme.mov", "aufnahme.mov"])
     merge("join-aufnneu", ["aufnahme.mov", "s24.mp4"])
+    merge("join-aufnneu2", ["aufnahme.mov", "h264.mp4", "aufnahme.mov"])
     merge("join-stumm", ["s30.mov", "stumm30.mov", "s30.mov"])
     merge("join-pq", ["hdr-pq.mp4", "hdr-pq.mp4"])
     merge("join-pqneu", ["hdr-pq.mp4", "h264.mp4"])

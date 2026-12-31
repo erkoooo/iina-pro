@@ -1506,15 +1506,9 @@ enum ProMovie {
     var cursor = CMTime.zero
     var instructions = [AVMutableVideoCompositionInstruction]()
     for clip in clips {
-      let video = clip.video, box = clip.box, range = clip.range, whole = clip.whole
+      let video = clip.video, box = clip.box, range = clip.range
       fps = max(fps, pace(video))
-      try picture.insertTimeRange(range, of: video, at: cursor + range.start)
-      // The last picture waits for the end of the sound.
-      if whole > range.end {
-        let step = CMTimeMinimum(CMTime(seconds: 1 / Double(max(1, pace(video))), preferredTimescale: 60000), range.duration), place = cursor + range.end
-        try picture.insertTimeRange(CMTimeRange(start: range.end - step, duration: step), of: video, at: place)
-        picture.scaleTimeRange(CMTimeRange(start: place, duration: step), toDuration: whole - range.end)
-      }
+      try picture.insertTimeRange(range, of: video, at: cursor)
       try add(clip, to: out, &sound, at: cursor)
       let scale = min(size.width / box.width, size.height / box.height)
       let fit = video.preferredTransform
@@ -1525,10 +1519,10 @@ enum ProMovie {
       let layer = AVMutableVideoCompositionLayerInstruction(assetTrack: picture)
       layer.setTransform(fit, at: cursor)
       let instruction = AVMutableVideoCompositionInstruction()
-      instruction.timeRange = CMTimeRange(start: cursor, duration: whole)
+      instruction.timeRange = CMTimeRange(start: cursor, duration: range.duration)
       instruction.layerInstructions = [layer]
       instructions.append(instruction)
-      cursor = cursor + whole
+      cursor = cursor + range.duration
     }
     guard !instructions.isEmpty else { throw CocoaError(.fileReadNoSuchFile) }
     let edit = AVMutableVideoComposition()
@@ -1541,10 +1535,10 @@ enum ProMovie {
   /// The first sound track of a clip, exactly where its picture is. Without one it stays silent there.
   static func add(_ clip: Clip, to out: AVMutableComposition, _ sound: inout AVMutableCompositionTrack?, at cursor: CMTime) throws {
     guard let audio = clip.asset.tracks(withMediaType: .audio).first else { return }
-    let shared = CMTimeRange(start: .zero, end: clip.whole).intersection(audio.timeRange)
+    let shared = clip.range.intersection(audio.timeRange)
     guard shared.duration.seconds > 0 else { return }
     if sound == nil { sound = out.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) }
-    try sound?.insertTimeRange(shared, of: audio, at: cursor + shared.start)
+    try sound?.insertTimeRange(shared, of: audio, at: cursor + (shared.start - clip.range.start))
   }
 }
 

@@ -371,6 +371,18 @@ final class ProBoxes {
   /// Everything the lists speak of is really in the file.
   var isWhole: Bool { tracks.allSatisfy { t in (0..<t.count).allSatisfy { let at = t.place($0).at; return at > 0 && at + t.size($0) <= r.data.count } } }
 
+  /// How many pictures are seen between two moments of the film.
+  func pictures(_ a: Double, _ b: Double) -> Int {
+    guard hasPicture, let t = tracks.first else { return 0 }
+    var at = 0, out = 0
+    for edit in t.edits {
+      defer { at += edit.length }
+      let from = edit.from + max(0, Int(a * Double(t.scale)) - at), to = edit.from + min(edit.length, Int(b * Double(t.scale)) - at)
+      if edit.from >= 0, to > from { out += (0..<t.count).reduce(0) { $0 + (t.pts($1) >= from && t.pts($1) < to ? 1 : 0) } }
+    }
+    return out
+  }
+
   private static func children(_ r: Reader, _ from: Int, _ to: Int) -> [Box] {
     var out = [Box](), at = from
     while at + 8 <= to {

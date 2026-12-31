@@ -341,7 +341,7 @@ final class ProMerge: ProMovieTask {
               let tone = try sound(clips, whole, goes(0, 0.5))
               file = try ProBoxes.join(boxes, heard: [(try ProBoxes(tone), whole.reduce(0, +))], spare(), goes(0.5, 0.95))
             }
-            try check(file, whole)
+            try check(file, whole, boxes)
             copied = true
             done(.success(file))
             return
@@ -393,8 +393,8 @@ final class ProMerge: ProMovieTask {
     }
   }
 
-  /// Everything is there, picture and sound are equally long, and it can be read on both sides of every join.
-  private func check(_ file: URL, _ parts: [Double]) throws {
+  /// Everything is there, picture and sound are equally long, no clip stands still, and it can be read on both sides of every join.
+  private func check(_ file: URL, _ parts: [Double], _ sources: [ProBoxes]?) throws {
     let film = try ProBoxes(file), should = parts.reduce(0, +)
     guard film.isWhole, let first = film.lengths.first else { throw Wrong.broken(0) }
     guard abs(first - should) < 0.05 else { throw Wrong.length(first, should) }
@@ -402,7 +402,9 @@ final class ProMerge: ProMovieTask {
     let asset = AVURLAsset(url: file, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
     guard asset.isPlayable, abs(asset.duration.seconds - should) < 0.1, let picture = asset.tracks(withMediaType: .video).first else { throw Wrong.length(asset.duration.seconds, should) }
     var at = 0.0
-    for part in parts {
+    for (n, part) in parts.enumerated() {
+      // Clips with more than 60 pictures a second lose some of them when they are written again.
+      if let source = sources?[n], Double(film.pictures(at, at + part)) < 0.9 * min(Double(source.pictures(0, part)), part * 60) - 2 { throw Wrong.broken(at) }
       for place in [at + min(0.05, part / 2), at + max(part / 2, part - 0.3)] {
         try Self.readable(asset, picture, [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange], place)
         for tone in asset.tracks(withMediaType: .audio) { try Self.readable(asset, tone, ProWriter.pcm, place) }
@@ -478,6 +480,14 @@ final class ProMerge: ProMovieTask {
     return target
   }
 
+  private static func move(_ piece: CMSampleBuffer, by offset: CMTime) throws -> CMSampleBuffer {
+    if offset == .zero { return piece }
+    var time = CMSampleTimingInfo(duration: CMSampleBufferGetDuration(piece), presentationTimeStamp: CMSampleBufferGetPresentationTimeStamp(piece) + offset, decodeTimeStamp: .invalid), copy: CMSampleBuffer?
+    guard CMSampleBufferCreateCopyWithNewTiming(allocator: nil, sampleBuffer: piece, sampleTimingEntryCount: 1, sampleTimingArray: &time, sampleBufferOut: &copy) == noErr,
+          let result = copy else { throw CocoaError(.fileReadCorruptFile) }
+    return result
+  }
+
   /// The clips don't fit together, so all pictures are drawn again: with so much data that nobody sees a difference, and with 10 bits and HDR if the clips have that.
   private func encode(_ clips: [ProMovie.Clip], _ boxes: [ProBoxes]?) throws -> URL {
     let (movie, edit) = try ProMovie.join(clips), whole = clips.map { $0.whole.seconds }, size = edit.renderSize
@@ -521,8 +531,11 @@ final class ProMerge: ProMovieTask {
     output.alwaysCopiesSampleData = false
     guard reader.canAdd(output) else { throw CocoaError(.fileReadCorruptFile) }
     reader.add(output)
-    let input = AVAssetWriterInput(mediaType: .video, outputSettings: wanted), total = max(0.1, movie.duration.seconds)
+    let input = AVAssetWriterInput(mediaType: .video, outputSettings: wanted), total = max(0.1, whole.reduce(0, +))
     input.mediaTimeScale = 120_000
+    // Where each clip begins in the drawn film, and how much later that is in the new one: the last picture of a clip waits for the end of its sound.
+    var begins = [CMTime](), later = [CMTime](), old = CMTime.zero, new = CMTime.zero
+    for clip in clips { begins.append(old); later.append(new + clip.range.start - old); old = old + clip.range.duration; new = new + clip.whole }
     try writer.add(input)
     try writer.read(reader)
     writer.end = CMTime(seconds: whole.reduce(0, +), preferredTimescale: 120_000)
@@ -532,8 +545,9 @@ final class ProMerge: ProMovieTask {
         if reader.status == .failed { throw reader.error ?? CocoaError(.fileReadCorruptFile) }
         return false
       }
-      guard input.append(piece) else { throw writer.error }
-      self?.report(CMSampleBufferGetPresentationTimeStamp(piece).seconds / total * 0.85)
+      let time = CMSampleBufferGetPresentationTimeStamp(piece), clip = max(0, (begins.lastIndex { $0 <= time + CMTime(value: 1, timescale: 10_000) }) ?? 0)
+      guard input.append(try Self.move(piece, by: later[clip])) else { throw writer.error }
+      self?.report(time.seconds / total * 0.85)
       return true
     }
     try finish(writer)
@@ -542,7 +556,7 @@ final class ProMerge: ProMovieTask {
     // The sound doesn't have to suffer from that.
     if let boxes = boxes, ProBoxes.soundsFit(boxes) {
       file = try? ProBoxes.join([film], heard: Array(zip(boxes, whole)).map { ($0.0, $0.1) }, spare(), goes(0.85, 0.95))
-      if let made = file { do { try check(made, whole); copiedSound = true } catch { file = nil } }
+      if let made = file { do { try check(made, whole, boxes); copiedSound = true } catch { file = nil } }
       if stopped { throw ProMovieError.cancelled }
     }
     if file == nil {
@@ -550,7 +564,7 @@ final class ProMerge: ProMovieTask {
       file = try ProBoxes.join([film], heard: [(try ProBoxes(tone), whole.reduce(0, +))], spare(), goes(0.93, 0.95))
     }
     guard let made = file else { throw CocoaError(.fileWriteUnknown) }
-    try check(made, whole)
+    try check(made, whole, boxes)
     return made
   }
 }
