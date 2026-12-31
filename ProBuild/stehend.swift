@@ -1,11 +1,6 @@
 // Cuts recordings whose pictures stay for a long time and asks AVFoundation what is shown. Every picture carries its number in twelve fields.
 import AVFoundation
 
-struct ProScene: Equatable {
-  var a: Double, b: Double
-  var length: Double { b - a }
-}
-
 func number(_ g: AVAssetImageGenerator, _ t: Double) -> Int {
   guard let i = try? g.copyCGImage(at: CMTime(seconds: t, preferredTimescale: 600_000), actualTime: nil) else { return -1 }
   let w = 192, h = 96

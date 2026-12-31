@@ -1,4 +1,4 @@
-# IINA Pro 1.6.5
+# IINA Pro 1.6.6
 
 Basis: IINA 1.4.1 mit dem Patch `IINA-Pro.patch` und den Dateien in `Sources`. Gebaut wird von Hand über „Actions → IINA Pro“ oder beim Ändern von `bauen.txt` im Zweig `iina-pro-1.5`. Die Zweige älterer Fassungen bleiben unverändert.
 
@@ -132,7 +132,9 @@ Drei trainierte Netze liegen in der App und arbeiten ohne Internet: Robust Video
 ## Liste zusammenfügen
 
 - Knopf unter der Wiedergabeliste: alle Videos in dieser Reihenfolge als `merged-24.12.26-05.06h.mp4` auf den Schreibtisch.
-- Sind alle Videos gleich aufgebaut, werden sie nur aneinandergehängt, das dauert Sekunden und verliert nichts. Sonst bestimmt das breiteste die Form und das höchste die Höhe, die anderen bekommen schwarze Balken. Nichts wird abgeschnitten.
+- Passen die Videos zusammen (Größe, Codec, Farben), werden Bild und Ton Byte für Byte kopiert (`ProBoxes.join`), auch bei Dateien aus Keep. Passt nur der Ton nicht, wird nur er neu geschrieben, mit so vielen Kanälen wie der reichste Clip.
+- Geht der Ton nach dem letzten Bild weiter, bleibt das Bild so lange stehen. Jede neue Datei wird gemessen und an jeder Nahtstelle gelesen, sonst gilt sie nicht.
+- Passen die Bilder nicht zusammen, werden sie neu geschrieben: H.264, bei 10 Bit oder HDR HEVC, mit mindestens der doppelten (HEVC: anderthalbfachen) Datenrate der Clips. Dann bestimmt das breiteste die Form und das höchste die Höhe, die anderen bekommen schwarze Balken. Nichts wird abgeschnitten.
 - Eine Frage kommt nur bei mehr als 20 Videos oder wenn eine Datei nicht lesbar ist. „Join Clips“ in der Galerie arbeitet nach derselben Regel.
 - Solange ein Video gespeichert wird, schläft der Mac nicht ein, und die App fragt vor dem Beenden nach.
 

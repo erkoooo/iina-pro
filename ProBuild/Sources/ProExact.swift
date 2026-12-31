@@ -7,12 +7,6 @@
 
 import AVFoundation
 
-/// From a to b, in seconds.
-struct ProScene: Equatable {
-  var a: Double, b: Double
-  var length: Double { b - a }
-}
-
 enum ProExact {
   /// In the order of the film, and what touches becomes one.
   static func tidy(_ parts: [ProScene], length: Double = .infinity) -> [ProScene] {

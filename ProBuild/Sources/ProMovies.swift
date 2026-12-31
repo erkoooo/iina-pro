@@ -8,6 +8,7 @@
 import Accelerate
 import AVFoundation
 import Foundation
+import VideoToolbox
 
 // MARK: - Reading and writing at the same time
 
@@ -21,8 +22,10 @@ final class ProWriter {
   private var readers = [AVAssetReader]()
   /// Where the movie ends exactly, for picture and sound.
   var end: CMTime?
+  let file: URL
 
   init(_ file: URL) throws {
+    self.file = file
     writer = try AVAssetWriter(outputURL: file, fileType: .mp4)
     writer.shouldOptimizeForNetworkUse = true
   }
@@ -221,6 +224,14 @@ class ProMovieTask: ProTask {
     return cancelled
   }
 
+  /// The writer that has to stop when somebody cancels.
+  fileprivate func use(_ writer: ProWriter?) {
+    lock.lock()
+    self.writer = writer
+    lock.unlock()
+    if stopped { writer?.cancel() }
+  }
+
   /// Prepares all lanes and starts them.
   func work(_ writer: ProWriter) throws {}
 
@@ -239,7 +250,7 @@ class ProMovieTask: ProTask {
         self.timer?.invalidate()
         self.timer = nil
         defer { try? FileManager.default.removeItem(at: self.temp) }
-        done(result.flatMap { file in Result { try ProJob.place(file, in: self.folder, stem: self.stem, ext: "mp4") } })
+        done(result.flatMap { file in Result { try ProJob.place(file, in: self.folder, stem: self.stem, ext: file.pathExtension) } })
       }
     }
   }
@@ -272,18 +283,20 @@ class ProMovieTask: ProTask {
 
 // MARK: - The whole playlist as one movie
 
-/// Clips of the same kind are put together without encoding, that takes seconds and loses nothing. All others are drawn into one new movie.
+/// Pictures and sounds are copied as they are, that takes seconds and loses nothing. Only what doesn't fit together is written again: the pictures if the clips
+/// have another size or kind, the sound if that is different. Every new file is measured before anybody hears that it worked.
 final class ProMerge: ProMovieTask {
   private let urls: [URL]
-  private var encoder: ProJob?
   /// How it was made, for the log and the tests.
-  private(set) var copied = false
-  private var films = [ProCopy]()
+  private(set) var copied = false, copiedSound = false
+  private var films = [ProCopy](), leftovers = [URL]()
 
   init(_ urls: [URL], stem: String, folder: URL) {
     self.urls = urls
     super.init(stem: stem, folder: folder)
   }
+
+  deinit { leftovers.forEach { try? FileManager.default.removeItem(at: $0) } }
 
   /// merged-24.12.26-05.06h
   static func name(_ date: Date = Date()) -> String {
@@ -298,51 +311,59 @@ final class ProMerge: ProMovieTask {
     return f.string(from: date) + "h"
   }
 
-  /// What a decoder has to know before the first picture. Only clips with the same description fit together.
-  private static func recipe(_ track: AVAssetTrack) -> (CMFormatDescription, Data)? {
-    guard track.formatDescriptions.count == 1 else { return nil }
-    let format = track.formatDescriptions[0] as! CMFormatDescription
-    let kind = CMFormatDescriptionGetMediaSubType(format)
-    guard [kCMVideoCodecType_H264, kCMVideoCodecType_HEVC].contains(kind),
-          let atoms = CMFormatDescriptionGetExtension(format, extensionKey: kCMFormatDescriptionExtension_SampleDescriptionExtensionAtoms) as? [String: Any],
-          let box = (atoms["avcC"] ?? atoms["hvcC"]) as? Data else { return nil }
-    return (format, box)
+  private func spare() -> URL {
+    let one = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    leftovers += ["", ".mp4", ".mov"].map { URL(fileURLWithPath: one.path + $0) }
+    return one
   }
 
-  static func alike(_ clips: [ProMovie.Clip]) -> Bool {
-    guard let first = clips.first, let (format, box) = recipe(first.video) else { return false }
-    let size = CMVideoFormatDescriptionGetDimensions(format), kind = CMFormatDescriptionGetMediaSubType(format)
-    return clips.allSatisfy { clip in
-      guard let (other, its) = recipe(clip.video), its == box, CMFormatDescriptionGetMediaSubType(other) == kind else { return false }
-      let d = CMVideoFormatDescriptionGetDimensions(other)
-      return d.width == size.width && d.height == size.height && clip.video.preferredTransform == first.video.preferredTransform &&
-        clip.video.naturalSize == first.video.naturalSize
+  private func goes(_ from: Double, _ to: Double) -> (Double) -> Bool {
+    { [weak self] value in
+      guard let self = self, !self.stopped else { return false }
+      self.report(from + (to - from) * value)
+      return true
     }
   }
 
   override fileprivate func run(_ done: @escaping (Result<URL, Error>) -> Void) {
     DispatchQueue.global(qos: .userInitiated).async { [self] in
       do {
-        let clips = try read()
-        guard Self.alike(clips) else { encode(clips, done); return }
-        copied = true
-        self.clips = clips
-        copy { result in
-          let length = clips.reduce(0) { $0 + $1.range.duration.seconds }
-          if case .success(let file) = result, self.complete(file, length) { done(result); return }
-          if self.stopped { done(.failure(ProMovieError.cancelled)); return }
-          // Better a little slower than a broken movie.
-          self.copied = false
-          self.encode(clips, done)
+        let clips = try read(), boxes = try? clips.map { try ProBoxes($0.asset.url) }
+        if let boxes = boxes, ProBoxes.fit(boxes) {
+          do {
+            let whole = boxes.map { $0.whole }
+            var file: URL
+            if ProBoxes.soundsFit(boxes) {
+              file = try ProBoxes.join(boxes, spare(), goes(0, 0.95))
+              copiedSound = true
+            } else {
+              // Only the sound is different.
+              let tone = try sound(clips, whole, goes(0, 0.5))
+              file = try ProBoxes.join(boxes, heard: [(try ProBoxes(tone), whole.reduce(0, +))], spare(), goes(0.5, 0.95))
+            }
+            try check(file, whole)
+            copied = true
+            done(.success(file))
+            return
+          } catch {
+            if stopped { throw ProMovieError.cancelled }
+            // Better a little slower than a broken movie.
+            copiedSound = false
+          }
         }
-      } catch { done(.failure(error)) }
+        if stopped { throw ProMovieError.cancelled }
+        done(.success(try encode(clips, boxes)))
+      } catch { done(.failure(stopped ? ProMovieError.cancelled : error)) }
     }
   }
-  private var clips = [ProMovie.Clip]()
 
-  /// Films that macOS can't open are repacked first.
+  /// Films that macOS or our own writer can't open are repacked first.
   private func read() throws -> [ProMovie.Clip] {
-    let ready = urls.map { try? ProMovie.Clip($0) }, missing = ready.filter { $0 == nil }.count
+    let ready = urls.map { url -> ProMovie.Clip? in
+      guard let clip = try? ProMovie.Clip(url) else { return nil }
+      return (try? ProBoxes(url)) != nil || !ProCopy.possible(url) ? clip : nil
+    }
+    let missing = ready.filter { $0 == nil }.count
     guard missing > 0 else { return ready.compactMap { $0 } }
     var number = 0
     let all = try zip(urls, ready).map { (url, clip) -> ProMovie.Clip in
@@ -360,99 +381,177 @@ final class ProMerge: ProMovieTask {
     return all
   }
 
-  private func copy(_ done: @escaping (Result<URL, Error>) -> Void) { super.run(done) }
+  // MARK: Checking
 
-  /// Whether the finished file is as long as it should be and its pictures can be read.
-  private func complete(_ file: URL, _ length: Double) -> Bool {
-    let asset = AVURLAsset(url: file)
-    return asset.isPlayable && abs(asset.duration.seconds - length) < 0.3 && asset.tracks(withMediaType: .video).count == 1
-  }
-
-  private func encode(_ clips: [ProMovie.Clip], _ done: @escaping (Result<URL, Error>) -> Void) {
-    DispatchQueue.main.async { [self] in
-      do {
-        if stopped { throw ProMovieError.cancelled }
-        let (movie, edit) = try ProMovie.join(clips)
-        // The finished file goes to the temporary folder first and from there to its place, like the other one.
-        let job = try ProJob(movie, edit: edit, stem: temp.deletingPathExtension().lastPathComponent + "-e", folder: temp.deletingLastPathComponent())
-        encoder = job
-        job.start(progress: { [weak self] in self?.report($0) }, done: done)
-      } catch { done(.failure(error)) }
+  enum Wrong: LocalizedError {
+    case length(Double, Double), broken(Double)
+    var errorDescription: String? {
+      switch self {
+      case .length(let is_, let should): return String(format: "The new video is %.2f s long instead of %.2f s, so it was not kept.", is_, should)
+      case .broken(let at): return String(format: "The new video can’t be read at %.2f s, so it was not kept.", at)
+      }
     }
   }
 
-  override func cancel() {
-    super.cancel()
-    DispatchQueue.main.async { self.encoder?.cancel() }
+  /// Everything is there, picture and sound are equally long, and it can be read on both sides of every join.
+  private func check(_ file: URL, _ parts: [Double]) throws {
+    let film = try ProBoxes(file), should = parts.reduce(0, +)
+    guard film.isWhole, let first = film.lengths.first else { throw Wrong.broken(0) }
+    guard abs(first - should) < 0.05 else { throw Wrong.length(first, should) }
+    for one in film.lengths.dropFirst() where abs(one - first) > 0.05 { throw Wrong.length(one, first) }
+    let asset = AVURLAsset(url: file, options: [AVURLAssetPreferPreciseDurationAndTimingKey: true])
+    guard asset.isPlayable, abs(asset.duration.seconds - should) < 0.1, let picture = asset.tracks(withMediaType: .video).first else { throw Wrong.length(asset.duration.seconds, should) }
+    var at = 0.0
+    for part in parts {
+      for place in [at + min(0.05, part / 2), at + max(part / 2, part - 0.3)] {
+        try Self.readable(asset, picture, [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange], place)
+        for tone in asset.tracks(withMediaType: .audio) { try Self.readable(asset, tone, ProWriter.pcm, place) }
+      }
+      at += part
+    }
   }
 
-  override func work(_ writer: ProWriter) throws {
-    guard let first = clips.first, let (format, _) = Self.recipe(first.video) else { throw CocoaError(.fileReadCorruptFile) }
-    let input = AVAssetWriterInput(mediaType: .video, outputSettings: nil, sourceFormatHint: format)
-    input.transform = first.video.preferredTransform
-    // Precise enough for 24, 25, 30 and 60 pictures and for 23.976.
+  private static func readable(_ asset: AVAsset, _ track: AVAssetTrack, _ settings: [String: Any], _ place: Double) throws {
+    let reader = try AVAssetReader(asset: asset), output = AVAssetReaderTrackOutput(track: track, outputSettings: settings)
+    guard reader.canAdd(output) else { throw Wrong.broken(place) }
+    reader.add(output)
+    reader.timeRange = CMTimeRange(start: ProMovie.time(place), duration: ProMovie.time(0.2))
+    guard reader.startReading() else { throw reader.error ?? Wrong.broken(place) }
+    while output.copyNextSampleBuffer() != nil {}
+    // Nothing at all is fine, a clip may be silent.
+    if reader.status == .failed { throw reader.error ?? Wrong.broken(place) }
+  }
+
+  // MARK: Writing again
+
+  /// Waits for a writer. Only called in the background.
+  private func finish(_ writer: ProWriter) throws {
+    let wait = DispatchSemaphore(value: 0)
+    var bad: Error?
+    writer.finish { bad = $0; wait.signal() }
+    wait.wait()
+    use(nil)
+    if let bad = bad { throw bad }
+  }
+
+  /// One sound for all clips, each of them exactly at its place. As many channels as the richest one has.
+  private func sound(_ clips: [ProMovie.Clip], _ whole: [Double], _ goes: @escaping (Double) -> Bool) throws -> URL {
+    let movie = AVMutableComposition()
+    guard let lane = movie.addMutableTrack(withMediaType: .audio, preferredTrackID: kCMPersistentTrackID_Invalid) else { throw CocoaError(.fileWriteUnknown) }
+    var channels = 1, rate = 0.0, at = 0.0
+    for (clip, length) in zip(clips, whole) {
+      if let tone = clip.asset.tracks(withMediaType: .audio).first {
+        for one in tone.formatDescriptions {
+          guard let d = CMAudioFormatDescriptionGetStreamBasicDescription(one as! CMAudioFormatDescription)?.pointee else { continue }
+          channels = max(channels, Int(d.mChannelsPerFrame))
+          rate = max(rate, d.mSampleRate)
+        }
+        let range = CMTimeRange(start: .zero, end: ProMovie.time(length)).intersection(tone.timeRange)
+        if range.duration.seconds > 0 { try lane.insertTimeRange(range, of: tone, at: ProMovie.time(at) + range.start) }
+      }
+      at += length
+    }
+    rate = rate > 44_100.5 ? 48_000 : 44_100
+    channels = channels > 2 ? 6 : 2
+    var layout = AudioChannelLayout()
+    layout.mChannelLayoutTag = channels == 6 ? kAudioChannelLayoutTag_MPEG_5_1_D : kAudioChannelLayoutTag_Stereo
+    let form = Data(bytes: &layout, count: MemoryLayout<AudioChannelLayout>.size - MemoryLayout<AudioChannelDescription>.size)
+    let raw: [String: Any] = [AVFormatIDKey: kAudioFormatLinearPCM, AVSampleRateKey: rate, AVNumberOfChannelsKey: channels, AVLinearPCMBitDepthKey: 32, AVLinearPCMIsFloatKey: true,
+                              AVLinearPCMIsNonInterleaved: false, AVLinearPCMIsBigEndianKey: false, AVChannelLayoutKey: form]
+    let target = URL(fileURLWithPath: spare().path + ".mp4"), writer = try ProWriter(target)
+    // As much as the format takes, so nobody hears a difference.
+    var press: [String: Any] = [AVFormatIDKey: kAudioFormatMPEG4AAC, AVSampleRateKey: rate, AVNumberOfChannelsKey: channels, AVChannelLayoutKey: form]
+    for bits in channels == 6 ? [768_000, 640_000, 512_000, 384_000] : [320_000, 256_000] {
+      press[AVEncoderBitRateKey] = bits
+      if writer.canWrite(press, .audio) { break }
+    }
+    use(writer)
+    let reader = try AVAssetReader(asset: movie), output = AVAssetReaderAudioMixOutput(audioTracks: [lane], audioSettings: raw), input = AVAssetWriterInput(mediaType: .audio, outputSettings: press)
+    guard reader.canAdd(output) else { throw CocoaError(.fileReadCorruptFile) }
+    reader.add(output)
+    try writer.add(input)
+    try writer.read(reader)
+    try writer.begin()
+    let pump = ProWriter.pump(output, reader, input, writer)
+    writer.lane(input, "sound") { goes(0.5) ? try pump() : false }
+    try finish(writer)
+    return target
+  }
+
+  /// The clips don't fit together, so all pictures are drawn again: with so much data that nobody sees a difference, and with 10 bits and HDR if the clips have that.
+  private func encode(_ clips: [ProMovie.Clip], _ boxes: [ProBoxes]?) throws -> URL {
+    let (movie, edit) = try ProMovie.join(clips), whole = clips.map { $0.whole.seconds }, size = edit.renderSize
+    guard let track = movie.tracks(withMediaType: .video).first else { throw CocoaError(.fileReadCorruptFile) }
+    var deep = false, most = 0.0, light = Set<String>()
+    for clip in clips {
+      most = max(most, Double(clip.video.estimatedDataRate))
+      for one in clip.video.formatDescriptions {
+        let format = one as! CMFormatDescription
+        func value(_ key: CFString) -> Any? { CMFormatDescriptionGetExtension(format, extensionKey: key) }
+        let atoms = value(kCMFormatDescriptionExtension_SampleDescriptionExtensionAtoms) as? [String: Any]
+        if let box = atoms?["hvcC"] as? Data, box.count > 18, box[box.startIndex + 17] & 7 > 0 { deep = true }
+        if CMFormatDescriptionGetMediaSubType(format) != kCMVideoCodecType_HEVC, let bits = value(kCMFormatDescriptionExtension_BitsPerComponent) as? Int, bits > 8 { deep = true }
+        light.insert(clip.video.hasMediaCharacteristic(.containsHDRVideo) ? value(kCMFormatDescriptionExtension_TransferFunction) as? String ?? "" : "")
+      }
+    }
+    // HDR only if all clips have the same kind of it, otherwise nobody could show it right.
+    var colours = (AVVideoColorPrimaries_ITU_R_709_2, AVVideoTransferFunction_ITU_R_709_2, AVVideoYCbCrMatrix_ITU_R_709_2)
+    if light.count == 1, let one = light.first, [AVVideoTransferFunction_SMPTE_ST_2084_PQ, AVVideoTransferFunction_ITU_R_2100_HLG].contains(one) {
+      colours = (AVVideoColorPrimaries_ITU_R_2020, one, AVVideoYCbCrMatrix_ITU_R_2020)
+      deep = true
+    }
+    (edit.colorPrimaries, edit.colorTransferFunction, edit.colorYCbCrMatrix) = colours
+    let rate = 1 / max(0.001, edit.frameDuration.seconds), points = Double(size.width * size.height) * rate
+    let writer = try ProWriter(URL(fileURLWithPath: spare().path + ".mp4"))
+    func settings(_ deep: Bool) -> [String: Any] {
+      let bits = min(200_000_000, max(10_000_000, points * (deep ? 0.3 : 0.4), most * (deep ? 1.5 : 2)))
+      return [AVVideoCodecKey: deep ? AVVideoCodecType.hevc : AVVideoCodecType.h264, AVVideoWidthKey: Int(size.width), AVVideoHeightKey: Int(size.height),
+              AVVideoColorPropertiesKey: [AVVideoColorPrimariesKey: colours.0, AVVideoTransferFunctionKey: colours.1, AVVideoYCbCrMatrixKey: colours.2],
+              AVVideoCompressionPropertiesKey: [AVVideoAverageBitRateKey: Int(bits), AVVideoExpectedSourceFrameRateKey: Int(rate.rounded()), AVVideoMaxKeyFrameIntervalDurationKey: 2,
+                                                AVVideoProfileLevelKey: deep ? kVTProfileLevel_HEVC_Main10_AutoLevel as String : AVVideoProfileLevelH264HighAutoLevel,
+                                                AVVideoAllowFrameReorderingKey: true] as [String: Any]]
+    }
+    let wanted = settings(deep)
+    guard writer.canWrite(wanted, .video) else { throw CocoaError(.fileWriteUnknown) }
+    use(writer)
+    let reader = try AVAssetReader(asset: movie)
+    let output = AVAssetReaderVideoCompositionOutput(videoTracks: [track], videoSettings: [kCVPixelBufferPixelFormatTypeKey as String:
+      deep ? kCVPixelFormatType_420YpCbCr10BiPlanarVideoRange : kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange])
+    output.videoComposition = edit
+    output.alwaysCopiesSampleData = false
+    guard reader.canAdd(output) else { throw CocoaError(.fileReadCorruptFile) }
+    reader.add(output)
+    let input = AVAssetWriterInput(mediaType: .video, outputSettings: wanted), total = max(0.1, movie.duration.seconds)
     input.mediaTimeScale = 120_000
     try writer.add(input)
-    let sounds = AVMutableComposition()
-    var track: AVMutableCompositionTrack?, cursor = CMTime.zero, places = [CMTime]()
-    for clip in clips {
-      places.append(cursor)
-      try ProMovie.add(clip, to: sounds, &track, at: cursor)
-      cursor = cursor + clip.range.duration
-    }
-    let play = try writer.sound(sounds, sounds.tracks(withMediaType: .audio))
+    try writer.read(reader)
+    writer.end = CMTime(seconds: whole.reduce(0, +), preferredTimescale: 120_000)
     try writer.begin()
-    let total = max(0.1, cursor.seconds), clips = self.clips
-    var index = 0, reader: AVAssetReader?, output: AVAssetReaderTrackOutput?
     writer.lane(input, "picture") { [weak self] in
-      while index < clips.count {
-        if reader == nil {
-          let next = try AVAssetReader(asset: clips[index].asset), out = AVAssetReaderTrackOutput(track: clips[index].video, outputSettings: nil)
-          out.alwaysCopiesSampleData = false
-          guard next.canAdd(out) else { throw CocoaError(.fileReadCorruptFile) }
-          next.add(out)
-          try writer.read(next)
-          (reader, output) = (next, out)
-        }
-        guard let piece = output?.copyNextSampleBuffer() else {
-          if let bad = reader, bad.status == .failed { throw bad.error ?? CocoaError(.fileReadCorruptFile) }
-          (reader, output) = (nil, nil)
-          index += 1
-          continue
-        }
-        guard CMSampleBufferGetNumSamples(piece) > 0 else { continue }
-        let moved = try Self.move(piece, by: places[index] + Self.lead(clips[index]))
-        guard input.append(moved) else { throw writer.error }
-        self?.report(CMSampleBufferGetPresentationTimeStamp(moved).seconds / total)
-        return true
+      guard let piece = output.copyNextSampleBuffer() else {
+        if reader.status == .failed { throw reader.error ?? CocoaError(.fileReadCorruptFile) }
+        return false
       }
-      return false
+      guard input.append(piece) else { throw writer.error }
+      self?.report(CMSampleBufferGetPresentationTimeStamp(piece).seconds / total * 0.85)
+      return true
     }
-    play?()
-  }
-
-  /// Pictures come with the time they have in the file. Often the first one is a little later than zero there, and a note in the file takes
-  /// that away again. Without looking at the note the picture would come after its sound.
-  private static func lead(_ clip: ProMovie.Clip) -> CMTime {
-    guard let map = clip.video.segments.first(where: { !$0.isEmpty })?.timeMapping else { return CMTime.zero - clip.range.start }
-    return map.target.start - map.source.start - clip.range.start
-  }
-
-  private static func move(_ piece: CMSampleBuffer, by offset: CMTime) throws -> CMSampleBuffer {
-    var count = 0
-    CMSampleBufferGetSampleTimingInfoArray(piece, entryCount: 0, arrayToFill: nil, entriesNeededOut: &count)
-    var times = [CMSampleTimingInfo](repeating: CMSampleTimingInfo(), count: max(1, count))
-    guard CMSampleBufferGetSampleTimingInfoArray(piece, entryCount: times.count, arrayToFill: &times, entriesNeededOut: &count) == noErr else {
-      throw CocoaError(.fileReadCorruptFile)
+    try finish(writer)
+    let film = try ProBoxes(writer.file)
+    var file: URL?
+    // The sound doesn't have to suffer from that.
+    if let boxes = boxes, ProBoxes.soundsFit(boxes) {
+      file = try? ProBoxes.join([film], heard: Array(zip(boxes, whole)).map { ($0.0, $0.1) }, spare(), goes(0.85, 0.95))
+      if let made = file { do { try check(made, whole); copiedSound = true } catch { file = nil } }
+      if stopped { throw ProMovieError.cancelled }
     }
-    for i in times.indices {
-      times[i].presentationTimeStamp = times[i].presentationTimeStamp + offset
-      if times[i].decodeTimeStamp.isValid { times[i].decodeTimeStamp = times[i].decodeTimeStamp + offset }
+    if file == nil {
+      let tone = try sound(clips, whole, goes(0.85, 0.93))
+      file = try ProBoxes.join([film], heard: [(try ProBoxes(tone), whole.reduce(0, +))], spare(), goes(0.93, 0.95))
     }
-    var copy: CMSampleBuffer?
-    guard CMSampleBufferCreateCopyWithNewTiming(allocator: nil, sampleBuffer: piece, sampleTimingEntryCount: times.count, sampleTimingArray: &times,
-                                                sampleBufferOut: &copy) == noErr, let result = copy else { throw CocoaError(.fileReadCorruptFile) }
-    return result
+    guard let made = file else { throw CocoaError(.fileWriteUnknown) }
+    try check(made, whole)
+    return made
   }
 }
 

@@ -9,6 +9,12 @@
 
 import Foundation
 
+/// From a to b, in seconds.
+struct ProScene: Equatable {
+  var a: Double, b: Double
+  var length: Double { b - a }
+}
+
 private struct Reader {
   let data: Data
   func u8(_ i: Int) -> Int { i >= 0 && i < data.count ? Int(data[data.startIndex + i]) : 0 }
@@ -657,6 +663,332 @@ final class ProBoxes {
       d.add32(1)
       d.add32(plan.count)
       d.add32(1)
+      body.append(box("sbgp", d))
+    }
+    return box("stbl", body)
+  }
+}
+
+// MARK: - Several films as one
+
+extension ProBoxes {
+  /// Everything of one kind, one film after another.
+  private final class Lane {
+    let first: Track, home: Reader, scale: Int
+    var entries = [Data](), steps = [(Int, Int)](), shifts = [(Int, Int)](), sizes = [Int32](), fixed: Int, count = 0, full = [Int](), partly = false
+    var edits = [(length: Int, from: Int)](), base = 0, latest = 0.0
+    init(_ track: Track, _ home: Reader, _ scale: Int, fixed: Int) { (first, self.home, self.scale, self.fixed) = (track, home, scale, fixed) }
+
+    func step(_ many: Int, _ v: Int) { if steps.last?.1 == v { steps[steps.count - 1].0 += many } else { steps.append((many, v)) } }
+    func shift(_ many: Int, _ v: Int) { if shifts.last?.1 == v { shifts[shifts.count - 1].0 += many } else { shifts.append((many, v)) } }
+    func show(_ length: Int, _ from: Int) {
+      guard length > 0 else { return }
+      if let last = edits.last, last.from < 0 ? from < 0 : last.from + last.length == from { edits[edits.count - 1].length += length } else { edits.append((length, from)) }
+    }
+  }
+
+  private struct Bit { let lane: Int, time: Double, home: Reader, place: Int, size: Int, many: Int, kind: Int, marks: [Int] }
+
+  private static func entries(_ t: Track) -> [(type: String, data: Data)] {
+    let r = Reader(data: t.heads)
+    return children(r, 16, t.heads.count).map { ($0.type, r.bytes($0.start, $0.end)) }
+  }
+
+  /// Everything about a picture that must not change inside a film.
+  private static func look(_ t: Track, _ r: Reader) -> [Data]? {
+    var out = [Data]()
+    guard let tkhd = children(r, t.box.body, t.box.end).first(where: { $0.type == "tkhd" }) else { return nil }
+    // Turned or not, and how large it is shown.
+    out.append(r.bytes(tkhd.end - 44, tkhd.end))
+    var kinds = Set<Data>()
+    for (type, data) in entries(t) {
+      let e = Reader(data: data)
+      var one = Data((type == "hev1" ? "hvc1" : type).utf8)
+      one.append(e.bytes(32, 36))
+      for part in children(e, 86, data.count) {
+        switch part.type {
+        case "avcC": one.append(e.bytes(part.body + 1, part.body + 2))
+        case "hvcC": one.append(e.bytes(part.body + 1, part.body + 2)); one.append(e.bytes(part.body + 16, part.body + 19))
+        case "colr", "pasp", "clap", "dvcC", "dvvC", "mdcv", "clli": one.append(e.bytes(part.start, part.end))
+        default: break
+        }
+      }
+      kinds.insert(one)
+    }
+    guard kinds.count == 1, let one = kinds.first, ["avc1", "avc3", "hvc1", "hev1"].contains(String(decoding: one.prefix(4), as: UTF8.self)) else { return nil }
+    out.append(one)
+    return out
+  }
+
+  /// Whether the pictures of all these films can follow each other in one film as they are.
+  static func fit(_ films: [ProBoxes]) -> Bool {
+    let looks = films.map { $0.hasPicture ? look($0.tracks[0], $0.r) : nil }
+    guard let first = looks.first, let one = first else { return false }
+    return looks.allSatisfy { $0 == one }
+  }
+
+  private var sounds: [Track] { Array(tracks.dropFirst(hasPicture ? 1 : 0)) }
+
+  private static func alike(_ sounds: [Track]) -> Bool {
+    let looks = sounds.map { t -> Set<Data> in
+      Set(entries(t).map { type, data in
+        let e = Reader(data: data)
+        var one = Data(type.utf8)
+        // Version, channels, bits and rate. For everything but AAC all the rest as well.
+        one.append(e.bytes(16, 36))
+        if type != "mp4a" { one.append(e.bytes(36, data.count)) }
+        return one
+      })
+    }
+    guard let first = sounds.first else { return true }
+    return looks.allSatisfy { $0.count == 1 && $0 == looks[0] } && sounds.allSatisfy { $0.scale == first.scale && $0.fixed == first.fixed }
+  }
+
+  /// Whether all sounds can be copied. Films without any are no problem, it is silent there.
+  static func soundsFit(_ films: [ProBoxes]) -> Bool { alike(films.compactMap { $0.sounds.first }) }
+
+  /// How long a film is with everything that is seen and heard.
+  var whole: Double { lengths.max() ?? 0 }
+
+  /// `films`: the pictures. `heard`: where the sound comes from, with the time each of them gets. Nothing is encoded.
+  static func join(_ films: [ProBoxes], heard: [(film: ProBoxes, time: Double)]? = nil, _ temp: URL, _ goes: (Double) -> Bool) throws -> URL {
+    guard let lead = films.first, lead.hasPicture else { throw Trouble.unknown("tracks") }
+    let long = films.reduce(0) { $0 + $1.whole }
+    // One scale for all, exact if there is one.
+    func gcd(_ a: Int, _ b: Int) -> Int { b == 0 ? a : gcd(b, a % b) }
+    let common = films.reduce(1) { $0 > 1_000_000 ? $0 : $0 / gcd($0, $1.tracks[0].scale) * $1.tracks[0].scale }
+    let exact = common < 600 ? common * ((599 + common) / common) : common
+    guard let scale = [exact, 240_000, 120_000, 60_000, 30_000, 12_000].first(where: { $0 <= 1_000_000 && Double($0) * (long + 10) < 2_000_000_000 }) else { throw Trouble.unknown("length") }
+
+    var bits = [Bit](), times = [Double]()
+    /// Adds the samples of a track to a lane.
+    func add(_ t: Track, _ home: Reader, _ lane: Lane, _ number: Int, _ start: Double, _ later: Bool) throws {
+      let own = entries(t).map { one -> Int in
+        if let old = lane.entries.firstIndex(of: one.data) { return old + 1 }
+        lane.entries.append(one.data)
+        return lane.entries.count
+      }
+      let some = max(1, t.scale / 2)
+      var i = 0
+      while i < t.count {
+        let (at, kind, limit) = t.place(i)
+        var j = i, size = 0
+        if t.fixed > 0 {
+          j = min(t.count, limit, i + max(1, some / max(1, t.step)))
+          size = (j - i) * t.fixed
+        } else { while j < t.count, j < limit, j == i || t.dts(j) - t.dts(i) < some { size += t.size(j); j += 1 } }
+        guard at > 0, at + size <= home.data.count, own.indices.contains(kind - 1) else { throw CocoaError(.fileReadCorruptFile) }
+        // Hidden pictures make a film longer than it is seen. The order of the samples has to stay.
+        lane.latest = max(lane.latest, start + Double(t.dts(i)) / Double(t.scale))
+        bits.append(Bit(lane: number, time: lane.latest, home: home, place: at, size: size, many: j - i, kind: own[kind - 1], marks: later && i == 0 ? t.marks(0) : []))
+        i = j
+      }
+      if lane.fixed == 0 { for i in 0..<t.count { lane.sizes.append(Int32(truncatingIfNeeded: t.size(i))) } }
+      if let s = t.syncs { lane.partly = true; lane.full += s.map { $0 + lane.count + 1 } } else { lane.full += t.kind == "vide" ? (1...t.count).map { $0 + lane.count } : [] }
+      lane.count += t.count
+    }
+
+    // The pictures.
+    let film = Lane(lead.tracks[0], lead.r, scale, fixed: 0)
+    var at = 0
+    for (n, one) in films.enumerated() {
+      let t = one.tracks[0]
+      func own(_ v: Int) -> Int { t.scale == scale ? v : Int((Double(v) * Double(scale) / Double(t.scale)).rounded()) }
+      let start = Double(at) / Double(scale)
+      try add(t, one.r, film, 0, start, n > 0)
+      var end = own(t.dts(t.count)), latest = 0
+      for i in 0..<t.count { latest = max(latest, t.pts(i)); end = max(end, own(t.pts(i) + t.length(i))) }
+      // What it shows, up to the end of its sound. The last picture waits for that.
+      var sum = 0, used = 0, list = [(length: Int, from: Int)]()
+      for edit in t.edits { sum += edit.length; let v = own(sum) - used; used += v; list.append((v, edit.from < 0 ? -1 : own(edit.from))) }
+      let slot = Int((one.whole * Double(scale)).rounded()), rest = heard == nil ? slot - used : 0
+      if rest > scale / 2000 {
+        if let last = list.last, last.from >= 0, last.from + last.length > own(latest) { list[list.count - 1].length += rest } else { list.append((rest, -1)) }
+      }
+      for edit in list { film.show(edit.length, edit.from < 0 ? -1 : film.base + edit.from) }
+      if let last = list.last, last.from >= 0, last.from + last.length > own(latest) { end = max(end, last.from + last.length) }
+      for i in 0..<t.count {
+        let now = own(t.dts(i)), next = i + 1 < t.count ? own(t.dts(i + 1)) : end
+        film.step(1, max(0, next - now))
+        film.shift(1, own(t.pts(i)) - now)
+      }
+      film.base += end
+      times.append(start)
+      at += list.reduce(0) { $0 + $1.length }
+    }
+
+    // The sounds. All languages if every film has the same, otherwise only the first.
+    var lanes = [film]
+    let source: [(film: ProBoxes, begin: Double, end: Double)]
+    if let heard = heard {
+      var sum = 0.0
+      source = heard.map { one in sum += one.time; return (one.film, sum - one.time, sum) }
+    } else { source = films.indices.map { (films[$0], times[$0], $0 + 1 < times.count ? times[$0 + 1] : Double(at) / Double(scale)) } }
+    for k in 0..<(source.map { $0.film.sounds.count }.max() ?? 0) {
+      let all = source.compactMap { $0.film.sounds.indices.contains(k) ? $0.film.sounds[k] : nil }
+      guard alike(all), k == 0 || all.count == source.count else { if k == 0 { throw Trouble.unknown("sound") }; continue }
+      guard let head = source.first(where: { $0.film.sounds.indices.contains(k) })?.film else { continue }
+      let t0 = head.sounds[k], lane = Lane(t0, head.r, t0.scale, fixed: t0.fixed)
+      var used = 0
+      for part in source {
+        // Rounded from the beginning, so that nothing adds up.
+        var left = Int((part.end * Double(lane.scale)).rounded()) - used
+        used += left
+        if part.film.sounds.indices.contains(k) {
+          let t = part.film.sounds[k]
+          try add(t, part.film.r, lane, lanes.count, part.begin, false)
+          for edit in t.edits where left > 0 {
+            let many = min(left, edit.length), good = edit.from < 0 ? 0 : max(0, min(many, t.dts(t.count) - edit.from))
+            if good > 0 { lane.show(good, lane.base + edit.from) }
+            lane.show(many - good, -1)
+            left -= many
+          }
+          // The last piece of a compressed sound is often noted shorter than it is. In the middle of a film it has to be whole.
+          let last = t.step > 0 || t.count < 2 ? t.length(t.count - 1) : max(t.length(t.count - 1), t.length(t.count - 2))
+          if t.step > 0 { lane.step(t.count, t.step) } else { for i in 0..<t.count { lane.step(1, i + 1 < t.count ? t.length(i) : last) } }
+          if !t.shifts.isEmpty { throw Trouble.unknown("ctts") }
+          lane.base += t.dts(t.count - 1) + last
+        }
+        lane.show(left, -1)
+      }
+      lanes.append(lane)
+    }
+    bits = bits.enumerated().sorted { ($0.element.time, $0.element.lane, $0.offset) < ($1.element.time, $1.element.lane, $1.offset) }.map { $0.element }
+
+    // Plain sound only lives in MOV.
+    let plain = lanes.dropFirst().contains { !["mp4a", "ac-3", "ec-3", "alac"].contains($0.first.format) }, mov = plain || String(decoding: lead.ftyp.dropFirst(8).prefix(4), as: UTF8.self) == "qt  "
+    let ftyp = mov ? box("ftyp", Data([0x71, 0x74, 0x20, 0x20, 0, 0, 2, 0, 0x71, 0x74, 0x20, 0x20])) : lead.ftyp
+    let payload = bits.reduce(0) { $0 + $1.size }, wide = payload > 0xF000_0000
+    func head(_ places: [Int]) -> Data { joined(lead, lanes, bits, places, scale, wide) }
+    var place = ftyp.count + head([Int](repeating: 0, count: bits.count)).count + 16, places = [Int]()
+    for b in bits { places.append(place); place += b.size }
+    let file = temp.appendingPathExtension(mov ? "mov" : "mp4")
+    try? FileManager.default.removeItem(at: file)
+    guard FileManager.default.createFile(atPath: file.path, contents: nil) else { throw CocoaError(.fileWriteUnknown) }
+    do {
+      let out = try FileHandle(forWritingTo: file)
+      defer { try? out.close() }
+      var front = ftyp
+      front.append(head(places))
+      front.add32(1)
+      front.append("mdat".data(using: .ascii)!)
+      front.add64(payload + 16)
+      try out.write(contentsOf: front)
+      var done = 0, pile = Data()
+      for b in bits {
+        let old = pile.count
+        pile.append(b.home.bytes(b.place, b.place + b.size))
+        for m in b.marks { pile[old + m] = pile[old + m] & 0x81 | 16 << 1 }
+        done += b.size
+        if pile.count > 4 << 20 {
+          guard goes(Double(done) / Double(max(1, payload))) else { throw CocoaError(.userCancelled) }
+          try out.write(contentsOf: pile)
+          pile.removeAll(keepingCapacity: true)
+        }
+      }
+      try out.write(contentsOf: pile)
+      _ = goes(1)
+      return file
+    } catch {
+      try? FileManager.default.removeItem(at: file)
+      throw error
+    }
+  }
+
+  private static func joined(_ lead: ProBoxes, _ lanes: [Lane], _ bits: [Bit], _ places: [Int], _ scale: Int, _ wide: Bool) -> Data {
+    func movie(_ lane: Lane) -> [Int] {
+      var sum = 0, used = 0
+      return lane.edits.map { sum += $0.length; let v = Int((Double(sum) * Double(scale) / Double(lane.scale)).rounded()) - used; used += v; return v }
+    }
+    let lengths = lanes.map(movie), r = lead.r
+    var body = Data()
+    if let one = children(r, lead.moov.body, lead.moov.end).first(where: { $0.type == "mvhd" }) {
+      var d = r.bytes(one.start, one.end)
+      let base = one.body - one.start, whole = lengths.map { $0.reduce(0, +) }.max() ?? 0
+      if r.u8(one.body) == 1 { d.put32(scale, at: base + 20); d.put64(whole, at: base + 24) } else { d.put32(scale, at: base + 12); d.put32(whole, at: base + 16) }
+      d.put32(lanes.count + 1, at: d.count - 4)
+      body.append(d)
+    }
+    for (n, lane) in lanes.enumerated() {
+      let r = lane.home, t = lane.first
+      var trak = Data()
+      for one in children(r, t.box.body, t.box.end) {
+        switch one.type {
+        case "tkhd":
+          var d = r.bytes(one.start, one.end)
+          let base = one.body - one.start, total = lengths[n].reduce(0, +)
+          if r.u8(one.body) == 1 { d.put32(n + 1, at: base + 20); d.put64(total, at: base + 28) } else { d.put32(n + 1, at: base + 12); d.put32(total, at: base + 20) }
+          trak.append(d)
+          var list = Data()
+          list.add32(0)
+          list.add32(lane.edits.count)
+          for (edit, length) in zip(lane.edits, lengths[n]) { list.add32(length); list.add32(edit.from); list.add16(1); list.add16(0) }
+          trak.append(box("edts", box("elst", list)))
+        case "mdia":
+          var inside = Data()
+          for part in t.media {
+            switch part.type {
+            case "mdhd":
+              var d = r.bytes(part.start, part.end)
+              let base = part.body - part.start
+              if r.u8(part.body) == 1 { d.put32(lane.scale, at: base + 20); d.put64(lane.base, at: base + 24) } else { d.put32(lane.scale, at: base + 12); d.put32(lane.base, at: base + 16) }
+              inside.append(d)
+            case "minf":
+              var info = Data()
+              for x in children(r, part.body, part.end) { info.append(x.type == "stbl" ? table(lane, x, zip(bits, places).filter { $0.0.lane == n }.map { ($0.0.many, $0.0.kind, $0.1) }, wide) : r.bytes(x.start, x.end)) }
+              inside.append(box("minf", info))
+            case "hdlr": inside.append(r.bytes(part.start, part.end))
+            default: continue
+            }
+          }
+          trak.append(box("mdia", inside))
+        case "tapt": trak.append(r.bytes(one.start, one.end))
+        default: continue
+        }
+      }
+      body.append(box("trak", trak))
+    }
+    return box("moov", body)
+  }
+
+  private static func table(_ lane: Lane, _ stbl: Box, _ chunks: [(many: Int, kind: Int, place: Int)], _ wide: Bool) -> Data {
+    func list(_ type: String, _ version: Int, _ rows: [[Int]]) -> Data {
+      var d = Data()
+      d.add32(version << 24)
+      d.add32(rows.count)
+      for row in rows { for v in row { d.add32(v) } }
+      return box(type, d)
+    }
+    var heads = Data()
+    heads.add32(0)
+    heads.add32(lane.entries.count)
+    for one in lane.entries { heads.append(one) }
+    var body = box("stsd", heads)
+    body.append(list("stts", 0, lane.steps.map { [$0.0, $0.1] }))
+    if lane.shifts.contains(where: { $0.1 != 0 }) { body.append(list("ctts", lane.shifts.contains { $0.1 < 0 } ? 1 : 0, lane.shifts.map { [$0.0, $0.1] })) }
+    if lane.partly { body.append(list("stss", 0, lane.full.map { [$0] })) }
+    var rows = [[Int]](), spots = Data()
+    spots.add32(0)
+    spots.add32(chunks.count)
+    for (n, c) in chunks.enumerated() {
+      if wide { spots.add64(c.place) } else { spots.add32(c.place) }
+      if rows.last.map({ $0[1] == c.many && $0[2] == c.kind }) != true { rows.append([n + 1, c.many, c.kind]) }
+    }
+    body.append(list("stsc", 0, rows))
+    var sizes = Data()
+    sizes.add32(0)
+    sizes.add32(lane.fixed)
+    sizes.add32(lane.count)
+    if lane.fixed == 0 { for v in lane.sizes { sizes.add32(Int(v)) } }
+    body.append(box("stsz", sizes))
+    body.append(box(wide ? "co64" : "stco", spots))
+    let r = lane.home
+    if lane.first.kind == "soun", let roll = children(r, stbl.body, stbl.end).first(where: { $0.type == "sgpd" && String(decoding: r.bytes($0.body + 4, $0.body + 8), as: UTF8.self) == "roll" }) {
+      body.append(r.bytes(roll.start, roll.end))
+      var d = Data()
+      d.add32(0)
+      d.append("roll".data(using: .ascii)!)
+      for v in [1, lane.count, 1] { d.add32(v) }
       body.append(box("sbgp", d))
     }
     return box("stbl", body)

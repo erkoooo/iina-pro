@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 # The number of the app. The disk image gets its name from it too. Something big: 1.3 to 1.4, something small: 1.3 to 1.3.1.
-V=1.6.5
+V=1.6.6
 cd "$(dirname "$0")"
 ROOT="$PWD"
 # A version for trying things out says so in its name.
@@ -24,7 +24,7 @@ xcrun clang -std=c11 -Wall -Werror -Iiina "$ROOT/test_logic.c" -o "$TMP/check-pr
 "$TMP/check-pro"
 python3 "$ROOT/testpages.py" "$ROOT/testmedia" "$TMP/pages"
 CORE=ok
-[[ -n "${FAST:-}" ]] || { xcrun swiftc -O -swift-version 5 -parse-as-library -target "$(uname -m)-apple-macos12.0" "$ROOT/Sources/ProCore.swift" "$ROOT/Sources/ProFormat.swift" "$ROOT/Sources/ProMovies.swift" "$ROOT/test_core.swift" -o "$TMP/check-core" &&
+[[ -n "${FAST:-}" ]] || { xcrun swiftc -O -swift-version 5 -parse-as-library -target "$(uname -m)-apple-macos12.0" "$ROOT/Sources/ProCore.swift" "$ROOT/Sources/ProFormat.swift" "$ROOT/Sources/ProMovies.swift" "$ROOT/Sources/ProBoxes.swift" "$ROOT/test_core.swift" -o "$TMP/check-core" &&
   "$TMP/check-core" "$ROOT/testmedia" "$TMP/pages" "$ROOT/formate" "$ROOT/raster"; } || CORE=failed
 for size in 16 32 128 256 512; do
   for scale in 1 2; do

@@ -1,5 +1,5 @@
-["macos-26-intel","macos-15"]
+["macos-26-intel"]
 bericht
-#52
+#53
 
 

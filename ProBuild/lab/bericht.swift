@@ -42,18 +42,23 @@ func crop(_ url: URL, _ spans: [(Double, Double)]?, side: Int, _ stem: String, _
         var result: Result<URL, Error>?
         job.start(progress: { _ in }) { result = $0 }
         while result == nil, Date().timeIntervalSince(start) < 120 { RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.05)) }
-        if case .success(let url)? = result { print("   ", url.lastPathComponent, (job as? ProMerge).map { "Bild kopiert: \($0.copied)" } ?? "") } else { print("    FEHLER", result as Any) }
+        if case .success(let url)? = result { print("   ", url.lastPathComponent, (job as? ProMerge).map { "Bild kopiert: \($0.copied) Ton kopiert: \($0.copiedSound)" } ?? "") } else { print("    FEHLER", result as Any) }
       } catch { print("    FEHLER", error) }
     }
-    for n in ["q24.mp4", "q10.mp4", "q51.mp4", "s24.mp4", "s30.mov"] { go("crop-" + n) { try crop(from.appendingPathComponent(n), nil, side: 32, "crop-" + n.prefix(3), out) } }
-    go("nur schneiden") { try crop(from.appendingPathComponent("s24.mp4"), [(2.2, 6.1), (9.3, 15.7)], side: 0, "teile-s24", out) }
-    for n in ["hdr-pq.mp4", "hdr-hlg.mp4", "aufnahme.mov", "prores.mov"] { go("crop-" + n) { try crop(more.appendingPathComponent(n), nil, side: 16, "crop-" + n.prefix(6), out) } }
-    func merge(_ name: String, _ list: [String]) { go(name) { ProMerge(list.map { from.appendingPathComponent($0) }, stem: name, folder: out) } }
+    func merge(_ name: String, _ list: [String]) { go(name) { ProMerge(list.map { FileManager.default.fileExists(atPath: from.appendingPathComponent($0).path) ? from.appendingPathComponent($0) : more.appendingPathComponent($0) }, stem: name, folder: out) } }
     merge("join-gleich", ["s24.mp4", "s24.mp4", "s24.mp4"])
     merge("join-eins", ["eins-s24.mp4", "s24.mp4", "eins-s24.mp4"])
     merge("join-keep", ["keep-s24.mp4", "keep-s24.mp4", "s24.mp4"])
     merge("join-keep30", ["keep-s30.mov", "eins-s30.mov", "s30.mov"])
     merge("join-51", ["q51.mp4", "q51.mp4"])
     merge("join-gemischt", ["q24.mp4", "q10.mp4"])
+    merge("join-ton", ["q24.mp4", "q51.mp4", "q24.mp4"])
+    merge("join-10bit", ["q10.mp4", "q10.mp4"])
+    merge("join-aufn", ["aufnahme.mov", "aufnahme.mov"])
+    merge("join-aufnneu", ["aufnahme.mov", "s24.mp4"])
+    merge("join-stumm", ["s30.mov", "stumm30.mov", "s30.mov"])
+    merge("join-pq", ["hdr-pq.mp4", "hdr-pq.mp4"])
+    merge("join-pqneu", ["hdr-pq.mp4", "h264.mp4"])
+    merge("join-gedreht", ["gedreht.mp4", "h264.mp4"])
   }
 }

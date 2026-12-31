@@ -168,7 +168,7 @@ func movies(_ raster: URL, _ media: URL, _ work: URL) throws {
   // Clips of the same kind are copied, others are drawn anew
   let one = media.appendingPathComponent("one.mp4"), two = media.appendingPathComponent("two.mp4"), three = media.appendingPathComponent("three.mp4")
   for (name, list) in [("gleich", [one, one, one]), ("gemischt", [two, one, three, raster.appendingPathComponent("r1080x1920.mp4")])] {
-    let length = list.reduce(0) { $0 + AVURLAsset(url: $1).tracks(withMediaType: .video)[0].timeRange.duration.seconds }
+    let length = try list.reduce(0) { $0 + (try ProMovie.Clip($1)).whole.seconds }
     let begin = Date(), job = ProMerge(list, stem: ProMerge.name() + " " + name, folder: work), file = try wait(job).get()
     print("Liste \(name): \(job.copied ? "kopiert" : "neu"), \(describe(file)), \(String(format: "%.2f", Date().timeIntervalSince(begin))) s")
     let film = AVURLAsset(url: file).tracks(withMediaType: .video)[0]
