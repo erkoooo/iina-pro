@@ -194,11 +194,10 @@ final class ProLiveMenu: NSObject, NSMenuDelegate {
 
 // MARK: - Full screen
 
-/// Neither the Dock nor the menu bar comes up in full screen, not even with the mouse at the edge.
+/// The Dock never comes up in full screen, not even with the mouse at the edge. The menu bar comes with the mouse at the top.
 /// macOS may forget what the window asked for while it changes to full screen, so the app says it once more afterwards.
-/// Hiding only the menu bar by itself together with a fixed Dock is not enough, both have to be fixed.
 enum ProFullScreen {
-  static let options: NSApplication.PresentationOptions = [.hideDock, .hideMenuBar]
+  static let options: NSApplication.PresentationOptions = [.hideDock, .autoHideMenuBar]
   private static var set = false, watchers = [NSObjectProtocol]()
 
   static func watch() {
@@ -220,7 +219,7 @@ enum ProFullScreen {
     guard NSApp.windows.contains(where: { $0.isVisible && $0.styleMask.contains(.fullScreen) && $0.isOnActiveSpace && ($0.windowController is MainWindowController || $0.delegate is ProImageWindow) }) else { show(); return }
     set = true
     if !NSApp.presentationOptions.isSuperset(of: options) {
-      NSApp.presentationOptions = NSApp.presentationOptions.subtracting([.autoHideDock, .autoHideMenuBar]).union(options)
+      NSApp.presentationOptions = NSApp.presentationOptions.subtracting([.autoHideDock, .hideMenuBar]).union(options)
     }
     Logger.log("Full screen: asked \(NSApp.presentationOptions.rawValue), system \(NSApp.currentSystemPresentationOptions.rawValue)")
   }

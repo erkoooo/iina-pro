@@ -518,7 +518,7 @@ neu_menue() {
 }
 # The Dock stays away in full screen.
 neu_dock() {
-  echo "== Neu: Dock im Vollbild"; local SH; defaults write $ID useLegacyFullScreen -bool true; opened "$(film r1890x1070 dock)"; type_ f "" 3; SH=$(t win dock | awk '{print $4}'); t move 700 $((SH/2)); sleep 0.5; for y in 60 20 4 1 1 1; do t move 700 $((SH-y)); sleep 0.5; done; sleep 1.5; shot dock-unten 900; t move 700 1; sleep 1.5; shot dock-oben 700; key 53 "" 2.5; main_; [ "$HH" -lt "$SH" ] && good "ESC beendet das Vollbild" || bad "ESC: $WW $HH"; t move 700 400; sleep 1; echo "danach: $X $Y $WW $HH"; shot dock-danach 500; leer; fresh; defaults delete $ID useLegacyFullScreen
+  echo "== Neu: Dock im Vollbild"; local SH; defaults write $ID useLegacyFullScreen -bool true; opened "$(film r1890x1070 dock)"; type_ f "" 3; SH=$(t win dock | awk '{print $4}'); t move 700 $((SH/2)); sleep 0.5; for y in 60 20 4 1 1 1; do t move 700 $((SH-y)); sleep 0.5; done; sleep 1.5; shot dock-unten 900; t move 700 1; sleep 0.3; t move 700 0; sleep 1.5; shot dock-oben 900; M=($(ev 'get position of menu bar item "Video" of menu bar 1' | tr -dc "0-9 -")); echo "Video-Menü bei ${M[*]}"; t click $((M[0]+15)) 10; sleep 1.2; shot dock-menue 900; key 53 "" 0.6; t move 700 400; sleep 1.5; shot dock-weg 700; type_ c "command down, shift down" 3; shot dock-crop 900; key 53 "" 1.5; shot dock-crop-zu 500; key 53 "" 2.5; main_; [ "$HH" -lt "$SH" ] && good "ESC beendet das Vollbild" || bad "ESC: $WW $HH"; t move 700 400; sleep 1; echo "danach: $X $Y $WW $HH"; shot dock-danach 500; leer; fresh; defaults delete $ID useLegacyFullScreen
   opened "$(film r1890x1070 dock2)"; mark; type_ f "" 9; shot dock-echt 700; since | grep -iE "exception|presentation|full" | head -5 | cut -c1-200; type_ f "" 6; pgrep -x "IINA Pro" >/dev/null && good "App läuft nach dem echten Vollbild" || bad "Absturz im echten Vollbild"; since | grep "Full screen:" | tail -4 | cut -c1-160; shot dock-echt-danach 700; leer; fresh
 }
 # Opens short films again and again, in every way a person does. After each one: is the app still there?
@@ -586,7 +586,7 @@ neu_maus() {
   crash_; echo "Abstürze: $weg bei $n Prüfungen"; [ $weg = 0 ] && good "kein Absturz mit bewegter Maus" || bad "$weg Abstürze mit bewegter Maus"
 }
 # Mute stays when the next film comes, whatever was saved for that film.
-neu_stumm() {
+neu_still() {
   echo "== Neu: Stumm bleibt stumm"; local S="$W/stumm" L="$HOME/Library/Application Support/$ID/watch_later" i f; mkdir -p "$S"
   stumm_() { ev 'click menu bar item "Audio" of menu bar 1' >/dev/null; sleep 0.6; ev 'get value of attribute "AXMenuItemMarkChar" of menu item "Mute" of menu 1 of menu bar item "Audio" of menu bar 1' | grep -q "missing" && echo an || echo stumm; key 53 "" 0.4 >/dev/null; }
   for i in 1 2 3 4; do cp formate/kurz720.mov "$S/film $i.mov"; done
@@ -616,4 +616,4 @@ neu_medien() {
   ev 'get name of every window'; ev 'click (first button of (first window whose name contains "lied") whose subrole is "AXCloseButton")'; sleep 2; ev 'get name of every window'
   mark; t media 17; sleep 3; want "ohne Musik: der Film" "$(wer_)" "$V"; shot medien-ohne 700; crash_; fresh
 }
-case "$TITLE" in *"[nur"*) for i in bedienung schnitt roehre liste tasten ende rennen last tags links bild diashow sort name sprache keep null mkv zu sitzung weg licht oben rad stumm leisten ruhe stehend einst menue dock absturz mitten maus stumm medien; do case "$TITLE" in *"[nur $i]"*) neu_$i;; esac; done;; *) neu_bedienung; neu_schnitt; neu_roehre; neu_liste; neu_tasten; neu_ende; neu_rennen; neu_last; neu_tags; neu_links; neu_bild; neu_diashow; neu_weg; neu_licht; neu_oben; neu_rad; neu_stumm; neu_leisten; neu_ruhe; neu_stehend; neu_einst; neu_menue; neu_dock;; esac
+case "$TITLE" in *"[nur"*) for i in bedienung schnitt roehre liste tasten ende rennen last tags links bild diashow sort name sprache keep null mkv zu sitzung weg licht oben rad stumm leisten ruhe stehend einst menue dock absturz mitten maus still medien; do case "$TITLE" in *"[nur $i]"*) neu_$i;; esac; done;; *) neu_bedienung; neu_schnitt; neu_roehre; neu_liste; neu_tasten; neu_ende; neu_rennen; neu_last; neu_tags; neu_links; neu_bild; neu_diashow; neu_weg; neu_licht; neu_oben; neu_rad; neu_stumm; neu_leisten; neu_ruhe; neu_stehend; neu_einst; neu_menue; neu_dock;; esac

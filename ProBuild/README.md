@@ -67,7 +67,7 @@ Drei trainierte Netze liegen in der App und arbeiten ohne Internet: Robust Video
 
 - Das Mausrad über dem Video macht das Fenster größer und kleiner. Umstellen lässt sich das unter „Control“.
 - Die Titelleiste kommt nur mit der Maus nahe am oberen Rand. Die Knöpfe Finder, Tags, Move, Copy und Trash kommen genau dann, wenn die Maus auf ihnen steht. In schmalen Fenstern sind es Zeichen statt Wörter.
-- Im Vollbild kommen weder Dock noch Menüleiste. Mit F oder ESC geht es zurück.
+- Im Vollbild kommt das Dock nie. Die Menüleiste kommt, wenn die Maus ganz oben ist. Mit F oder ESC geht es zurück.
 
 **Links**
 
