@@ -304,6 +304,11 @@ enum ProLook {
     w.contentView = ProBackdrop(frame: NSRect(origin: .zero, size: size))
     if let area = NSScreen.main?.visibleFrame, area.height < size.height + 30 { w.setContentSize(NSSize(width: size.width, height: area.height - 30)) }
     w.center()
+    // Over a film in full screen, not behind it and not on another desktop.
+    if let film = NSApp.keyWindow ?? NSApp.mainWindow {
+      if film.styleMask.contains(.fullScreen) { w.collectionBehavior = [.fullScreenAuxiliary] }
+      if film.level.rawValue > w.level.rawValue, film.level.rawValue < NSWindow.Level.mainMenu.rawValue { w.level = film.level }
+    }
     return w
   }
 

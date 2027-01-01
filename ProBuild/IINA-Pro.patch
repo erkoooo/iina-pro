@@ -250,7 +250,7 @@ index 46752d0..ecc3269 100644
    }
  
 diff --git a/iina/AppDelegate.swift b/iina/AppDelegate.swift
-index b391c1f..a82d00d 100644
+index b391c1f..f50b504 100644
 --- a/iina/AppDelegate.swift
 +++ b/iina/AppDelegate.swift
 @@ -1,3 +1,4 @@
@@ -494,7 +494,7 @@ index b391c1f..a82d00d 100644
        return .success
      }
      isEnabled = true
-@@ -1328,3 +1358,927 @@ class RemoteCommandController {
+@@ -1328,3 +1358,928 @@ class RemoteCommandController {
        remoteCommand.togglePlayPauseCommand]
    }
  }
@@ -583,7 +583,8 @@ index b391c1f..a82d00d 100644
 +    if session { p.pause() }
 +    if session || ProOption.rememberSound.enabled {
 +      p.setVolume(volume)
-+      p.toggleMute(muted)
++      // Mute stays as it is now when one film follows another. Only a whole session brings it back.
++      if session { p.toggleMute(muted) }
 +      p.setSpeed(speed)
 +    }
 +    if let e = extra {
