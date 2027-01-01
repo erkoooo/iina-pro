@@ -585,4 +585,35 @@ neu_maus() {
   kill $M 2>/dev/null; shot maus 700; fresh; osascript -e 'tell application "Finder" to close every window' >/dev/null 2>&1
   crash_; echo "Abstürze: $weg bei $n Prüfungen"; [ $weg = 0 ] && good "kein Absturz mit bewegter Maus" || bad "$weg Abstürze mit bewegter Maus"
 }
-case "$TITLE" in *"[nur"*) for i in bedienung schnitt roehre liste tasten ende rennen last tags links bild diashow sort name sprache keep null mkv zu sitzung weg licht oben rad stumm leisten ruhe stehend einst menue dock absturz mitten maus; do case "$TITLE" in *"[nur $i]"*) neu_$i;; esac; done;; *) neu_bedienung; neu_schnitt; neu_roehre; neu_liste; neu_tasten; neu_ende; neu_rennen; neu_last; neu_tags; neu_links; neu_bild; neu_diashow; neu_weg; neu_licht; neu_oben; neu_rad; neu_stumm; neu_leisten; neu_ruhe; neu_stehend; neu_einst; neu_menue; neu_dock;; esac
+# Mute stays when the next film comes, whatever was saved for that film.
+neu_stumm() {
+  echo "== Neu: Stumm bleibt stumm"; local S="$W/stumm" L="$HOME/Library/Application Support/$ID/watch_later" i f; mkdir -p "$S"
+  stumm_() { ev 'click menu bar item "Audio" of menu bar 1' >/dev/null; sleep 0.6; ev 'get value of attribute "AXMenuItemMarkChar" of menu item "Mute" of menu 1 of menu bar item "Audio" of menu bar 1' | grep -q "missing" && echo an || echo stumm; key 53 "" 0.4 >/dev/null; }
+  for i in 1 2 3 4; do cp formate/kurz720.mov "$S/film $i.mov"; done
+  fresh; open -a "$APP" "$S/film 1.mov"; sleep 5; want "am Anfang an" "$(stumm_)" an
+  type_ m "" 0.6; want "M macht stumm" "$(stumm_)" stumm
+  key 36 "" 2.5; want "Enter: Film 2 bleibt stumm" "$(stumm_)" stumm; key 36 "" 2.5; want "Enter: Film 3 bleibt stumm" "$(stumm_)" stumm
+  ev 'get name of window 1'; fresh
+  find "$HOME/Library/Application Support" -path "*watch_later*" -type f | head -4; echo "gemerktes Stumm: $(grep -rl '^mute=' "$L" 2>/dev/null | wc -l | tr -d ' ')"
+  # As an earlier version left it: every film has been saved as muted
+  defaults delete $ID ProMuteForgotten 2>/dev/null; for f in "$L"/*; do [ -f "$f" ] && echo "mute=yes" >> "$f"; done
+  open -a "$APP" "$S/film 1.mov"; sleep 5; [ "$(stumm_)" = an ] && type_ m "" 0.6; want "wieder stumm" "$(stumm_)" stumm
+  for i in 2 3 4; do key 36 "" 2.5; want "nach altem Stand: Film $i bleibt stumm" "$(stumm_)" stumm; done
+  type_ m "" 0.6; for i in 1 2; do key 126 "command down" 0.2; key 36 "" 2.5; want "Ton an bleibt an $i" "$(stumm_)" an; done; shot stumm 600; fresh
+}
+# The media keys belong to the music, even when a film is in front.
+neu_medien() {
+  echo "== Neu: Medientasten"; local S="$W/medien" i M V; mkdir -p "$S/musik" "$S/film"
+  for i in 1 2 3 4; do cp formate/musik.mp3 "$S/musik/lied $i.mp3"; cp formate/kurz720.mov "$S/film/film $i.mov"; done
+  wer_() { since | grep "File started" | grep -o "player[0-9]*" | sort -u | tr '\n' ' ' | sed 's/ $//'; }
+  fresh; mark; open -a "$APP" "$S/musik/lied 1.mp3"; sleep 6; M=$(wer_); mark; open -a "$APP" "$S/film/film 1.mov"; sleep 5; V=$(wer_); echo "Musik: $M, Film: $V"; shot medien 700
+  for i in 17 17 18; do mark; t media $i; sleep 3; want "Taste $i: nur die Musik" "$(wer_)" "$M"; since | grep -i "now playing session from" -A1 | tail -2 | sed 's/.*medien/…/'; done
+  mark; t media 17; sleep 0.25; t media 17; sleep 3; want "zweimal schnell: nur die Musik" "$(wer_)" "$M"
+  mark; t media 16; sleep 2; since | grep -i "now playing info" | tail -1 | cut -c1-220; t media 16; sleep 2; since | grep -i "now playing info" | tail -1 | cut -c1-220
+  # Enter still means the film in front
+  mark; key 36 "" 3; want "Enter: der Film vorne" "$(wer_)" "$V"
+  # Only the film is left
+  ev 'get name of every window'; ev 'click (first button of (first window whose name contains "lied") whose subrole is "AXCloseButton")'; sleep 2; ev 'get name of every window'
+  mark; t media 17; sleep 3; want "ohne Musik: der Film" "$(wer_)" "$V"; shot medien-ohne 700; crash_; fresh
+}
+case "$TITLE" in *"[nur"*) for i in bedienung schnitt roehre liste tasten ende rennen last tags links bild diashow sort name sprache keep null mkv zu sitzung weg licht oben rad stumm leisten ruhe stehend einst menue dock absturz mitten maus stumm medien; do case "$TITLE" in *"[nur $i]"*) neu_$i;; esac; done;; *) neu_bedienung; neu_schnitt; neu_roehre; neu_liste; neu_tasten; neu_ende; neu_rennen; neu_last; neu_tags; neu_links; neu_bild; neu_diashow; neu_weg; neu_licht; neu_oben; neu_rad; neu_stumm; neu_leisten; neu_ruhe; neu_stehend; neu_einst; neu_menue; neu_dock;; esac

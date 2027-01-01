@@ -76,6 +76,12 @@ case "drag", "hold":
   post(.mouseMoved, p); post(.leftMouseDown, p); usleep(300000)
   for i in 1...25 { let t = Double(i) / 25; post(.leftMouseDragged, CGPoint(x: p.x + (q.x - p.x) * t, y: p.y + (q.y - p.y) * t)) }
   usleep(a[1] == "hold" ? 2500000 : 500000); post(.leftMouseUp, q)
+case "media":
+  // The keys of the keyboard: 16 play, 17 next, 18 previous
+  for down in [true, false] {
+    NSEvent.otherEvent(with: .systemDefined, location: .zero, modifierFlags: NSEvent.ModifierFlags(rawValue: down ? 0xa00 : 0xb00), timestamp: 0, windowNumber: 0, context: nil, subtype: 8, data1: Int(a[1])! << 16 | (down ? 0xa : 0xb) << 8, data2: -1)?.cgEvent?.post(tap: .cghidEventTap)
+    usleep(60000)
+  }
 case "scroll":
   post(.mouseMoved, CGPoint(x: n(2), y: n(3)))
   for _ in 0..<abs(Int(n(4))) {

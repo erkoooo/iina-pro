@@ -1131,6 +1131,21 @@ final class ProEngine: NSObject {
 
   // MARK: - Files
 
+  /// Takes mute out of the places that were saved by earlier versions. Done once, before the first film.
+  static let forgetMute: Void = {
+    let key = "ProMuteForgotten"
+    guard !UserDefaults.standard.bool(forKey: key) else { return }
+    let files = (try? FileManager.default.contentsOfDirectory(at: Utility.watchLaterURL, includingPropertiesForKeys: nil)) ?? []
+    for file in files {
+      guard let text = try? String(contentsOf: file, encoding: .utf8), text.contains("mute=") else { continue }
+      let date = (try? FileManager.default.attributesOfItem(atPath: file.path))?[.modificationDate]
+      let lines = text.components(separatedBy: "\n").filter { !$0.hasPrefix("mute=") }
+      guard (try? lines.joined(separator: "\n").write(to: file, atomically: true, encoding: .utf8)) != nil else { continue }
+      if let date = date { try? FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: file.path) }
+    }
+    UserDefaults.standard.set(true, forKey: key)
+  }()
+
   /// mpv writes the settings of the film for the next time, but it knows neither the place nor the sound track.
   private func savePlace() {
     guard let reel = reel, mpv.realCommand("write-watch-later-config") >= 0 else { return }

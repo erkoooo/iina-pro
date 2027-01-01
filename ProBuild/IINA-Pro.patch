@@ -250,7 +250,7 @@ index 46752d0..ecc3269 100644
    }
  
 diff --git a/iina/AppDelegate.swift b/iina/AppDelegate.swift
-index b391c1f..9a06f0d 100644
+index b391c1f..a82d00d 100644
 --- a/iina/AppDelegate.swift
 +++ b/iina/AppDelegate.swift
 @@ -1,3 +1,4 @@
@@ -432,6 +432,68 @@ index b391c1f..9a06f0d 100644
    }
  
    // MARK: - FFmpeg version parsing
+@@ -1255,50 +1285,50 @@ class RemoteCommandController {
+     guard RemoteCommandController.useSystemMediaControl, !isEnabled else { return }
+     let remoteCommand = MPRemoteCommandCenter.shared()
+     remoteCommand.playCommand.addTarget { _ in
+-      PlayerCore.lastActive.resume()
++      PlayerCore.remote.resume()
+       return .success
+     }
+     remoteCommand.pauseCommand.addTarget { _ in
+-      PlayerCore.lastActive.pause()
++      PlayerCore.remote.pause()
+       return .success
+     }
+     remoteCommand.togglePlayPauseCommand.addTarget { _ in
+-      PlayerCore.lastActive.togglePause()
++      PlayerCore.remote.togglePause()
+       return .success
+     }
+     remoteCommand.stopCommand.addTarget { _ in
+-      PlayerCore.lastActive.stop()
++      PlayerCore.remote.stop()
+       return .success
+     }
+     remoteCommand.nextTrackCommand.addTarget { _ in
+-      PlayerCore.lastActive.navigateInPlaylist(nextMedia: true)
++      PlayerCore.remote.navigateInPlaylist(nextMedia: true)
+       return .success
+     }
+     remoteCommand.previousTrackCommand.addTarget { _ in
+-      PlayerCore.lastActive.navigateInPlaylist(nextMedia: false)
++      PlayerCore.remote.navigateInPlaylist(nextMedia: false)
+       return .success
+     }
+     remoteCommand.changeRepeatModeCommand.addTarget { _ in
+-      PlayerCore.lastActive.nextLoopMode()
++      PlayerCore.remote.nextLoopMode()
+       return .success
+     }
+     remoteCommand.changePlaybackRateCommand.supportedPlaybackRates = [0.5, 1, 1.5, 2]
+     remoteCommand.changePlaybackRateCommand.addTarget { event in
+-      PlayerCore.lastActive.setSpeed(Double((event as! MPChangePlaybackRateCommandEvent).playbackRate))
++      PlayerCore.remote.setSpeed(Double((event as! MPChangePlaybackRateCommandEvent).playbackRate))
+       return .success
+     }
+     remoteCommand.skipForwardCommand.preferredIntervals = [15]
+     remoteCommand.skipForwardCommand.addTarget { event in
+-      PlayerCore.lastActive.seek(relativeSecond: (event as! MPSkipIntervalCommandEvent).interval, option: .exact)
++      PlayerCore.remote.seek(relativeSecond: (event as! MPSkipIntervalCommandEvent).interval, option: .exact)
+       return .success
+     }
+     remoteCommand.skipBackwardCommand.preferredIntervals = [15]
+     remoteCommand.skipBackwardCommand.addTarget { event in
+-      PlayerCore.lastActive.seek(relativeSecond: -(event as! MPSkipIntervalCommandEvent).interval, option: .exact)
++      PlayerCore.remote.seek(relativeSecond: -(event as! MPSkipIntervalCommandEvent).interval, option: .exact)
+       return .success
+     }
+     remoteCommand.changePlaybackPositionCommand.addTarget { event in
+-      PlayerCore.lastActive.seek(absoluteSecond: (event as! MPChangePlaybackPositionCommandEvent).positionTime)
++      PlayerCore.remote.seek(absoluteSecond: (event as! MPChangePlaybackPositionCommandEvent).positionTime)
+       return .success
+     }
+     isEnabled = true
 @@ -1328,3 +1358,927 @@ class RemoteCommandController {
        remoteCommand.togglePlayPauseCommand]
    }
@@ -1848,7 +1910,7 @@ index bf89295..865de09 100644
        mapping.append(KeyMapping(rawKey: key, rawAction: action, isIINACommand: isIINACommand, comment: comment))
      }
 diff --git a/iina/MPVController.swift b/iina/MPVController.swift
-index cfe2936..2ac0ef0 100644
+index cfe2936..2bda7bc 100644
 --- a/iina/MPVController.swift
 +++ b/iina/MPVController.swift
 @@ -432,6 +432,10 @@ class MPVController: NSObject {
@@ -1870,18 +1932,20 @@ index cfe2936..2ac0ef0 100644
  
      // Initialize an uninitialized mpv instance. If the mpv instance is already running, an error is returned.
      chkErr(mpv_initialize(mpv))
-@@ -638,6 +643,10 @@ class MPVController: NSObject {
+@@ -638,6 +643,12 @@ class MPVController: NSObject {
          chkErr(setOptionString(MPVOption.WatchLater.watchLaterOptions, watchLaterOptions, level: .verbose))
        }
      }
 +    if let saved = getString(MPVOption.WatchLater.watchLaterOptions) {
-+      let kept = saved.components(separatedBy: ",").filter { !$0.hasPrefix("sub-") && !$0.hasPrefix("secondary-s") && $0 != "sid" }
++      let kept = saved.components(separatedBy: ",").filter { !$0.hasPrefix("sub-") && !$0.hasPrefix("secondary-s") && $0 != "sid" && $0 != "mute" }
++      // Mute belongs to the person, not to a film. Otherwise the next film would bring its own setting along.
++      _ = ProEngine.forgetMute
 +      _ = setString(MPVOption.WatchLater.watchLaterOptions, kept.joined(separator: ","), level: .verbose)
 +    }
      if let watchLaterOptions = getString(MPVOption.WatchLater.watchLaterOptions) {
        let sorted = watchLaterOptions.components(separatedBy: ",").sorted().joined(separator: ",")
        log("Options mpv is configured to save in watch later files: \(sorted)")
-@@ -776,6 +785,12 @@ class MPVController: NSObject {
+@@ -776,6 +787,12 @@ class MPVController: NSObject {
                 level: Logger.Level = .debug, returnValueCallback: ((Int32) -> Void)? = nil) {
      guard mpv != nil else { return }
      log("Run command: \(command.rawValue) \(args.compactMap{$0}.joined(separator: " "))", level: level)
@@ -1894,7 +1958,7 @@ index cfe2936..2ac0ef0 100644
      var cargs = makeCArgs(command, args).map { $0.flatMap { UnsafePointer<CChar>(strdup($0)) } }
      defer {
        for ptr in cargs {
-@@ -786,14 +801,20 @@ class MPVController: NSObject {
+@@ -786,14 +803,20 @@ class MPVController: NSObject {
      }
      let returnValue = mpv_command(self.mpv, &cargs)
      if checkError {
@@ -1916,7 +1980,7 @@ index cfe2936..2ac0ef0 100644
      return mpv_command_string(mpv, rawString)
    }
  
-@@ -816,6 +837,28 @@ class MPVController: NSObject {
+@@ -816,6 +839,28 @@ class MPVController: NSObject {
      }
    }
  
@@ -1945,7 +2009,7 @@ index cfe2936..2ac0ef0 100644
    func observe(property: String, format: mpv_format = MPV_FORMAT_DOUBLE) {
      mpv_observe_property(mpv, 0, property, format)
    }
-@@ -823,18 +866,21 @@ class MPVController: NSObject {
+@@ -823,18 +868,21 @@ class MPVController: NSObject {
    // Set property
    func setFlag(_ name: String, _ flag: Bool, level: Logger.Level = .debug) {
      log("Set property: \(name)=\(flag)", level: level)
@@ -1967,7 +2031,7 @@ index cfe2936..2ac0ef0 100644
      var data = value
      mpv_set_property(mpv, name, MPV_FORMAT_DOUBLE, &data)
    }
-@@ -842,6 +888,7 @@ class MPVController: NSObject {
+@@ -842,6 +890,7 @@ class MPVController: NSObject {
    @discardableResult
    func setString(_ name: String, _ value: String, level: Logger.Level = .debug) -> Int32 {
      log("Set property: \(name)=\(value)", level: level)
@@ -1975,7 +2039,7 @@ index cfe2936..2ac0ef0 100644
      return mpv_set_property_string(mpv, name, value)
    }
  
-@@ -853,24 +900,35 @@ class MPVController: NSObject {
+@@ -853,24 +902,35 @@ class MPVController: NSObject {
    }
  
    func getInt(_ name: String) -> Int {
@@ -2011,7 +2075,7 @@ index cfe2936..2ac0ef0 100644
      let cstr = mpv_get_property_string(mpv, name)
      let str: String? = cstr == nil ? nil : String(cString: cstr!)
      mpv_free(cstr)
-@@ -1099,7 +1157,7 @@ class MPVController: NSObject {
+@@ -1099,7 +1159,7 @@ class MPVController: NSObject {
      case MPV_EVENT_AUDIO_RECONFIG: break
  
      case MPV_EVENT_VIDEO_RECONFIG:
@@ -2020,7 +2084,7 @@ index cfe2936..2ac0ef0 100644
  
      case MPV_EVENT_START_FILE:
        guard let path = getString(MPVProperty.path) else { break }
-@@ -1115,42 +1173,20 @@ class MPVController: NSObject {
+@@ -1115,42 +1175,20 @@ class MPVController: NSObject {
        DispatchQueue.main.async { self.player.fileLoaded() }
  
      case MPV_EVENT_SEEK:
@@ -2070,7 +2134,7 @@ index cfe2936..2ac0ef0 100644
        // When the IINA "Pause" setting is enabled under "When media is opened" IINA must tell mpv to
        // pause playback ASAP. Events are delivered asynchronously. If the IINA
        // "Play next item automatically" setting is enabled mpv will currently be loading the next
-@@ -1163,7 +1199,11 @@ class MPVController: NSObject {
+@@ -1163,7 +1201,11 @@ class MPVController: NSObject {
        if !dueToStopCommand, Preference.bool(for: .pauseWhenOpen) {
          setFlag(MPVOption.PlaybackControl.pause, true, level: .verbose)
        }
@@ -2083,7 +2147,7 @@ index cfe2936..2ac0ef0 100644
  
      case MPV_EVENT_COMMAND_REPLY:
        let reply = event.pointee.reply_userdata
-@@ -1172,12 +1212,8 @@ class MPVController: NSObject {
+@@ -1172,12 +1214,8 @@ class MPVController: NSObject {
          guard code >= 0 else {
            let error = String(cString: mpv_error_string(code))
            log("Cannot take a screenshot, mpv API error: \(error), Return value: \(code)", level: .error)
@@ -2098,7 +2162,7 @@ index cfe2936..2ac0ef0 100644
            return
          }
          DispatchQueue.main.async { self.player.screenshotCallback() }
-@@ -1197,6 +1233,40 @@ class MPVController: NSObject {
+@@ -1197,6 +1235,40 @@ class MPVController: NSObject {
      }
    }
  
@@ -2139,7 +2203,7 @@ index cfe2936..2ac0ef0 100644
    // MARK: - Property listeners
  
    private func handlePropertyChange(_ name: String, _ property: mpv_event_property) {
-@@ -1232,11 +1302,12 @@ class MPVController: NSObject {
+@@ -1232,11 +1304,12 @@ class MPVController: NSObject {
        DispatchQueue.main.async { self.player.secondarySidChanged() }
  
      case MPVOption.PlaybackControl.pause:
@@ -2154,7 +2218,7 @@ index cfe2936..2ac0ef0 100644
  
      case MPVProperty.chapter:
        DispatchQueue.main.async { self.player.chapterChanged() }
-@@ -1484,6 +1555,8 @@ class MPVController: NSObject {
+@@ -1484,6 +1557,8 @@ class MPVController: NSObject {
        break
      }
  
@@ -3633,6 +3697,57 @@ index 567aaf9..e20391a 100644
      }
      // Separate "Custom..." from other crop sizes.
      cropMenu.insertItem(NSMenuItem.separator(), at: 1 + AppData.aspects.count)
+diff --git a/iina/NowPlayingInfoManager.swift b/iina/NowPlayingInfoManager.swift
+index 5ce5024..17ff2cb 100644
+--- a/iina/NowPlayingInfoManager.swift
++++ b/iina/NowPlayingInfoManager.swift
+@@ -81,6 +81,9 @@ class NowPlayingInfoManager {
+   /// This matches the size mpv uses. Using sizes larger than this can cause `QLThumbnailGenerator` to fail.
+   private let qlThumbnailSize = CGSize(width: 2000, height: 2000)
+ 
++  /// The player in the Now Playing session.
++  private weak var shown: PlayerCore?
++
+   /// The URL of the media item in the Now Playing session.
+   private var url: URL?
+ 
+@@ -92,7 +95,7 @@ class NowPlayingInfoManager {
+     guard RemoteCommandController.useSystemMediaControl else { return }
+ 
+     let center = MPNowPlayingInfoCenter.default()
+-    let player = PlayerCore.lastActive
++    let player = PlayerCore.remote
+     guard player.info.state.active else {
+       if isActive {
+         RemoteCommandController.shared.disable()
+@@ -113,6 +116,9 @@ class NowPlayingInfoManager {
+       log("Ignoring update request because currentURL is nil", level: .error)
+       return
+     }
++    // When the music is closed the video takes over, and then its name is needed too.
++    let withTitle = withTitle || shown !== player
++    shown = player
+     if currentURL != url {
+       guard withTitle else {
+         // Internal error, URL should only change when being told to change the title.
+@@ -228,7 +234,7 @@ class NowPlayingInfoManager {
+     guard artworkKind.need(.frontCover) else { return }
+     // Player could have changed while artwork was being processed in the background. Make certain
+     // the current player is active. All other checks will be handled by updateInfo.
+-    guard PlayerCore.lastActive.info.state.active else { return }
++    guard PlayerCore.remote.info.state.active else { return }
+     log("Processing pending artwork update", level: .verbose)
+     updateInfo()
+   }
+@@ -663,7 +669,7 @@ class NowPlayingInfoManager {
+       // background players. If the URL does not match then that means the player is in the process
+       // of loading new media. Must wait for the player to call updateInfo when the media starts
+       // playing.
+-      guard player == PlayerCore.lastActive, let currentURL = player.info.currentURL,
++      guard player == PlayerCore.remote, let currentURL = player.info.currentURL,
+             currentURL == url else { return }
+       // The track list can change a lot due to subtitle tracks being loaded. Avoid trying to update
+       // the artwork if the number of video tracks has not changed since the last time they were
 diff --git a/iina/ObjcUtils.h b/iina/ObjcUtils.h
 index fe5e2ba..5177d1e 100644
 --- a/iina/ObjcUtils.h
@@ -3740,10 +3855,26 @@ index 44d4946..f57c439 100755
      abLoopB.needsDisplay = true
      guard #unavailable(macOS 14) else { return }
 diff --git a/iina/PlayerCore.swift b/iina/PlayerCore.swift
-index e64bd6f..26b80dd 100644
+index e64bd6f..6b85597 100644
 --- a/iina/PlayerCore.swift
 +++ b/iina/PlayerCore.swift
-@@ -87,7 +87,7 @@ class PlayerCore: NSObject {
+@@ -35,6 +35,15 @@ class PlayerCore: NSObject {
+     }
+   }
+ 
++  /// The player with the last piece of music. It keeps the media keys while a video is in front of it.
++  static weak var music: PlayerCore?
++
++  /// Whom the media keys and the system's Now Playing mean: the music as long as it is open, otherwise the last window.
++  static var remote: PlayerCore {
++    if let music = music, music.info.state.active { return music }
++    return lastActive
++  }
++
+   /// - Important: Code referencing this property **must** be run on the main thread because it references
+   ///              [NSApplication.mainWindow`](https://developer.apple.com/documentation/appkit/nsapplication/1428723-mainwindow)
+   static var active: PlayerCore {
+@@ -87,7 +96,7 @@ class PlayerCore: NSObject {
    }
    
    /**
@@ -3752,7 +3883,7 @@ index e64bd6f..26b80dd 100644
  
     - Returns: `nil` if no further action is needed, like opened a BD Folder; otherwise the
     count of playable files.
-@@ -98,20 +98,17 @@ class PlayerCore: NSObject {
+@@ -98,20 +107,17 @@ class PlayerCore: NSObject {
      preferredCore: PlayerCore? = nil,
      inverseOpenInNewWindowPref: Bool = false
    ) -> Int? {
@@ -3784,7 +3915,7 @@ index e64bd6f..26b80dd 100644
    }
  
    // MARK: - Fields
-@@ -179,6 +176,20 @@ class PlayerCore: NSObject {
+@@ -179,6 +185,20 @@ class PlayerCore: NSObject {
  
    var initialWindow: InitialWindowController!
    
@@ -3805,7 +3936,7 @@ index e64bd6f..26b80dd 100644
    var mainWindow: MainWindowController!
    var miniPlayer: MiniPlayerWindowController!
    
-@@ -191,6 +202,11 @@ class PlayerCore: NSObject {
+@@ -191,6 +211,11 @@ class PlayerCore: NSObject {
    }
  
    var mpv: MPVController!
@@ -3817,7 +3948,7 @@ index e64bd6f..26b80dd 100644
  
    var receivedEndFileWhileLoading: Bool = false
  
-@@ -283,6 +299,7 @@ class PlayerCore: NSObject {
+@@ -283,6 +308,7 @@ class PlayerCore: NSObject {
      playlistQueue = DispatchQueue(label: "IINAPlaylistTask\(playerNumber)", qos: .utility)
      thumbnailQueue = DispatchQueue(label: "IINAPlayerCoreThumbnailTask\(playerNumber)", qos: .utility)
      super.init()
@@ -3825,7 +3956,7 @@ index e64bd6f..26b80dd 100644
      self.mpv = MPVController(playerCore: self)
      self.mainWindow = MainWindowController(playerCore: self)
      self.miniPlayer = MiniPlayerWindowController(playerCore: self)
-@@ -364,7 +381,13 @@ class PlayerCore: NSObject {
+@@ -364,7 +390,13 @@ class PlayerCore: NSObject {
    @discardableResult
    func openURLs(_ urls: [URL], shouldAutoLoad autoLoad: Bool = true) -> Int? {
      guard !urls.isEmpty else { return 0 }
@@ -3840,7 +3971,7 @@ index e64bd6f..26b80dd 100644
  
      // Handle folder URL (to support mpv shuffle, etc), BD folders and m3u / m3u8 files first.
      // For these cases, mpv will load/build the playlist and notify IINA when it can be retrieved.
-@@ -379,11 +402,21 @@ class PlayerCore: NSObject {
+@@ -379,11 +411,21 @@ class PlayerCore: NSObject {
        }
      }
  
@@ -3863,7 +3994,7 @@ index e64bd6f..26b80dd 100644
        return 0
      }
  
-@@ -450,6 +483,14 @@ class PlayerCore: NSObject {
+@@ -450,6 +492,14 @@ class PlayerCore: NSObject {
  
    private func openMainWindow(path: String, url: URL, isNetwork: Bool) {
      log("Opening \(path) in main window")
@@ -3878,7 +4009,7 @@ index e64bd6f..26b80dd 100644
      info.currentURL = url
      info.isNetworkResource = isNetwork
      info.audioTracks = []
-@@ -474,7 +515,10 @@ class PlayerCore: NSObject {
+@@ -474,7 +524,10 @@ class PlayerCore: NSObject {
  
      // If the IINA "Pause" setting is enabled under "When media is opened" then pause mpv playback
      // before loading the file. Otherwise make sure mpv playback is enabled.
@@ -3890,7 +4021,7 @@ index e64bd6f..26b80dd 100644
      mpv.setFlag(MPVOption.PlaybackControl.pause, pause ? true : false, level: .verbose)
  
      // Normally the display link is started when MainWindowController.windowDidLoad calls initVideo.
-@@ -514,7 +558,15 @@ class PlayerCore: NSObject {
+@@ -514,7 +567,15 @@ class PlayerCore: NSObject {
      // If multiple bindings map to the same key, choose the last one
      var keyBindingsDict: [String: KeyMapping] = [:]
      var orderedKeyList: [String] = []
@@ -3907,7 +4038,7 @@ index e64bd6f..26b80dd 100644
        if $0.rawKey == "default-bindings" && $0.action.count == 1 && $0.action[0] == "start" {
          Logger.log("Skipping line: \"default-bindings start\"", level: .verbose)
        } else if let kb = filterSectionBindings($0) {
-@@ -556,7 +608,7 @@ class PlayerCore: NSObject {
+@@ -556,7 +617,7 @@ class PlayerCore: NSObject {
    func startMPV() {
      // set path for youtube-dl
      let oldPath = String(cString: getenv("PATH")!)
@@ -3916,7 +4047,7 @@ index e64bd6f..26b80dd 100644
      if let customYtdlPath = Preference.string(for: .ytdlSearchPath), !customYtdlPath.isEmpty {
        path = customYtdlPath + ":" + path
      }
-@@ -570,6 +622,7 @@ class PlayerCore: NSObject {
+@@ -570,6 +631,7 @@ class PlayerCore: NSObject {
      }
  
      mpv.mpvInit()
@@ -3924,7 +4055,7 @@ index e64bd6f..26b80dd 100644
      events.emit(.mpvInitialized)
  
      let audioDevice = Preference.string(for: .audioDevice)!
-@@ -617,6 +670,7 @@ class PlayerCore: NSObject {
+@@ -617,6 +679,7 @@ class PlayerCore: NSObject {
      guard !backgroundTaskInUse else { return }
      log("Shutting down")
      savePlayerState()
@@ -3932,7 +4063,7 @@ index e64bd6f..26b80dd 100644
      mpv.mpvQuit()
    }
  
-@@ -650,6 +704,7 @@ class PlayerCore: NSObject {
+@@ -650,6 +713,7 @@ class PlayerCore: NSObject {
          stopBackgroundTask()
        }
        mpv.removeObservers()
@@ -3940,7 +4071,7 @@ index e64bd6f..26b80dd 100644
        savePlayerState()
      }
      uninitVideo()
-@@ -676,6 +731,7 @@ class PlayerCore: NSObject {
+@@ -676,6 +740,7 @@ class PlayerCore: NSObject {
    /// 2) On user initiated button actions
    ///
    func switchToMiniPlayer(automatically: Bool = false, showMiniPlayer: Bool = true) {
@@ -3948,7 +4079,7 @@ index e64bd6f..26b80dd 100644
      log("Switch to mini player, automatically=\(automatically)")
      if !automatically {
        // Toggle manual override
-@@ -854,6 +910,9 @@ class PlayerCore: NSObject {
+@@ -854,6 +919,9 @@ class PlayerCore: NSObject {
    ///     running when the mpv core is shutdown it may call into mpv triggering a crash.
    func stop() {
      guard info.state != .shutDown else { return }
@@ -3958,7 +4089,7 @@ index e64bd6f..26b80dd 100644
      savePlaybackPosition()
  
      // The player may already be stopped in which case the state must not be set to stopping.
-@@ -934,6 +993,13 @@ class PlayerCore: NSObject {
+@@ -934,6 +1002,13 @@ class PlayerCore: NSObject {
      mpv.command(.seek, args: ["\(absoluteSecond)", "absolute+exact"])
    }
  
@@ -3972,7 +4103,7 @@ index e64bd6f..26b80dd 100644
    func frameStep(backwards: Bool) {
      // When playback is paused the display link is stopped in order to avoid wasting energy on
      // It must be running when stepping to avoid slowdowns caused by mpv waiting for IINA to call
-@@ -980,6 +1046,10 @@ class PlayerCore: NSObject {
+@@ -980,6 +1055,10 @@ class PlayerCore: NSObject {
      }
  
      log("Screenshot requested by user\(keyBinding == nil ? "" : " (rawAction: \(keyBinding!.rawAction))")")
@@ -3983,7 +4114,7 @@ index e64bd6f..26b80dd 100644
  
      var commandFlags: [String] = []
  
-@@ -1045,56 +1115,35 @@ class PlayerCore: NSObject {
+@@ -1045,56 +1124,35 @@ class PlayerCore: NSObject {
      return FFmpegController.createNSImage(withContentsOf: url)
    }
  
@@ -4060,7 +4191,7 @@ index e64bd6f..26b80dd 100644
      // may subject to change
      mpv.command(.abLoop)
      syncAbLoop()
-@@ -1448,11 +1497,21 @@ class PlayerCore: NSObject {
+@@ -1448,11 +1506,21 @@ class PlayerCore: NSObject {
    }
  
    func playFileInPlaylist(_ pos: Int) {
@@ -4082,7 +4213,7 @@ index e64bd6f..26b80dd 100644
      if nextMedia == false && (info.playlist.first?.isPlaying) ?? false {
        seek(absoluteSecond: 0)
      } else {
-@@ -1475,23 +1534,14 @@ class PlayerCore: NSObject {
+@@ -1475,23 +1543,14 @@ class PlayerCore: NSObject {
      return chapter
    }
  
@@ -4113,7 +4244,7 @@ index e64bd6f..26b80dd 100644
    }
  
    func setCrop(fromFilter filter: MPVFilter) {
-@@ -1523,45 +1573,16 @@ class PlayerCore: NSObject {
+@@ -1523,45 +1582,16 @@ class PlayerCore: NSObject {
    /// This method will prompt the user to change IINA's video preferences if hardware decoding is set to `auto`.
    /// - Parameter filter: The filter to add.
    /// - Returns: `true` if the filter was successfully added, `false` otherwise.
@@ -4166,7 +4297,7 @@ index e64bd6f..26b80dd 100644
      if !result {
        log("Failed to add video filter \(filter)", level: .warning)
      } else {
-@@ -1888,6 +1909,13 @@ class PlayerCore: NSObject {
+@@ -1888,6 +1918,13 @@ class PlayerCore: NSObject {
    func fileStarted(path: String) {
      guard info.state.active else { return }
      log("File started")
@@ -4180,7 +4311,7 @@ index e64bd6f..26b80dd 100644
      info.justStartedFile = true
      info.disableOSDForFileLoading = true
      currentMediaIsAudio = .unknown
-@@ -1941,7 +1969,6 @@ class PlayerCore: NSObject {
+@@ -1941,7 +1978,6 @@ class PlayerCore: NSObject {
            try checkTicket(currentTicket)
            setTrack(1, forType: .sub)
          }
@@ -4188,7 +4319,7 @@ index e64bd6f..26b80dd 100644
        } catch TicketExpiredError.ticketExpired {
          log("Background task stopping due to ticket expiration")
        } catch let err {
-@@ -2012,6 +2039,7 @@ class PlayerCore: NSObject {
+@@ -2012,6 +2048,7 @@ class PlayerCore: NSObject {
      getPlaylist()
      getChapters()
      syncAbLoop()
@@ -4196,7 +4327,7 @@ index e64bd6f..26b80dd 100644
      refreshSyncUITimer()
      touchBarSupport.setupTouchBarUI()
  
-@@ -2036,12 +2064,30 @@ class PlayerCore: NSObject {
+@@ -2036,12 +2073,30 @@ class PlayerCore: NSObject {
          AppDelegate.shared.noteNewRecentDocumentURL(url)
        }
      }
@@ -4228,7 +4359,7 @@ index e64bd6f..26b80dd 100644
      // if receive end-file when loading file, might be error
      // wait for idle
      if info.state == .loading || info.state == .starting {
-@@ -2060,12 +2106,14 @@ class PlayerCore: NSObject {
+@@ -2060,12 +2115,14 @@ class PlayerCore: NSObject {
  
    func aidChanged() {
      guard info.state.active else { return }
@@ -4244,7 +4375,7 @@ index e64bd6f..26b80dd 100644
    }
  
    func chapterChanged() {
-@@ -2114,9 +2162,13 @@ class PlayerCore: NSObject {
+@@ -2114,9 +2171,13 @@ class PlayerCore: NSObject {
  
    func idleActiveChanged() {
      if receivedEndFileWhileLoading && info.state == .starting {
@@ -4259,7 +4390,7 @@ index e64bd6f..26b80dd 100644
            AppDelegate.shared.openURLWindow.failedToLoadURL()
          } else {
            Utility.showAlert("error_open")
-@@ -2134,6 +2186,7 @@ class PlayerCore: NSObject {
+@@ -2134,6 +2195,7 @@ class PlayerCore: NSObject {
        }
      }
      if info.state != .loading {
@@ -4267,7 +4398,7 @@ index e64bd6f..26b80dd 100644
        log("Playback has stopped")
        info.state = .idle
        postNotification(.iinaPlayerStopped)
-@@ -2189,7 +2242,8 @@ class PlayerCore: NSObject {
+@@ -2189,7 +2251,8 @@ class PlayerCore: NSObject {
      // restart even while paused. See issue #5337.
      syncUI(.time)
      reloadSavedIINAfilters()
@@ -4277,7 +4408,7 @@ index e64bd6f..26b80dd 100644
      // The new video's size is guaranteed to be available. Reset the flags used for window resizing.
      // We can't put this in MPV_EVENT_VIDEO_RECONFIG because it can be emitted with the old video's size
      // after switching to a new video.
-@@ -2207,6 +2261,8 @@ class PlayerCore: NSObject {
+@@ -2207,6 +2270,8 @@ class PlayerCore: NSObject {
      // No need to refresh if playback is being stopped. Must not attempt to refresh if mpv is
      // terminating as accessing mpv once shutdown has been initiated can trigger a crash.
      guard info.state.active else { return }
@@ -4286,7 +4417,21 @@ index e64bd6f..26b80dd 100644
      mainWindow.videoView.refreshEdrMode()
    }
  
-@@ -2319,9 +2375,10 @@ class PlayerCore: NSObject {
+@@ -2278,6 +2343,13 @@ class PlayerCore: NSObject {
+     getSelectedTracks()
+     let audioStatus = checkCurrentMediaIsAudio()
+     currentMediaIsAudio = audioStatus
++    if audioStatus == .isAudio, PlayerCore.music !== self {
++      if PlayerCore.music?.info.state.active != true || PlayerCore.lastActive === self { PlayerCore.music = self }
++      NowPlayingInfoManager.shared.updateInfo(withTitle: true)
++    } else if audioStatus == .notAudio, PlayerCore.music === self {
++      PlayerCore.music = nil
++      NowPlayingInfoManager.shared.updateInfo(withTitle: true)
++    }
+ 
+     // if need to switch to music mode
+     if Preference.bool(for: .autoSwitchToMusicMode) {
+@@ -2319,9 +2391,10 @@ class PlayerCore: NSObject {
  
    func vidChanged() {
      guard info.state.active else { return }
@@ -4298,7 +4443,7 @@ index e64bd6f..26b80dd 100644
    }
  
    func windowScaleChanged() {
-@@ -2476,11 +2533,14 @@ class PlayerCore: NSObject {
+@@ -2476,11 +2549,14 @@ class PlayerCore: NSObject {
        AppDelegate.shared.openURLWindow.close()
      }
      if info.state == .loaded {
@@ -4314,7 +4459,7 @@ index e64bd6f..26b80dd 100644
          mainWindow.toggleWindowFullScreen()
        }
      }
-@@ -2498,6 +2558,7 @@ class PlayerCore: NSObject {
+@@ -2498,6 +2574,7 @@ class PlayerCore: NSObject {
  
    @objc func syncUITime() {
      syncUI(.time)
@@ -4322,7 +4467,7 @@ index e64bd6f..26b80dd 100644
    }
    
    func syncUI(_ options: [SyncUIOption]) {
-@@ -2699,6 +2760,8 @@ class PlayerCore: NSObject {
+@@ -2699,6 +2776,8 @@ class PlayerCore: NSObject {
          track.demuxChannels = mpv.getString(MPVProperty.trackListNDemuxChannels(index))
          track.demuxSamplerate = mpv.getInt(MPVProperty.trackListNDemuxSamplerate(index))
  
@@ -4331,7 +4476,7 @@ index e64bd6f..26b80dd 100644
          // add to lists
          switch track.type {
          case .audio:
-@@ -2876,7 +2939,8 @@ class PlayerCore: NSObject {
+@@ -2876,7 +2955,8 @@ class PlayerCore: NSObject {
        switch label {
        case Constants.FilterName.crop:
          info.cropFilter = filter
@@ -4341,7 +4486,7 @@ index e64bd6f..26b80dd 100644
        case Constants.FilterName.flip:
          info.flipFilter = filter
        case Constants.FilterName.mirror:
-@@ -2976,3 +3040,98 @@ extension PlayerCore: FFmpegControllerDelegate {
+@@ -2976,3 +3056,98 @@ extension PlayerCore: FFmpegControllerDelegate {
      }
    }
  }
@@ -4441,7 +4586,7 @@ index e64bd6f..26b80dd 100644
 +  }
 +}
 diff --git a/iina/PlayerWindowController.swift b/iina/PlayerWindowController.swift
-index 0661590..49b5809 100644
+index 0661590..85ea148 100644
 --- a/iina/PlayerWindowController.swift
 +++ b/iina/PlayerWindowController.swift
 @@ -264,6 +264,9 @@ class PlayerWindowController: NSWindowController, NSWindowDelegate {
@@ -4472,7 +4617,15 @@ index 0661590..49b5809 100644
      default:
        break
      }
-@@ -697,6 +704,12 @@ class PlayerWindowController: NSWindowController, NSWindowDelegate {
+@@ -543,6 +550,7 @@ class PlayerWindowController: NSWindowController, NSWindowDelegate {
+ 
+   func windowDidBecomeMain(_ notification: Notification) {
+     PlayerCore.lastActive = player
++    if player.currentMediaIsAudio == .isAudio { PlayerCore.music = player }
+     NowPlayingInfoManager.shared.updateInfo(withTitle: true)
+     AppDelegate.shared.menuController?.updatePluginMenu()
+ 
+@@ -697,6 +705,12 @@ class PlayerWindowController: NSWindowController, NSWindowDelegate {
        menuActionHandler.menuDeleteCurrentFile(.dummy)
      case .deleteCurrentFileHard:
        menuActionHandler.menuDeleteCurrentFileHard(.dummy)
