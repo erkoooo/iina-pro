@@ -599,7 +599,7 @@ neu_still() {
   defaults delete $ID ProMuteForgotten 2>/dev/null; for f in "$L"/*; do [ -f "$f" ] && echo "mute=yes" >> "$f"; done
   open -a "$APP" "$S/film 1.mov"; sleep 5; [ "$(stumm_)" = an ] && type_ m "" 0.6; want "wieder stumm" "$(stumm_)" stumm
   for i in 2 3 4; do key 36 "" 2.5; want "nach altem Stand: Film $i bleibt stumm" "$(stumm_)" stumm; done
-  type_ m "" 0.6; for i in 1 2; do key 126 "command down" 0.2; key 36 "" 2.5; want "Ton an bleibt an $i" "$(stumm_)" an; done; shot stumm 600; fresh
+  mark; type_ m "" 0.8; want "M macht den Ton an" "$(stumm_)" an; since | grep -i "mute" | head -5 | cut -c1-200; for i in 1 2; do mark; key 36 "" 2.5; since | grep -i "mute\|File started" | head -5 | cut -c1-200; want "Ton an bleibt an $i" "$(stumm_)" an; done; shot stumm 600; fresh
 }
 # The media keys belong to the music, even when a film is in front.
 neu_medien() {
